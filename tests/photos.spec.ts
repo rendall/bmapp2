@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { serve } from './server.ts'
 
@@ -7,6 +7,79 @@ const halloween = 'a1XVI000009eAzZ2AU'
 const papillon = 'a2Id0000000UpvtEAC'
 const photos = (year: number) => JSON.parse(readFileSync('dist/data/photos/' + year + '.json', 'utf8'))
 const image = readFileSync('dist/icon-192.png')
+
+async function setPhotos(page: Page, enabled: boolean) {
+  await page.getByRole('button', { name: 'About BMApp' }).click()
+  const toggle = page.getByRole('switch', { name: 'Show photographs when online' })
+  await expect(toggle).toHaveAccessibleDescription(/receive your IP address/)
+  await expect(toggle).toHaveAttribute('aria-checked', String(!enabled))
+  await toggle.press('Space')
+  await expect(toggle).toHaveAttribute('aria-checked', String(enabled))
+  if (!enabled) await expect(page.locator('.details img')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close About' }).click()
+}
+
+test('photos require an explicit choice on new and returning visits, including after offline changes', async ({
+  page,
+  context,
+}) => {
+  const site = await serve({ photos: true })
+  const picture = page.locator('.details img')
+  const lookups: string[] = []
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/data/photos/')) lookups.push(r.url())
+  })
+  await context.route(/^https:/, async (route) => {
+    requests.push(route.request().url())
+    await route.fulfill({
+      contentType: 'image/png',
+      body: image,
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  const art = site.origin + '/#/explore/2025/' + temple
+  const camp = site.origin + '/#/explore/2025/' + halloween
+  const heading = (name: string) => page.getByRole('heading', { name })
+  try {
+    await page.goto(art)
+    await page.locator('.status.ready').waitFor()
+    await expect(heading('Temple of the Deep')).toBeVisible()
+    await page.goto(camp)
+    await expect(heading('Halloween Camp')).toBeVisible()
+    await page.reload()
+    await expect(heading('Halloween Camp')).toBeVisible()
+    await expect(picture).toHaveCount(0)
+    expect(lookups).toEqual([])
+    expect(requests).toEqual([])
+
+    await setPhotos(page, true)
+    await expect(picture).toBeVisible()
+    expect(requests).toEqual([photos(2025)[halloween]])
+    await setPhotos(page, false)
+    await page.goto(art)
+    await expect(heading('Temple of the Deep')).toBeVisible()
+    await page.reload()
+    await expect(heading('Temple of the Deep')).toBeVisible()
+    await expect(picture).toHaveCount(0)
+    expect(lookups).toHaveLength(1)
+    expect(requests).toHaveLength(1)
+
+    await context.setOffline(true)
+    await setPhotos(page, true)
+    await page.reload()
+    await expect(heading('Temple of the Deep')).toBeVisible()
+    await setPhotos(page, false)
+    await context.setOffline(false)
+    await page.goto(camp)
+    await expect(heading('Halloween Camp')).toBeVisible()
+    await expect(picture).toHaveCount(0)
+    expect(lookups).toHaveLength(1)
+    expect(requests).toHaveLength(1)
+  } finally {
+    await site.stop()
+  }
+})
 
 test('online detail photos never enter the offline library, including saved entries', async ({
   page,
@@ -44,6 +117,11 @@ test('online detail photos never enter the offline library, including saved entr
   try {
     await page.goto(site.origin)
     await expect(ready).toBeVisible()
+    await setPhotos(page, true)
+    await page.getByRole('button', { name: 'Art', exact: true }).click()
+    await page.getByRole('searchbox').fill('Temple of the Deep')
+    await expect(page.locator('#row-' + temple)).toBeVisible()
+    await expect(page.locator('.pin').first()).toBeVisible()
     await open('6Fzgz5paNv8ZbedcCQRw')
     await expect(page.getByRole('heading', { name: 'Meowiokie' })).toBeVisible()
     expect(lookups).toEqual([])
@@ -119,6 +197,7 @@ test('a failed index does not block details and an uncontrolled page uses a temp
     )
     const failed = page.waitForResponse('**/data/photos/2025.json')
     await page.goto(site.origin + '/#/explore/2025/' + temple)
+    await setPhotos(page, true)
     expect((await failed).status()).toBe(503)
     await expect(page.getByRole('heading', { name: 'Temple of the Deep' })).toBeVisible()
     await expect(picture).toHaveCount(0)
@@ -130,6 +209,89 @@ test('a failed index does not block details and an uncontrolled page uses a temp
     await expect(picture).toHaveCount(0)
   } finally {
     await context.close()
+    await site.stop()
+  }
+})
+
+test('opting out in another tab stops a pending lookup and discards a late image', async ({
+  page,
+  context,
+}) => {
+  const site = await serve({ photos: true })
+  const picture = page.locator('.details img')
+  const settings = await context.newPage()
+  const pending: Route[] = []
+  const images: Route[] = []
+  await page.route(
+    '**/data/photos/2025.json',
+    (route) => {
+      pending.push(route)
+    },
+    { times: 1 },
+  )
+  await context.route(/^https:/, (route) => {
+    images.push(route)
+  })
+  try {
+    await settings.goto(site.origin)
+    await settings.locator('.status.ready').waitFor()
+    await page.goto(site.origin + '/#/explore/2025/' + temple)
+    await expect(page.getByRole('heading', { name: 'Temple of the Deep' })).toBeVisible()
+    await setPhotos(settings, true)
+    await expect.poll(() => pending.length).toBe(1)
+    const aborted = page.waitForEvent('requestfailed', (req) => req.url().includes('/data/photos/'))
+    await setPhotos(settings, false)
+    await pending[0].fulfill({ json: photos(2025) })
+    await aborted
+    expect(images).toHaveLength(0)
+    await expect(picture).toHaveCount(0)
+
+    await setPhotos(settings, true)
+    await expect.poll(() => images.length).toBe(1)
+    await expect(picture).toHaveCount(1)
+    await setPhotos(settings, false)
+    await expect(picture).toHaveCount(0)
+    await images[0].fulfill({ contentType: 'image/png', body: image })
+    await page.getByRole('button', { name: 'About BMApp' }).click()
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+    await expect(picture).toHaveCount(0)
+    expect(images).toHaveLength(1)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('unavailable preference storage keeps photos off without blocking the guide', async ({
+  page,
+  context,
+}) => {
+  const site = await serve({ photos: true })
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/data/photos/') || req.url().startsWith('https:')) requests.push(req.url())
+  })
+  await context.route(/^https:/, (route) => route.abort())
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Storage blocked', 'SecurityError')
+      },
+    })
+  })
+  try {
+    await page.goto(site.origin + '/#/explore/2025/' + halloween)
+    await expect(page.getByRole('heading', { name: 'Halloween Camp' })).toBeVisible()
+    await page.getByRole('button', { name: 'About BMApp' }).click()
+    await page.getByRole('switch').click()
+    await expect(page.getByRole('alert')).toContainText('Photos are off')
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+    await page.getByRole('button', { name: 'Close About' }).click()
+    await page.locator('.details').getByRole('button', { name: 'Save Halloween Camp' }).click()
+    await expect(
+      page.locator('.details').getByRole('button', { name: 'Unsave Halloween Camp' }),
+    ).toBeVisible()
+    expect(requests).toEqual([])
+  } finally {
     await site.stop()
   }
 })

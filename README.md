@@ -26,7 +26,9 @@ Looking for a camp from back home? Try searching for **Helsinki** under **Camps*
 
 BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
 
-Photographs are off by default. You can enable or disable them at any time in **About BMApp**. When enabled, photographs load directly from external image hosts, which receive your IP address. Browsing the map or searching does not load photos. If you open a camp or artwork with a photo while online *and photos enabled*, the image host receives your IP address. Since 2025 the image host has been `burningman.widen.net`.
+**Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in [About BMApp](docs/about.png). You can change this setting offline. Your browser remembers it across visits and guide years.
+
+With photos on, viewing a camp or artwork online can send your IP address and the requested image address to an external host. The 2025 guide uses `burningman.widen.net`. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
 
 ## Running locally
 

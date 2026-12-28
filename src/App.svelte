@@ -17,6 +17,7 @@
     Info,
   } from '@lucide/svelte'
   import { AppUpdates } from './lib/updates.svelte.ts'
+  import { PhotoPreference } from './lib/photoPreference.svelte.ts'
   import About from './About.svelte'
   import Guide from './Guide.svelte'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
@@ -43,6 +44,7 @@
   const latest = $derived(years[0].year)
   let selected = $state(shipped[0].year)
   const updates = new AppUpdates()
+  const photos = new PhotoPreference()
   let saving = $state(0)
   let handled = $state(0)
   let linkedThrough = $state(0)
@@ -328,7 +330,10 @@
 
 <svelte:window
   onpopstate={routeChanged}
+  onstorage={() => photos.refresh()}
+  onpageshow={() => photos.refresh()}
   ononline={() => {
+    photos.refresh()
     connected = true
     void resume()
   }}
@@ -439,6 +444,7 @@
   {#key data}
     <Guide
       {header}
+      showPhotos={photos.enabled && connected}
       catalog={data}
       bind:controlsHidden
       {saved}
@@ -607,4 +613,4 @@
   </div>
 </dialog>
 
-<About bind:this={about} {updates} {connected} />
+<About bind:this={about} {updates} {connected} {photos} />

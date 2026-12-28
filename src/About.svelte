@@ -1,8 +1,17 @@
 <script lang="ts">
   import { Copy, ExternalLink, X } from '@lucide/svelte'
+  import type { PhotoPreference } from './lib/photoPreference.svelte.ts'
   import type { AppUpdates } from './lib/updates.svelte.ts'
 
-  let { updates, connected }: { updates: AppUpdates; connected: boolean } = $props()
+  let {
+    updates,
+    connected,
+    photos,
+  }: {
+    updates: AppUpdates
+    connected: boolean
+    photos: PhotoPreference
+  } = $props()
   let checked = $state(false)
 
   const repo = 'https://github.com/rendall/bmapp2'
@@ -39,6 +48,24 @@
         Created by XO.
       </strong>
     </p>
+    <div class="photos">
+      <button
+        role="switch"
+        aria-checked={photos.enabled}
+        aria-describedby="photo-privacy"
+        onclick={() => photos.set(!photos.enabled)}
+      >
+        Show photographs when online <span aria-hidden="true"></span>
+      </button>
+      <p id="photo-privacy">
+        Photos load from external sites. Those sites receive your IP address when a photo loads.
+      </p>
+      {#if photos.failed}
+        <p role="alert">
+          Couldn’t save this setting. Photos are off for this visit. Check again next time.
+        </p>
+      {/if}
+    </div>
     <p>BMApp is open source. GitHub needs an internet connection. Copy the address to visit later.</p>
     <div class="address">
       <input
@@ -105,6 +132,42 @@
   strong {
     white-space: nowrap;
     color: var(--text);
+  }
+  .photos {
+    margin-bottom: 14px;
+    border-block: 1px solid var(--line);
+  }
+  .photos button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: space-between;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 720;
+  }
+  .photos span {
+    flex: none;
+    width: 40px;
+    padding: 3px;
+    border-radius: 20px;
+    background: var(--soft);
+  }
+  .photos span::before {
+    content: '';
+    display: block;
+    width: 17px;
+    height: 17px;
+    background: white;
+    border-radius: 50%;
+  }
+  [aria-checked='true'] span {
+    background: #09776c;
+  }
+  [aria-checked='true'] span::before {
+    margin-left: auto;
+  }
+  [role='alert'] {
+    color: #913115;
   }
   .address {
     background: #f5f2ea;
