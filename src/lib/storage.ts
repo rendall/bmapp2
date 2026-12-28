@@ -1,0 +1,115 @@
+import { openDB, type DBSchema } from 'idb'
+import { validate, type Catalog, type Entry, type Slot, bookmarkId } from './catalog.ts'
+import years from '../catalogs.generated.json'
+
+export { years }
+export type Edition = (typeof years)[number]
+export interface Favorite {
+  key: string
+  year: number
+  entry: Entry
+  slot?: Slot
+}
+interface Library extends DBSchema {
+  catalogs: { key: number; value: { bytes: Uint8Array<ArrayBuffer>; sha: string } }
+  preferences: { key: string; value: number }
+  saved: { key: [number, string]; value: Favorite }
+}
+export const openLibrary = () =>
+  openDB<Library>('bmapp', 1, {
+    upgrade(db) {
+      db.createObjectStore('catalogs')
+      db.createObjectStore('preferences')
+      db.createObjectStore('saved')
+    },
+  })
+export type LibraryDB = Awaited<ReturnType<typeof openLibrary>>
+export async function savedFor(db: LibraryDB, year: number) {
+  const entries = await db.getAll('saved', IDBKeyRange.bound([year, ''], [year, '\uffff']))
+  return new Map(entries.map((f) => [f.key, f]))
+}
+export async function toggle(db: LibraryDB, year: number, entry: Entry, slot?: Slot) {
+  const key = bookmarkId(entry.id, slot?.start)
+  const tx = db.transaction('saved', 'readwrite')
+  const saved = await tx.store.get([year, key])
+  if (saved) await tx.store.delete([year, key])
+  else await tx.store.put({ key, year, entry, slot }, [year, key])
+  await tx.done
+  return !saved
+}
+
+async function parse(bytes: Uint8Array<ArrayBuffer>, sha: string, year: number): Promise<Catalog> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const actual = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
+  if (sha !== actual) throw new Error('The catalog is incomplete or damaged.')
+  return validate(JSON.parse(new TextDecoder().decode(bytes)), year)
+}
+export async function readCatalog(db: LibraryDB, year: number) {
+  const record = await db.get('catalogs', year)
+  if (record) return { data: await parse(record.bytes, record.sha, year), sha: record.sha }
+}
+export async function download(
+  db: LibraryDB,
+  edition: Edition,
+  signal: AbortSignal,
+  progress: (percent: number) => void,
+) {
+  const { year, bytes: size, sha, url } = edition
+  const response = await fetch(url, { cache: 'no-store', signal })
+  if (!response.ok || !response.body)
+    throw new Error('Catalog unavailable (HTTP ' + response.status + ').')
+  const bytes = new Uint8Array(size)
+  const reader = response.body.getReader()
+  let total = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > size) {
+      await reader.cancel()
+      throw new Error('The download does not match this app version.')
+    }
+    bytes.set(value, total - value.length)
+    progress(Math.floor((95 * total) / size))
+  }
+  if (total !== size) throw new Error('The download ended early.')
+  const data = await parse(bytes, sha, year)
+  signal.throwIfAborted()
+  // Never delete a working catalog to make space. A failed transaction rolls back.
+  const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('catalogs').put({ bytes, sha }, year),
+    tx.objectStore('preferences').put(year, 'selected'),
+    tx.done,
+  ])
+  progress(100)
+  return { data, sha }
+}
+export function problem(err: unknown) {
+  if (err instanceof DOMException && err.name === 'QuotaExceededError')
+    return 'Storage is full. Free space on this device and retry.'
+  if (err instanceof DOMException && err.name === 'AbortError') return 'Download canceled.'
+  if (err instanceof TypeError || (err instanceof DOMException && err.name === 'TimeoutError'))
+    return 'Connection interrupted. Go online and retry.'
+  return err instanceof Error ? err.message : 'Could not access device storage.'
+}
+
+export async function prepareOffline() {
+  if (!import.meta.env.PROD) throw new Error('Use the production build for offline mode.')
+  if (!('serviceWorker' in navigator)) throw new Error('Offline mode needs HTTPS and service workers.')
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error('Offline files are incomplete. Stay online and retry.')), 30000),
+  )
+  const install = async () => {
+    await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    const registration = await navigator.serviceWorker.ready
+    const channel = new MessageChannel()
+    const ready = new Promise<void>((resolve, reject) => {
+      channel.port1.onmessage = ({ data }) =>
+        data ? resolve() : reject(new Error('Offline files are missing. Reconnect and retry.'))
+    })
+    registration.active?.postMessage('verify', [channel.port2])
+    return ready
+  }
+  return Promise.race([install(), timeout])
+}
