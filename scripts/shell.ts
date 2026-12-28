@@ -13,7 +13,14 @@ const assets = readdirSync('dist', { recursive: true, withFileTypes: true })
     }
   })
   .sort((a, b) => a.url.localeCompare(b.url, 'en'))
-const source = readFileSync('scripts/service-worker.js', 'utf8')
+// Hosts can rewrite HTML after the build. Ship the original page with its worker
+// so offline navigation always references this version's scripts and styles.
+const indexHTML = readFileSync('dist/index.html', 'utf8')
+const source =
+  'const indexHTML = ' +
+  JSON.stringify(indexHTML) +
+  '\n' +
+  readFileSync('scripts/service-worker.js', 'utf8')
 const version = createHash('sha256')
   .update(JSON.stringify(assets) + source)
   .digest('hex')

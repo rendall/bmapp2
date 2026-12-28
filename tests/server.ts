@@ -15,7 +15,7 @@ const mime: Record<string, string> = {
   '.svg': 'image/svg+xml',
 }
 
-export async function serve() {
+export async function serve({ injectComment = false } = {}) {
   const state = { failure: '', count: 0 }
   const server = createServer(async (req, res) => {
     const path = new URL(req.url!, 'http://localhost').pathname
@@ -25,6 +25,11 @@ export async function serve() {
       const data = await readFile('dist' + file)
       res.setHeader('content-type', mime[extname(file)])
       res.setHeader('Cache-Control', 'no-store')
+      if (file === '/index.html' && injectComment) {
+        res.end(data.toString().replace('<head>', '<head><!-- Added by hosting provider -->'))
+        return
+      }
+      if (file === '/touch.png' && state.failure === 'corrupt-icon') data[42] ^= 1
       if (path === '/sw.js' && state.failure === 'shell') {
         res.end(
           data

@@ -1,9 +1,20 @@
-// version and assets come from the finished build. Each version installs in
+// version, assets and indexHTML come from the finished build. Each version installs in
 // isolation and waits for existing windows to close before retiring old files.
 async function installShell() {
+  const page = assets.find(({ url }) => url === '/index.html')
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(indexHTML))
+  const integrity = 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest)))
+  if (integrity !== page.integrity) throw new Error('Offline HTML failed its integrity check.')
+
   const cache = await caches.open(version)
   await cache.addAll(
-    assets.map(({ url, integrity }) => new Request(url, { integrity, cache: 'reload' })),
+    assets
+      .filter((asset) => asset !== page)
+      .map(({ url, integrity }) => new Request(url, { integrity, cache: 'reload' })),
+  )
+  await cache.put(
+    page.url,
+    new Response(indexHTML, { headers: { 'Content-Type': 'text/html; charset=UTF-8' } }),
   )
 }
 self.addEventListener('install', (event) => event.waitUntil(installShell()))
