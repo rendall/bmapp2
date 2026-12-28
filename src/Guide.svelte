@@ -10,6 +10,8 @@
     X,
     List,
     Maximize2,
+    Minimize2,
+    PanelRightClose,
     ChevronDown,
     CalendarDays,
     SearchX,
@@ -37,6 +39,7 @@
 
   let {
     catalog,
+    controlsHidden = $bindable(),
     saved,
     save,
     itinerary,
@@ -47,6 +50,7 @@
     close,
   }: {
     catalog: Catalog
+    controlsHidden: boolean
     saved: Map<string, Favorite>
     save: (entry: Entry, slot?: Slot) => void
     itinerary: boolean
@@ -91,12 +95,18 @@
   let rowHeight = $state(113)
   let focus = $state('')
   let layout = $state<'split' | 'map' | 'list'>('split')
+  let minimal = $derived(controlsHidden && layout === 'split' && !id && !itinerary)
   let hovered = $state('')
   let listSize = $state(0)
   $effect(() => {
     // Hidden views have no measured height. Keep the last list window for the map.
     if (height) listSize = height
-    if (measuredRow) rowHeight = measuredRow
+    // Keep the first visible entry in place when rotation changes the row height.
+    if (measuredRow && measuredRow !== rowHeight) {
+      const position = untrack(() => scroll) / rowHeight
+      rowHeight = measuredRow
+      void tick().then(() => (scroller.scrollTop = position * rowHeight))
+    }
   })
   let visible = $derived(
     results.slice(Math.floor(scroll / rowHeight), Math.ceil((scroll + listSize) / rowHeight)),
@@ -186,6 +196,7 @@
     }
     if (previousTab !== itinerary) {
       previousTab = itinerary
+      controlsHidden = false
       layout = previousLayout = 'split'
     }
   })
@@ -215,9 +226,14 @@
       !document.querySelector('dialog[open]')
     ) {
       e.preventDefault()
-      input.focus()
+      controlsHidden = false
+      if (layout === 'map') layout = 'split'
+      void tick().then(() => input.focus())
     }
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]') && id) back()
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      if (id) back()
+      else controlsHidden = false
+    }
   }
   function bookmark(e: Entry) {
     if (e.times && e.times.length > 1) openEntry(e)
@@ -226,16 +242,20 @@
 </script>
 
 <svelte:window onkeydown={key} />
-<main class={['guide', { mapOnly: layout === 'map', listOnly: layout === 'list', detail: !!id }]}>
+<main
+  class={['guide', { mapOnly: layout === 'map', listOnly: layout === 'list', detail: !!id, minimal }]}
+>
   <section class="sidebar" aria-label={itinerary ? 'Saved items' : 'Explore'}>
     <div class="grip">
       <button
         aria-label={layout === 'list' ? 'Show map' : 'Expand list'}
+        title={layout === 'list' ? 'Show map' : 'Expand list'}
         onpointerdown={gripStart}
         onpointerup={gripEnd}
         onclick={expandList}
       >
         <span></span>
+        {#if layout === 'list'}<Minimize2 size={17} />{:else}<PanelRightClose size={18} />{/if}
       </button>
     </div>
     <div class="explorer" hidden={itinerary} inert={!!id}>
@@ -493,6 +513,7 @@
   <button
     class="layout"
     aria-label={layout === 'map' ? 'Show results' : 'Expand map'}
+    title={layout === 'map' ? 'Show results' : 'Expand map'}
     onclick={() => (layout = layout === 'map' ? 'split' : 'map')}
   >
     {#if layout === 'map'}<List size={17} />Results{:else}<Maximize2 size={17} />{/if}

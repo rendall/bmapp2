@@ -313,6 +313,8 @@ nav b {
   height: 100%;
 }
 .grip,
+.grip svg,
+.toggle-controls,
 .layout {
   display: none;
 }
@@ -1295,7 +1297,9 @@ dialog::backdrop {
     bottom: 34px;
   }
 }
-@media (max-width: 760px), (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 760px),
+  (max-width: 900px) and (orientation: portrait),
+  (max-height: 520px) and (orientation: landscape) {
   :root {
     --bar: 58px;
     --pad: 17px;
@@ -1472,7 +1476,7 @@ dialog::backdrop {
   .guide.mapOnly .map {
     height: 100%;
   }
-  .guide.detail:not(.listOnly):not(.mapOnly) .sidebar {
+  .guide.detail:not(.listOnly, .mapOnly) .sidebar {
     height: 59%;
   }
   .itinerary,
@@ -1750,30 +1754,6 @@ dialog::backdrop {
     z-index: 6;
   }
 }
-@media (max-height: 500px) and (max-width: 760px) and (orientation: landscape) {
-  .guide:not(.mapOnly, .listOnly) {
-    flex-direction: row;
-  }
-  .guide:not(.mapOnly, .listOnly) .sidebar {
-    width: max(52%, 305px);
-    height: 100%;
-    margin: 0;
-    border-radius: 0;
-  }
-  .guide:not(.mapOnly, .listOnly) .layout {
-    left: calc(max(52%, 305px) + 10px);
-  }
-  .tools {
-    padding-block: 4px;
-  }
-  .chips {
-    margin-top: 5px;
-  }
-  .chips button {
-    padding: 0 5px;
-  }
-}
-
 @media (max-width: 760px) {
   .advisory {
     padding: 8px 12px;

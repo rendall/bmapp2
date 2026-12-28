@@ -9,7 +9,7 @@ const browser = await chromium.launch({
 })
 const site = await serve()
 try {
-  // The expanded map is 378 CSS pixels tall below the 58px mobile header.
+  // Use the same 378px-tall map and wordmark at both capture widths.
   const page = await browser.newPage({
     viewport: { width: 720, height: 436 },
     deviceScaleFactor: 5 / 3,
@@ -29,7 +29,9 @@ try {
   // landmark, and keep the zoom controls clear of the street labels on square cards.
   await page.addStyleTag({
     content: `
-      .brand { position: fixed; top: calc(var(--bar) + 10px); left: 30px; }
+      .topbar { --bar: 58px; }
+      .brand { position: fixed; top: calc(var(--bar) + 10px); left: 30px; font-size: 22px; min-height: 0; }
+      .brand img { width: 30px; height: 32px; }
       .landmark.center { display: none; }
       @media (max-width: 400px) {
         .brand { left: 12px; }

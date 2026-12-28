@@ -4,6 +4,8 @@
     Compass,
     Bookmark,
     ChevronDown,
+    ChevronsDown,
+    ChevronsUp,
     CloudCheck,
     CloudOff,
     Download,
@@ -48,6 +50,7 @@
   let connected = $state(navigator.onLine)
   let db: LibraryDB
   let data = $state.raw<Catalog>()
+  let controlsHidden = $state(false)
   let saved = $state.raw(new Map<string, Favorite>())
   let available = $state<number[]>([])
   let needsUpdate = $state(false)
@@ -258,6 +261,7 @@
       }
       saved = await savedFor(db, year)
       selected = year
+      controlsHidden = false
       data = result.data
       needsUpdate = result.sha !== edition.sha
       if (keepRoute) route = location.hash
@@ -374,6 +378,16 @@
     {:else}<Download size={17} />{/if}
     <span>{status}</span>
   </button>
+  {#if data && !id && !itinerary}
+    <button
+      class="toggle-controls"
+      aria-expanded={!controlsHidden}
+      onclick={() => (controlsHidden = !controlsHidden)}
+    >
+      {#if controlsHidden}<ChevronsDown size={16} />Show controls
+      {:else}<ChevronsUp size={16} />Hide controls{/if}
+    </button>
+  {/if}
 </header>
 {#if updates.waiting}
   <aside class="advisory" aria-label="App update">
@@ -409,6 +423,7 @@
   {#key data}
     <Guide
       catalog={data}
+      bind:controlsHidden
       {saved}
       {save}
       {itinerary}
