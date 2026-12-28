@@ -12,9 +12,12 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     await expect(page.getByText('6,195 results')).toBeVisible()
     await expect(page.locator('.result').nth(3)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.topbar')).toHaveCSS('height', '38px')
+    const toggle = page.locator('.topbar .toggle-controls')
     for (const [width, height] of [
       [807, 382],
+      [500, 312],
       [568, 320],
+      [649, 380],
       [667, 375],
       [760, 400],
       [761, 400],
@@ -23,6 +26,19 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
       await page.setViewportSize({ width, height })
       await expect(button('Expand map')).toBeVisible()
       await expect(button('Map layers')).toBeVisible()
+      // A second tap at the same coordinates should always restore the controls.
+      await expect(toggle).toHaveAccessibleName('Hide controls')
+      const before = (await toggle.boundingBox())!
+      const status = (await page.locator('.topbar .status').boundingBox())!
+      expect(status.x + status.width).toBeLessThan(before.x)
+      expect(before.x + before.width).toBeGreaterThanOrEqual(width - 12)
+      const tapCorner = () =>
+        page.touchscreen.tap(before.x + before.width / 2, before.y + before.height / 2)
+      await tapCorner()
+      await expect(toggle).toHaveAccessibleName('Show controls')
+      expect(await toggle.boundingBox()).toEqual(before)
+      await tapCorner()
+      await expect(toggle).toHaveAccessibleName('Hide controls')
       // Closed controls should never cover each other or the lower clock labels.
       await expect
         .poll(
@@ -56,9 +72,11 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
       await button('Map layers').tap()
     }
     await button('Expand list').tap()
+    await expect(toggle).toBeHidden()
     await expect(page.getByRole('application')).toBeHidden()
     await button('Show map').tap()
     await button('Expand map').tap()
+    await expect(toggle).toBeHidden()
     await expect(page.getByRole('searchbox')).toBeHidden()
     await button('Show results').tap()
     await button('Explore by time').tap()
@@ -70,6 +88,26 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     await expect(page.getByLabel('Sort results')).toHaveValue('name')
     await expect(button('Events')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.applied')).toContainText('Tue')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('Show controls leaves the offline recovery link accessible', async ({ page }) => {
+  const site = await serve()
+  try {
+    site.state.failure = 'corrupt-icon'
+    await page.setViewportSize({ width: 667, height: 375 })
+    await page.goto(site.origin + '/#/explore/2025')
+    const fix = page.getByText('How to fix', { exact: true })
+    await expect(fix).toBeVisible()
+    await page.getByRole('button', { name: 'Hide controls' }).tap()
+    const toggle = page.getByRole('button', { name: 'Show controls' })
+    await expect(toggle).toBeVisible()
+    const link = (await fix.boundingBox())!
+    expect(link.x + link.width).toBeLessThan((await toggle.boundingBox())!.x)
+    await fix.tap()
+    await expect(page.getByRole('button', { name: 'Retry offline setup' })).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -98,7 +136,7 @@ test('rotate, scroll and pan behind results offline without losing your place', 
     })
     await expect.poll(first).toBe('19')
     await button('Hide controls').tap()
-    await expect(page.locator('.topbar')).toBeHidden()
+    await expect(page.locator('.topbar > :not(.toggle-controls):visible')).toHaveCount(0)
     await expect(page.getByRole('searchbox')).toBeHidden()
     await expect(page.locator('.maptools')).toBeHidden()
     await expect(results).toHaveCSS('height', '382px')
@@ -130,6 +168,7 @@ test('rotate, scroll and pan behind results offline without losing your place', 
     await expect.poll(first).toBe('23')
     await button('Show controls').tap()
     await page.setViewportSize({ width: 382, height: 807 })
+    await expect(page.locator('.toggle-controls')).toBeHidden()
     await expect(page.locator('.grip span')).toBeVisible()
     await expect.poll(first).toBe('23')
     await page.setViewportSize({ width: 807, height: 382 })

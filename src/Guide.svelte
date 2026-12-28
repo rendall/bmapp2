@@ -12,8 +12,6 @@
     Maximize2,
     Minimize2,
     PanelRightClose,
-    ChevronsUp,
-    ChevronsDown,
     ChevronDown,
     CalendarDays,
     SearchX,
@@ -41,6 +39,7 @@
 
   let {
     catalog,
+    controlsHidden = $bindable(),
     saved,
     save,
     itinerary,
@@ -51,6 +50,7 @@
     close,
   }: {
     catalog: Catalog
+    controlsHidden: boolean
     saved: Map<string, Favorite>
     save: (entry: Entry, slot?: Slot) => void
     itinerary: boolean
@@ -95,7 +95,6 @@
   let rowHeight = $state(113)
   let focus = $state('')
   let layout = $state<'split' | 'map' | 'list'>('split')
-  let controlsHidden = $state(false)
   let minimal = $derived(controlsHidden && layout === 'split' && !id && !itinerary)
   let hovered = $state('')
   let listSize = $state(0)
@@ -333,16 +332,6 @@
               ' ' +
               (results.length === 1 ? 'result' : 'results')}
         </h2>
-        {#if layout === 'split'}
-          <button
-            class="toggle-controls"
-            aria-expanded={!minimal}
-            onclick={() => (controlsHidden = !controlsHidden)}
-          >
-            {#if minimal}<ChevronsDown size={16} />Show controls
-            {:else}<ChevronsUp size={16} />Hide controls{/if}
-          </button>
-        {/if}
         <label class="sorting">
           <ArrowDownWideNarrow size={16} />{filters.sort === 'discover'
             ? filters.text

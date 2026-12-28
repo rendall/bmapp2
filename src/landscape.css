@@ -4,12 +4,15 @@
     --bar: 38px;
     --pad: 12px;
     --row: 57px;
+    --toggle-width: 120px;
   }
   #app {
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .topbar {
+    container-type: inline-size;
     gap: 12px;
+    justify-content: flex-end;
   }
   .brand {
     font-size: 19px;
@@ -28,9 +31,8 @@
     min-height: 34px;
   }
   nav {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
+    order: 0;
+    margin-left: auto;
     gap: 20px;
   }
   nav button,
@@ -46,6 +48,36 @@
   .status {
     min-height: 28px;
     margin-right: 0;
+  }
+  /* Keep the same tap target when the rest of the header folds away. */
+  .topbar:has(~ .guide:not(.mapOnly, .listOnly)) .toggle-controls {
+    display: flex;
+    flex: 0 0 var(--toggle-width);
+    height: 32px;
+    border-radius: 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .topbar:has(~ .guide.minimal) {
+    margin-bottom: calc(-1 * var(--bar));
+    background: transparent;
+    border-color: transparent;
+    pointer-events: none;
+  }
+  .topbar:has(~ .guide.minimal) > :not(.toggle-controls) {
+    display: none;
+  }
+  /* The first banner shares the top row with Show controls. */
+  .topbar:has(~ .guide.minimal) + .advisory {
+    min-height: var(--bar);
+    padding-right: calc(var(--pad) + var(--toggle-width) + 12px);
+  }
+  .toggle-controls[aria-expanded='false'] {
+    pointer-events: auto;
+    box-shadow: var(--shadow);
   }
   .advisory {
     padding-block: 4px;
@@ -183,20 +215,14 @@
     border-bottom: 1px solid var(--line);
   }
   .result-head h2,
-  .sorting,
-  .toggle-controls {
+  .sorting {
     font-size: 12px;
     white-space: nowrap;
   }
-  .sorting,
-  .toggle-controls {
-    display: flex;
+  .sorting {
     min-height: 30px;
     gap: 3px;
     color: #55534e;
-  }
-  .toggle-controls:hover {
-    color: var(--red);
   }
   .listOnly .tools {
     display: grid;
@@ -322,38 +348,31 @@
     visibility: hidden;
   }
 
-  /* One tap leaves the results and map, with a way back outside the scroll area. */
-  #app:has(.guide.minimal) .topbar,
-  .minimal :is(.grip, .tools, .result-head h2, .sorting, .layout, .maptools, .timebar, .compass) {
+  .minimal :is(.grip, .tools, .result-head, .layout, .maptools, .timebar, .compass) {
     display: none;
-  }
-  #app:has(.guide.minimal) {
-    padding-top: env(safe-area-inset-top);
-  }
-  .minimal .result-head {
-    border: 0;
   }
   .minimal .sidebar {
     background: rgb(255 254 250 / 81%);
   }
-  .minimal .toggle-controls {
-    position: fixed;
-    top: calc(9px + env(safe-area-inset-top));
-    right: calc(10px + env(safe-area-inset-right));
-    padding: 0 10px;
-    min-height: 34px;
-    border-radius: 12px;
-    background: var(--paper);
-    box-shadow: var(--shadow);
-    color: var(--text);
+  @container (max-width: 630px) {
+    nav {
+      gap: 12px;
+    }
+    nav button svg,
+    .status svg {
+      display: none;
+    }
+  }
+  @container (max-width: 550px) {
+    .brand {
+      font-size: 0;
+      gap: 0;
+    }
   }
 
   @media (max-width: 740px) {
     :root {
       --pad: 9px;
-    }
-    .sorting svg:first-child {
-      display: none;
     }
     .chips button {
       font-size: 12px;
@@ -363,19 +382,11 @@
     }
   }
   @media (max-width: 620px) {
-    nav {
-      gap: 12px;
-    }
     .guide:not(.mapOnly) .timebar:not(.expanded) .when span {
       display: none;
     }
     .guide:not(.mapOnly) .maptools {
       gap: 4px;
-    }
-  }
-  @media (max-width: 550px) {
-    nav button svg {
-      display: none;
     }
   }
   @media (max-height: 356px) {
