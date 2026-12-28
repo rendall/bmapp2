@@ -17,6 +17,7 @@ export interface Entry {
 }
 export interface City {
   year: number
+  toilets?: number[][] // x and y in feet, rotation in degrees
   radii: number[]
   names: string[]
   center: number
@@ -65,6 +66,13 @@ export function validate(data: Catalog, year: number) {
       data.lastDay - data.firstDay < day * 30 &&
       data.entries?.length,
   )
+  if (data.city.toilets !== undefined)
+    check(
+      Array.isArray(data.city.toilets) &&
+        data.city.toilets.every(
+          (row) => Array.isArray(row) && row.length === 3 && row.every(Number.isFinite),
+        ),
+    )
   const ids = new Set<string>()
   for (const entry of data.entries) {
     check(

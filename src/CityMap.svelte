@@ -225,6 +225,17 @@
           class="blocks"
           d={arc(outer) + ' L' + xy(10, 2500) + ' A2500 2500 0 1 0 ' + xy(2, 2500) + 'Z'}
         />
+        <g fill="#855739" opacity="0.5" pointer-events="none">
+          {#each city.toilets ?? [] as [x, y, angle]}
+            <rect
+              transform={`translate(${x} ${y}) rotate(${angle})`}
+              x="-54"
+              y="-20"
+              width="108"
+              height="40"
+            />
+          {/each}
+        </g>
         <g class="roads" stroke-width={Math.max(1 / scale, 21)}>
           {#each city.radii as r, i}
             <path

@@ -125,3 +125,16 @@ test('reject invalid downloaded data, wrong years and impossible intervals', () 
   bad.events[0].occurrence_set![0].end_time = 'unknown'
   assert.throws(() => normalize(bad, 2024))
 })
+
+test('restrooms are year-specific geometry, separate from listings and optional on old downloads', () => {
+  const guide = normalize(fixture(), 2024)
+  assert.equal(guide.entries.length, 5)
+  assert.equal(guide.city.toilets?.length, 45)
+  assert.equal(cityFor(2015).toilets?.length, 39)
+  assert.equal(cityFor(2025).toilets?.length, 43)
+  assert.notDeepEqual(cityFor(2023).toilets, cityFor(2025).toilets)
+  delete guide.city.toilets
+  validate(guide, 2024)
+  guide.city.toilets = [[NaN, 0, 90]]
+  assert.throws(() => validate(guide, 2024))
+})
