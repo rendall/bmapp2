@@ -232,6 +232,16 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     await button('Expand map').tap()
     await expect(button('Show results')).toBeVisible()
     await expect(page.locator('.pin')).toHaveCount(3)
+    // The full-size canvas appears before ResizeObserver recenters the drawing.
+    await expect
+      .poll(() =>
+        page.locator('.man').evaluate((el) => {
+          const rect = el.parentElement!.getBoundingClientRect()
+          const mark = el.getBoundingClientRect()
+          return Math.abs((mark.top + mark.height / 2 - rect.top) / rect.height - 0.5)
+        }),
+      )
+      .toBeLessThan(0.1)
     const start = await mapView(page)
     const cdp = await context.newCDPSession(page)
     const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: number[][]) =>
