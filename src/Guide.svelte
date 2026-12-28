@@ -180,38 +180,77 @@
       worker.terminate()
     }
   })
-  let anchorY = 0
-  function gripStart(e: PointerEvent) {
-    anchorY = e.clientY
-    e.currentTarget instanceof HTMLElement && e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  function gripEnd(e: PointerEvent) {
-    if (Math.abs(e.clientY - anchorY) < 15) return
-    layout = e.clientY < anchorY ? 'list' : layout === 'list' ? 'split' : 'map'
-    dragged = true
-  }
+  // The split belongs to the guide, independent of which item is open.
+  // A full-screen view can always return to the last partial split.
+  let guide: HTMLElement
+  let sidebar: HTMLElement
+  let split = $state<number>()
+  let preview = $state<number>()
+  const fraction = $derived(preview ?? split)
+  let drag: { pointer: number; y: number; start: number; total: number } | undefined
   let dragged = false
-  function expandList() {
-    if (!dragged) layout = layout === 'list' ? 'split' : 'list'
+
+  function gripStart(e: PointerEvent) {
+    if (landscape.current || !e.isPrimary || e.button !== 0 || drag) return
+    const handle = e.currentTarget as HTMLButtonElement
+    handle.setPointerCapture(e.pointerId)
+    const start = sidebar.getBoundingClientRect().height
+    const total = guide.getBoundingClientRect().height
+    drag = { pointer: e.pointerId, y: e.clientY, start, total }
     dragged = false
   }
+  function gripMove(e: PointerEvent) {
+    if (!drag || drag.pointer !== e.pointerId) return
+    const delta = drag.y - e.clientY
+    if (!dragged && Math.abs(delta) < 5) return
+    dragged = true
+    preview = Math.max(0, Math.min(1, (drag.start + delta) / drag.total))
+  }
+  function resizeList(fraction: number, total: number) {
+    // At either edge, avoid leaving a thin strip that can't be used.
+    if (fraction * total <= 48) layout = 'map'
+    else if ((1 - fraction) * total <= 52) layout = 'list'
+    else {
+      layout = 'split'
+      split = fraction
+    }
+  }
+  function gripEnd(e: PointerEvent) {
+    if (!drag || drag.pointer !== e.pointerId) return
+    gripMove(e)
+    if (preview !== undefined) resizeList(preview, drag.total)
+    cancelGrip(e)
+  }
+  function cancelGrip(e: PointerEvent) {
+    if (drag?.pointer !== e.pointerId) return
+    preview = undefined
+    drag = undefined
+  }
+  function expandList(e: MouseEvent) {
+    // Pointer capture can deliver a click after a drag. Always allow keyboard activation.
+    if (dragged && e.detail > 0 && !landscape.current) return
+    layout = layout === 'list' ? 'split' : 'list'
+  }
+  function gripKey(e: KeyboardEvent) {
+    if (landscape.current || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+    e.preventDefault()
+    const total = guide.getBoundingClientRect().height
+    const current = sidebar.getBoundingClientRect().height / total
+    resizeList(current + (e.key === 'ArrowUp' ? 0.1 : -0.1), total)
+  }
   let previousDetail = false
-  let previousLayout: typeof layout = 'split'
   let previousTab = untrack(() => itinerary)
   $effect(() => {
-    if (id) {
-      if (!previousDetail) previousLayout = untrack(() => layout)
-      previousDetail = true
-      layout = 'split'
-    } else if (previousDetail) {
-      previousDetail = false
-      layout = previousLayout
+    // A pin opened from the full map needs a visible panel. Otherwise
+    // navigation only changes the contents, including on browser Back.
+    if ((id || previousTab !== itinerary) && untrack(() => layout) === 'map') layout = 'split'
+    if (!id && previousDetail) {
       void tick().then(() => document.getElementById('row-' + focus)?.focus({ preventScroll: true }))
     }
+    previousDetail = !!id
     if (previousTab !== itinerary) {
       previousTab = itinerary
       controlsHidden = false
-      layout = previousLayout = 'split'
     }
   })
   function change(partial: Partial<Filters>) {
@@ -271,9 +310,18 @@
   <div class="grip">
     <button
       aria-label={layout === 'list' ? 'Show map' : 'Expand list'}
-      title={layout === 'list' ? 'Show map' : 'Expand list'}
+      aria-keyshortcuts={landscape.current ? undefined : 'ArrowUp ArrowDown'}
+      title={landscape.current
+        ? layout === 'list'
+          ? 'Show map'
+          : 'Expand list'
+        : 'Drag or use the up and down arrows to resize'}
       onpointerdown={gripStart}
+      onpointermove={gripMove}
       onpointerup={gripEnd}
+      onpointercancel={cancelGrip}
+      onlostpointercapture={cancelGrip}
+      onkeydown={gripKey}
       onclick={expandList}
     >
       <span></span>
@@ -423,9 +471,18 @@
 
 {@render header(compact ? toolbar : undefined)}
 <main
-  class={['guide', { mapOnly: layout === 'map', listOnly: layout === 'list', detail: !!id, minimal }]}
+  bind:this={guide}
+  class={[
+    'guide',
+    { mapOnly: layout === 'map', listOnly: layout === 'list' && preview === undefined, minimal },
+  ]}
 >
-  <section class="sidebar" aria-label={itinerary ? 'Saved items' : 'Explore'}>
+  <section
+    class="sidebar"
+    bind:this={sidebar}
+    style:--split={fraction === undefined ? undefined : fraction * 100 + '%'}
+    aria-label={itinerary ? 'Saved items' : 'Explore'}
+  >
     {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
       {#if !landscape.current}{@render tools()}{/if}

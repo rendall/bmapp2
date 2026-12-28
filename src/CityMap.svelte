@@ -37,13 +37,19 @@
   let top = $derived(height * (small ? 0.22 : 0.18) + 12)
   // On short screens the five and seven o'clock labels sit over the controls.
   let bottom = $derived(height - (height < 360 || (timeSlider && small) ? 79 : small ? 65 : 136))
+  // When the divider leaves a shallow strip, keep the streets legible
+  // and let the user pan instead of shrinking the labels onto each other.
   let base = $derived(
     Math.max(
       0.001,
-      Math.min((width - (small ? 76 : 125)) / (outer * 2), (bottom - top) / (outer * 1.5)),
+      Math.min((width - (small ? 76 : 125)) / (outer * 2), Math.max(120, bottom - top) / (outer * 1.5)),
     ),
   )
-  let origin = $derived({ x: width / 2, y: (top + bottom) / 2 - outer * 0.25 * base })
+  let midline = $derived(small ? Math.max(top + bottom, height - 18) / 2 : (top + bottom) / 2)
+  let origin = $derived({
+    x: width / 2,
+    y: midline - outer * 0.25 * base,
+  })
   type View = { x: number; y: number; zoom: number }
   const home = { x: 0, y: 0, zoom: 1 }
   let main = $state({ ...home })
