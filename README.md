@@ -1,24 +1,10 @@
 # BMApp · Black Rock City
 
-An installable, offline guide to nine years of events, theme camps and art. First launch opens the newest available guide, currently 2025. Explore starts with **Start time**. Choose **Discover** for a mix of events, camps and art, or **Name** for alphabetical order. Tap the year to download another edition, switch guides or check offline readiness. The map, search and itinerary run on the device. All times use Black Rock City local time.
+An offline, interactive guide to Black Rock City's events, theme camps and art. Designed to be used on-playa with no internet access. Plan an itinerary in advance or find an event now, nearby and open. 
 
 [Phone](docs/phone.png) · [Experience Filters](docs/filters.png) · [Camp details](docs/camp.png) · [Event and venue](docs/details.png) · [Saved itinerary](docs/saved.png) · [Desktop](docs/desktop.png) · [Verification](CHECKLIST.md)
 
 ![Black Rock City 2025 on desktop](docs/desktop.png)
-
-## Run the production app
-
-Use Node 24, npm, Python 3.9+ and curl. From a clean checkout, run these commands with network access.
-
-```sh
-npm ci
-npm run build
-npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
-```
-
-Open [the guide on localhost](http://127.0.0.1:4173/). Wait for **Offline ready**. Tap that status to check the year and see the airplane mode test. The 2025 download is about 2.85 MB uncompressed. Older guides download only when selected. Keep the same origin and browser profile between sessions.
-
-Serve `dist/` at the root of an HTTPS origin or on loopback. Opening HTML as a file or using a plain HTTP LAN address will prevent offline setup. For development, `npm run dev` prepares the data and runs Vite with offline installation disabled. Use a separate port for the production preview so a previously installed service worker cannot mask development changes.
 
 ## Take a quick tour
 
@@ -34,6 +20,20 @@ For the original BMApp example, clear the experience filters, tap the year and d
 2. Open **Yoga Chill Yes Please.** from its row or pin. Follow **Yes Please** to **8:00 & E**, open another event there and use Back twice. Save **Thursday, Aug 31** only. Going back again restores the query, list position and map view.
 3. Reopen [the direct link](http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv) offline. Under **Saved**, check for Thursday from 10:00 to 11:15 AM. The Tuesday occurrence should remain unselected.
 4. Return to Explore, clear search and choose **All week → Wed 30**. Set the slider to **2:30 PM** for 453 events. Arrow buttons move in 15-minute steps. Drag or pinch the map. With keyboard focus on the map, use arrows to pan, plus and minus to zoom and Home to reset. Press `/` to focus search.
+
+## Run the production app
+
+Use Node 24, npm, Python 3.9+ and curl. From a clean checkout, run these commands with network access.
+
+```sh
+npm ci
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+Open [the guide on localhost](http://127.0.0.1:4173/). Wait for **Offline ready**. Tap that status to check the year and see the airplane mode test. The 2025 download is about 2.85 MB uncompressed. Older guides download only when selected. Keep the same origin and browser profile between sessions.
+
+Serve `dist/` at the root of an HTTPS origin or on loopback. Opening HTML as a file or using a plain HTTP LAN address will prevent offline setup. For development, `npm run dev` prepares the data and runs Vite with offline installation disabled. Use a separate port for the production preview so a previously installed service worker cannot mask development changes.
 
 ## How the guides are built
 
