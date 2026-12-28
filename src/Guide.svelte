@@ -19,9 +19,9 @@
     SearchX,
   } from '@lucide/svelte'
   import { initial, type Filters, type Response } from './lib/search.ts'
+  import { recurrence, sessionAt, type Section } from './lib/schedule.ts'
   import { kinds } from './lib/kinds.ts'
   import {
-    active,
     bookmarkId,
     weekday,
     clock,
@@ -77,7 +77,19 @@
       ),
     ].sort(),
   )
-  let results = $state.raw<Entry[]>([])
+  const titles: Record<Section, string> = {
+    all: 'Results',
+    now: 'Starting now',
+    soon: 'Starting soon',
+    underway: 'Already underway',
+  }
+  let results = $state.raw<{ type: Section; entries: Entry[] }[]>([])
+  let resultTime = $state<number | null>(null)
+  let showSoon = $state(false)
+  const grouped = $derived(results.length > 0 && results[0].type !== 'all')
+  const resultCount = $derived(
+    results.reduce((n, group) => (group.type === 'soon' ? n : n + group.entries.length), 0),
+  )
   let filters = $state<Filters>({ ...initial })
   let worker: Worker
   let searching = $state(true)
@@ -117,16 +129,48 @@
     if (height) listSize = height
     // Keep the first visible entry in place when rotation changes the row height.
     if (measuredRow && measuredRow !== rowHeight) {
-      const position = untrack(() => scroll) / rowHeight
+      // Only the rows resize. A sticky heading scrolls away after its rows.
+      const headers = untrack(() =>
+        sections.reduce((sum, section) => {
+          const start = section.top + (sticky ? section.items.length * rowHeight : 0)
+          return sum + Math.max(0, Math.min(headingHeight, scroll - start))
+        }, 0),
+      )
+      const position = (untrack(() => scroll) - headers) / rowHeight
       rowHeight = measuredRow
-      void tick().then(() => (scroller.scrollTop = position * rowHeight))
+      void tick().then(() => (scroller.scrollTop = headers + position * rowHeight))
     }
   })
-  let visible = $derived(
-    results.slice(Math.floor(scroll / rowHeight), Math.ceil((scroll + listSize) / rowHeight)),
+  const headingHeight = $derived(grouped ? 36 : 0)
+  const sticky = $derived(grouped && listSize >= rowHeight + headingHeight)
+  const sections = $derived.by(() => {
+    let top = 0
+    return results.map(({ type, entries }) => {
+      const items = type === 'soon' && !showSoon ? [] : entries
+      const section = { type, top, count: entries.length, items }
+      top += headingHeight + items.length * rowHeight
+      return section
+    })
+  })
+  // Sticky headings occupy the top of each section while scrolling. Only
+  // rows in view drive the map, even though we render a few extra for scrolling.
+  const windows = $derived(
+    sections.map(({ type, top, count, items }) => {
+      const offset = scroll - top - headingHeight
+      const first = Math.floor((offset + (sticky ? headingHeight : 0)) / rowHeight)
+      const start = Math.min(items.length, Math.max(0, first))
+      const end = Math.max(0, Math.ceil((offset + listSize) / rowHeight))
+      return { type, title: titles[type], top, count, items, start, end, from: Math.max(0, start - 5) }
+    }),
   )
-  let from = $derived(Math.max(0, Math.floor(scroll / rowHeight) - 5))
-  let until = $derived(Math.ceil((scroll + listSize) / rowHeight) + 5)
+  const visible = $derived(windows.flatMap((g) => g.items.slice(g.start, g.end)))
+  function toggleSoon(top: number) {
+    // Keep the first upcoming row in reach even if the button was at the bottom.
+    const reveal = !showSoon && top + headingHeight + rowHeight > scroll + listSize
+    if (reveal || (showSoon && scroll > top)) void tick().then(() => (scroller.scrollTop = top))
+    hovered = ''
+    showSoon = !showSoon
+  }
   let plans = $derived(
     [...saved.values()].sort((a, b) => (a.slot?.start ?? Infinity) - (b.slot?.start ?? Infinity)),
   )
@@ -152,7 +196,12 @@
     worker = new Worker(new URL('./lib/search.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
       if (data.request !== request) return
-      results = data.ids.map((id) => entries.get(id)!)
+      results = data.sections.map(({ type, ids }) => ({
+        type,
+        entries: ids.map((id) => entries.get(id)!),
+      }))
+      resultTime = data.at
+      showSoon = false
       searching = false
       scroller.scrollTop = 0
       scroll = 0
@@ -299,10 +348,6 @@
       else controlsHidden = false
     }
   }
-  function bookmark(e: Entry) {
-    if (e.times && e.times.length > 1) openEntry(e)
-    else save(e, e.times?.[0])
-  }
 </script>
 
 <svelte:window onkeydown={key} />
@@ -436,16 +481,16 @@
     <h2 aria-live="polite">
       {searching && !results.length
         ? 'Searching…'
-        : results.length.toLocaleString('en-US') + ' ' + (results.length === 1 ? 'result' : 'results')}
+        : resultCount.toLocaleString('en-US') +
+          ' ' +
+          (grouped ? 'active' : resultCount === 1 ? 'result' : 'results')}
     </h2>
     <label class="sorting" title="Sort results">
       <ArrowDownWideNarrow size={16} /><span>
         {filters.sort === 'discover'
           ? filters.text
             ? 'Relevance'
-            : filters.at !== null
-              ? 'Start time'
-              : 'Discover'
+            : 'Discover'
           : filters.sort === 'name'
             ? 'Name'
             : 'Start time'}
@@ -460,6 +505,57 @@
         </option><option value="time">Start time</option>
       </select>
     </label>
+  </div>
+{/snippet}
+{#snippet resultRow(entry: Entry, position: number, count: number)}
+  {const slot = $derived(resultTime === null ? entry.times?.[0] : sessionAt(entry, resultTime))}
+  {const hint = $derived(slot && resultTime !== null ? recurrence(entry, slot) : '')}
+  {const choose = $derived(resultTime === null && (entry.times?.length ?? 0) > 1)}
+  {const Icon = $derived(kinds[entry.kind].icon)}
+  {const booked = $derived(
+    choose
+      ? entry.times?.some((t) => saved.has(bookmarkId(entry.id, t.start)))
+      : saved.has(bookmarkId(entry.id, slot?.start)),
+  )}
+  <div
+    class={['result', entry.kind, { highlight: hovered === entry.id }]}
+    role="listitem"
+    aria-posinset={position}
+    aria-setsize={count}
+    onpointerenter={() => (hovered = entry.id)}
+    onpointerleave={() => (hovered = '')}
+  >
+    <button
+      class="result-info"
+      id={'row-' + entry.id}
+      onclick={() => openEntry(entry)}
+      onfocus={() => (hovered = entry.id)}
+      onblur={() => (hovered = '')}
+    >
+      <span class="badge"><Icon size={22} /></span>
+      <span class="copy">
+        <span class="event-line">
+          <span class="eyebrow">
+            {entry.kind === 'event' ? entry.category : entry.kind}
+          </span>
+          {#if hint}<span class={['repeat', { last: hint === 'Last chance' }]}>
+              {hint}
+            </span>{/if}
+        </span>
+        <strong>{entry.name}</strong>
+        <span class="metadata">
+          {#if slot}<span><Clock3 />{weekday(slot.start)} {clock(slot.start)}</span><i></i>{/if}
+          <span><MapPin />{entry.address || 'Location not listed'}</span>
+        </span>
+      </span>
+    </button>
+    <button
+      class={['icon save', { booked }]}
+      aria-label={(choose ? 'Choose times for ' : booked ? 'Unsave ' : 'Save ') + entry.name}
+      onclick={() => (choose ? openEntry(entry) : save(entry, slot))}
+    >
+      <Bookmark size={20} fill={booked ? 'currentColor' : 'none'} />
+    </button>
   </div>
 {/snippet}
 {#snippet toolbar()}
@@ -487,8 +583,9 @@
     <div class="explorer" hidden={itinerary} inert={!!id}>
       {#if !landscape.current}{@render tools()}{/if}
       <div
-        class="results"
-        role="list"
+        class={['results', { sticky }]}
+        role={grouped ? 'region' : 'list'}
+        style:--heading-height={headingHeight + 'px'}
         aria-label="Results"
         aria-busy={searching}
         bind:this={scroller}
@@ -510,61 +607,40 @@
               </button>{/if}
           </div>
         {:else}
-          <div style:height={results.length * rowHeight + 'px'}>
-            <div style:transform={'translateY(' + from * rowHeight + 'px)'}>
-              {#each results.slice(from, until) as entry, i (entry.id)}
-                {const slot = $derived(
-                  filters.at === null
-                    ? entry.times?.[0]
-                    : entry.times?.find((s) => active(s, filters.at!)),
-                )}
-                {const Icon = $derived(kinds[entry.kind].icon)}
-                {const booked = $derived(
-                  entry.times?.length
-                    ? entry.times.some((t) => saved.has(bookmarkId(entry.id, t.start)))
-                    : saved.has(bookmarkId(entry.id)),
-                )}
-                <div
-                  class={['result', entry.kind, { highlight: hovered === entry.id }]}
-                  role="listitem"
-                  aria-posinset={from + i + 1}
-                  aria-setsize={results.length}
-                  onpointerenter={() => (hovered = entry.id)}
-                  onpointerleave={() => (hovered = '')}
+          {#each windows as group (group.type)}
+            <div>
+              {#if group.type === 'soon'}
+                <button
+                  class="group-heading soon"
+                  aria-label={group.title +
+                    ', ' +
+                    group.count +
+                    (group.count === 1 ? ' event' : ' events') +
+                    ' in the next 30 minutes'}
+                  aria-expanded={showSoon}
+                  onclick={() => toggleSoon(group.top)}
                 >
-                  <button
-                    class="result-info"
-                    id={'row-' + entry.id}
-                    onclick={() => openEntry(entry)}
-                    onfocus={() => (hovered = entry.id)}
-                    onblur={() => (hovered = '')}
-                  >
-                    <span class="badge"><Icon size={22} /></span>
-                    <span class="copy">
-                      <span class="eyebrow">{entry.kind === 'event' ? entry.category : entry.kind}</span>
-                      <strong>{entry.name}</strong>
-                      <span class="metadata">
-                        {#if slot}<span><Clock3 />{weekday(slot.start)} {clock(slot.start)}</span><i
-                          ></i>{/if}
-                        <span><MapPin />{entry.address || 'Location not listed'}</span>
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    class={['icon save', { booked }]}
-                    aria-label={(entry.times?.length && entry.times.length > 1
-                      ? 'Choose times for '
-                      : booked
-                        ? 'Unsave '
-                        : 'Save ') + entry.name}
-                    onclick={() => bookmark(entry)}
-                  >
-                    <Bookmark size={20} fill={booked ? 'currentColor' : 'none'} />
-                  </button>
+                  {group.title} <span>{group.count}</span> <small>Next 30 min</small><ChevronDown
+                    size={16}
+                  />
+                </button>
+              {:else if grouped}
+                <h3 class="group-heading">{group.title} <span>{group.count}</span></h3>
+              {/if}
+              <div
+                hidden={!group.items.length}
+                role={grouped ? 'list' : undefined}
+                aria-label={grouped ? group.title : undefined}
+                style:height={group.items.length * rowHeight + 'px'}
+              >
+                <div style:transform={'translateY(' + group.from * rowHeight + 'px)'}>
+                  {#each group.items.slice(group.from, group.end + 5) as entry, i (entry.id)}
+                    {@render resultRow(entry, group.from + i + 1, group.count)}
+                  {/each}
                 </div>
-              {/each}
+              </div>
             </div>
-          </div>
+          {/each}
         {/if}
       </div>
     </div>
@@ -619,7 +695,7 @@
           {back}
           {close}
           {save}
-          at={filters.at}
+          at={itinerary ? null : resultTime}
         />{/key}
     {/if}
   </section>

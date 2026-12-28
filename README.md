@@ -16,6 +16,10 @@ Turn your phone sideways for [results beside the map](docs/landscape.jpg). Tap t
 
 Tap **Hide controls** in the top-right corner for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins, or drag the map on the right to move the streets behind the list. To filter by time, tap **All week**, choose a day and close the calendar. The slider stays on the map while the header is hidden. Tap the date to switch days or reset to **All week**. Tap **Show controls** in the same top-right spot to restore the header.
 
+With **Start time** selected, try Wednesday, August 27, 2025 at 2:30 PM. **Starting now** shows events that began between 2:15 and 2:30, newest first. Expand [Starting soon](docs/event-times.jpg) to see the next 30 minutes without moving the slider. Older events still in progress appear under **Already underway**. The map follows the visible rows.
+
+**Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
+
 Open an artwork from any guide or a camp from 2025 while online to see its supplied image, if available. Try **Temple of the Deep** or **Halloween Camp** in 2025. Your saved items, descriptions, addresses and schedules still work offline.
 
 Search **All** or **Camps** by the hometown as listed. In 2019, try **Helsinki** for Steam of Life or **Ibiza** for Diver UP Camp. A country name matches only if the listing includes that text.
