@@ -1,45 +1,11 @@
 <script lang="ts">
-  // Reproducible pen lines following a ridge profile. The panorama is decorative,
-  // independent of the SVG cartography and its coordinate transforms.
-  function ridge(profile: number[], seed: number) {
-    let n = seed
-    const rand = () => {
-      n = (n * 16807) % 2147483647
-      return n / 2147483647 - 0.5
-    }
-    const out = []
-    for (let i = 0; i < profile.length - 1; i++) {
-      let jitter = 0
-      for (let j = 0; j < 20; j++) {
-        jitter = (jitter + rand() * 5) * 0.82
-        const x = ((i + j / 20) * 1200) / (profile.length - 1)
-        const y = profile[i] + ((profile[i + 1] - profile[i]) * j) / 20 + jitter
-        out.push(x.toFixed(1) + ',' + y.toFixed(1))
-      }
-    }
-    return 'M0 160 L' + out.join(' ') + ' 1200 ' + profile.at(-1) + ' V160Z'
-  }
-  const far = ridge(
-    [
-      48, 54, 51, 60, 37, 44, 59, 48, 53, 71, 79, 71, 80, 74, 68, 74, 81, 91, 92, 104, 101, 95, 90, 88,
-      77, 86, 72, 82, 59, 60, 49, 71, 54, 36, 55, 61, 45, 46, 53, 44, 57,
-    ],
-    87,
-  )
-  const mid = ridge(
-    [
-      75, 52, 61, 75, 62, 78, 94, 83, 87, 87, 96, 90, 86, 96, 102, 105, 109, 111, 118, 108, 115, 112,
-      106, 108, 93, 89, 101, 83, 68, 82, 86, 79, 63, 51, 62, 70, 69, 66, 47, 51, 57,
-    ],
-    1983,
-  )
-  const near = ridge(
-    [
-      54, 72, 70, 77, 89, 85, 100, 106, 106, 117, 111, 121, 125, 124, 130, 130, 126, 126, 123, 128, 112,
-      104, 91, 97, 96, 78, 85, 67, 48,
-    ],
-    89,
-  )
+  // Three shallow ridges in the 1200 × 200 viewBox, with the playa at y = 112.
+  const distant =
+    'M0 104L54 100 89 101 127 97 164 100 199 98 261 104 296 102 311 103 350 101 374 104 417 103 451 106 474 105 515 109 555 108 590 110 633 109 691 105 723 106 775 100 806 103 830 102 864 105 950 99 1000 102 1051 99 1098 100 1156 101 1200 98V114H0Z'
+  const middle =
+    'M0 101L28 103 64 102 98 105 140 103 163 104 186 102 202 103 240 101 268 104 309 105 332 108 387 107 453 111 560 112H0ZM654 112L725 109 770 110 824 106 849 107 875 104 907 105 932 102 950 103 974 101 998 103 1049 104 1090 101 1129 99 1153 101 1200 100V112Z'
+  const near =
+    'M0 104L41 106 70 105 98 106 123 104 136 105 167 103 190 105 205 105 230 108 273 109 353 112H0ZM810 112L902 109 949 107 976 108 1018 105 1040 106 1091 101 1104 102 1126 100 1156 103 1181 102 1200 104V112Z'
 </script>
 
 <div class="landscape" aria-hidden="true">
@@ -47,7 +13,10 @@
   <svg viewBox="0 0 1200 200" preserveAspectRatio="none">
     <defs>
       <linearGradient id="sand" x2="0" y2="1">
-        <stop stop-color="#f0c897" /><stop offset="1" stop-color="#f8efd9" stop-opacity="0" />
+        <stop stop-color="#f9deae" />
+        <stop offset=".04" stop-color="#f0c897" />
+        <stop offset=".4" stop-color="#f5daaf" />
+        <stop offset="1" stop-color="#f8efd9" stop-opacity="0" />
       </linearGradient>
       <linearGradient id="hills" x2="0" y2="1">
         <stop stop-color="#be7957" /><stop offset="1" stop-color="#efbd8e" />
@@ -58,32 +27,14 @@
         d="M170 40l46-3 15-3 27 1 11-2 16 3 35 1 34 3z M833 39l44-3 22-4 23 3 23 1 24 3zM303 63l70-3 14-4 14 2 61 5zM601 53l78-5 32-1 48 6zM412 25l46-1 19-4 10 2 42 3z"
       />
     </g>
-    <path d={far} fill="#eabba1" />
-    <path
-      d="M85 62l35-25 16 7-14-2-2 10-7-8-7 11 2-8zm806 12 38-23 13 8-11-3-7 13-1-12zm70-6 28-32 19 13-18-8 1 10-6-4z"
-      fill="#f8cfaa"
-    />
-    <path d={mid} fill="#d99975" />
-    <path
-      d="M30 52l16 30 3-13 30 19-24-25zM120 62l-16 21 18-15 20 24-7-18 25 14zM238 88l16 8-9-11zM362 87l-24 16 8-2 16-10 9 2zM787 104l53-36-17 26-2-4zM865 82l-24-9 10 10-5-1 15 13zM928 87l62-36-17 19 10-4-31 31 12-20zM1000 57l10 25-2-15 31 24-15-23zM1082 86l58-39-22 27 5-12z"
-      fill="#ca8662"
-      opacity=".8"
-    />
-    <path d={near} fill="url(#hills)" />
-    <path
-      d="M0 88l25 9 77 5-35 3 96 10-47 4 136 9 166 4-94 4-324-1zm1200-13-98 31 38-5-54 15-90 4 41 4-130 8 111 2 182-1z"
-      fill="#995939"
-      opacity=".28"
-    />
-    <path fill="#f9deae" d="M0 134l154-3 138 4 208-4 192 3 198-4 177 5 133-3v28H0z" />
-    <path fill="url(#sand)" d="M0 138h1200v62H0z" />
+    <path fill="#eabba1" d={distant} />
+    <path fill="#d99975" d={middle} />
+    <path fill="url(#hills)" d={near} />
+    <path fill="url(#sand)" d="M0 112H1200V200H0Z" />
     <g fill="#b5754b" opacity=".35">
       <path
-        d="M0 139h210l92 2-190-1z M1200 136l-277 3 124 1z M87 150l181-1 24 3z M985 147l130-1-17 2z M870 142l-82-2-22 2z M360 138h95l-7 1z"
+        d="M0 117h210l92 2-190-1z M1200 115l-277 3 124 1z M87 137l181-1 24 3z M985 132l130-1-17 2z M870 123l-82-2-22 2z M360 126h95l-7 1z"
       />
-    </g>
-    <g stroke="#845138" stroke-width="1.7" fill="none" stroke-linecap="round">
-      <path d="M369 45q5-2 9 2 2-5 9-6M409 34q4-1 7 3 2-4 7-4M395 56q3-1 6 1 1-3 5-3" />
     </g>
   </svg>
 </div>
@@ -104,7 +55,7 @@
   }
   .sun {
     position: absolute;
-    top: 11%;
+    top: 8%;
     height: 61%;
     aspect-ratio: 1;
     border-radius: 100%;
