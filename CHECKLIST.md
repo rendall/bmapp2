@@ -20,10 +20,10 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] Simulated a 2027 guide while browsing 2017 with 2025 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
 - [x] Served a second build with a different HTML page, module URL, integrity manifest and cache in a persistent Chromium profile. Verified the [update action](docs/app-update.png) before and after refresh, one reload per tab, completion of an in-progress download, the new build ID in About, the saved route, a favorite and offline relaunch with the server stopped. Retried a failed app update without losing offline access.
 - [x] Tested the [feedback form](docs/feedback.png) with a local HTTP endpoint before and after service worker installation. Checked keyboard navigation, required message, URL encoding, both empty and filled `city` values, retries after connection and server failures, and return to the original search. Chromium autofill with a synthetic email and city left the hidden field empty on desktop and emulated mobile.
-- [ ] Complete the [Netlify setup and delivery checks](README.md#feedback-on-netlify) on a configured deploy.
+- [ ] Complete the [Netlify setup and delivery checks](docs/deployment.md#feedback-on-netlify) on a configured deploy.
 - [x] Tested 2019 Helsinki and Ibiza searches in All and Camps online and after offline reload. Opened About from Explore and Saved on emulated phone and desktop offline. Copied the repository URL and verified the search, scroll position, map zoom and selected year stayed intact.
 - [ ] Show the [setup failure](docs/warning.png) to a first-time user on a phone. Without coaching, check whether they can identify the saved year, the risk of closing the app and the next step.
-- [ ] Physical iOS and Android installation, offline reboot, glare, real touch ergonomics and long-term storage retention still need the [phone test](README.md#physical-phone-check-still-needed).
+- [ ] Physical iOS and Android installation, offline reboot, glare, real touch ergonomics and long-term storage retention still need the [phone test](#physical-phone-checks).
 
 ## Search differences
 
@@ -44,3 +44,43 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | `TZ=America/Los_Angeles npm run verify` | Same results |
 | `npm run test:e2e` | 30 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |
+
+## Manual checks
+
+Use the [local production preview](README.md#running-locally) or a deployed build. Keep the same browser profile and origin for the offline checks. The development server disables offline installation.
+
+### Layout and controls
+
+- Tap the logo to open [About BMApp](docs/about.png). Check the running build and copy the repository address offline. Reconnect to open [Send feedback](docs/feedback.png). Close About and confirm the search, scroll position and map are unchanged.
+- In [portrait](docs/phone.png), drag the gray handle above the list. Tap it to fill the screen with the list, then tap it again to restore the split. Open an item, resize the split and go back. The new split should persist. With the handle focused, use the up and down arrow keys to resize.
+- Turn the phone sideways for [results beside the map](docs/landscape.jpg). Open search with the magnifying glass and enter a query. Tap the checkmark. The query should remain active when the controls return. Try the calendar, tent and shapes icons for Events, Camps and Art.
+- Tap **Hide controls** for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins. Drag the map on the right to move the streets behind the list. Tap **All week**, choose a day and close the calendar. The slider should stay visible. Tap the date to switch days or reset to **All week**. Tap **Show controls** to restore the header.
+- On a keyboard, press `/` to focus search. With the map focused, use arrows to pan, plus and minus to zoom and Home to reset.
+
+### Photos and search
+
+- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check the images when available. Artwork can have photos in any guide. Only the 2025 guide has camp photos. Go offline and check that saved items, descriptions, addresses and schedules still work.
+- In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
+- Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
+
+### 2025 event times
+
+With **Start time** selected, try Wednesday, August 27, 2025 at 2:30 PM. **Starting now** shows events that began between 2:15 and 2:30, newest first. Expand [Starting soon](docs/event-times.jpg) to see the next 30 minutes without moving the slider. Older events still in progress appear under **Already underway**. The map follows the visible rows.
+
+**Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
+
+### 2017 itinerary and time filter
+
+These checks use the [original BMApp snapshot](docs/guides.md#comparing-the-2017-editions). Open the 2017 guide, wait for **Offline ready** and start in **Explore** with **All**, **All week**, no experience filters and the **Discover** sort.
+
+1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, try **Expand map** and **Show results**.
+2. Open [**Yoga Chill Yes Please.**](docs/details.png) from the list or a pin. Copy its URL. Follow **Yes Please** to **8:00 & E**, open another event there and go back twice. Save **Thursday, Aug 31** only. Going back again should restore the query, list position and map view.
+3. Reopen the copied URL offline in the same browser. With the README’s local preview command, the URL is `http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv`. Under [**Saved**](docs/saved.png), check for Thursday from 10:00 to 11:15 AM. Tuesday should remain unselected.
+4. Return to **Explore**, clear search and choose **All week → Wed 30**. Set the slider to **2:30 PM** and check for 453 results. Arrow buttons move in 15-minute steps. Drag or pinch the map.
+
+### Physical phone checks
+
+1. On Android Chrome and iOS Safari, install from a trusted HTTPS origin. Launch the home-screen app online, download 2017 and a second year, save the Thursday occurrence from the [2017 check](#2017-itinerary-and-time-filter) and confirm **Offline ready** for each year inside the installed app.
+2. Force-close, enable airplane mode with Wi-Fi off, reboot the phone and launch from the home screen. Check the saved time, open the event and its camp, search again, pan, pinch and switch years. Check the copied event URL in a browser profile that also downloaded 2017.
+3. Test glare, one-handed use, the keyboard and safe areas. Repeat after extended offline use and under storage pressure. Reconnect and verify that a failed refresh can be retried without losing saved items.
+4. On Android, keep the installed app and a Chrome tab open while deploying a second build. Bring the app to the foreground, choose **Update BMApp** and confirm the new build ID in About in both windows. Reopen offline and check the same guide and favorites.

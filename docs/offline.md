@@ -1,0 +1,27 @@
+# Offline use and updates
+
+Use the [production preview](../README.md#running-locally) for local testing. Keep the same origin and browser profile between sessions. The 2025 guide is about 2.85 MB uncompressed. Older guides download on demand.
+
+## Offline storage and updates
+
+BMApp checks the small `/data/guides.json` index at launch, on reconnect and when you return to the app. A new year downloads and opens automatically once it’s verified and saved. You can keep using your current guide during the download. If the download fails, the previous guide stays available and BMApp retries when you reconnect.
+
+You can switch back to a historical year at any time. BMApp remembers the highest year saved on this device. Revising that year, removing it or installing an app update won’t override your choice. On existing installations, BMApp uses the highest downloaded year for this comparison and ignores old deferrals. A shared link to an older entry opens that entry for the visit. The next normal launch can still pick up a newer year.
+
+**Offline ready** means the app and selected guide are saved. If the guide is saved but the app cannot confirm offline startup, the [setup warning](warning.png) explains how to retry and keep browsing. Use **Get updated guide** in Offline guides to add camp classifications and restroom markers to an older download.
+
+## App updates
+
+A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. When a new version is installed, choose [Update BMApp](app-update.png) to restart the open tabs. Each tab finishes any download or save before reloading its current route. You can also check for app updates in **About BMApp**. On the first upgrade from a version without the update button, close all BMApp windows and tabs once and reopen the app.
+
+## Guide integrity and saved plans
+
+Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. The app saves the new catalog and year preference together in a single IndexedDB transaction. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** BMApp has no accounts, analytics, cloud sync or external map service.
+
+## Online photos
+
+The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. The app requests that index on the first relevant detail view and shares the links in memory for the open guide. Only the displayed entry requests an image. Search, map pins and event details never fetch photos.
+
+Images load directly from the archive’s image hosts over HTTPS. Those hosts receive the visitor’s IP address. BMApp omits credentials and the referring page. Both the index and image requests use `no-store`. Neither is included in the offline app, downloaded guides or favorites. The image disappears if the device goes offline. Missing or unreachable images leave the text and controls intact.
+
+See the [phone checks](../CHECKLIST.md#physical-phone-checks) for an offline restart and update test.
