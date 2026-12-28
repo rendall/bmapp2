@@ -866,7 +866,8 @@ dialog::backdrop {
   color: #464540;
   margin-top: 23px;
 }
-h1 + .description {
+h1 + .description,
+h1 + img + .description {
   margin: 0 0 12px;
 }
 .link-row,

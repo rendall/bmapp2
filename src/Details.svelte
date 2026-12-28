@@ -76,6 +76,11 @@
     <div class="detail-body">
       <div class="detail-kind {entry.kind}"><Icon size={20} />{entry.category}</div>
       <h1>{entry.name}</h1>
+      {#if photoFor && entry.kind !== 'event'}
+        {#await photoFor(entry) then url}
+          {#if url}<EntryPhoto {url} name={entry.name} />{/if}
+        {/await}
+      {/if}
       {#if entry.kind !== 'art'}{@render description()}{/if}
       {#if program}
         <div class="program">
@@ -127,11 +132,6 @@
         {@render favorite(entry)}
       {/if}
       {#if entry.note}<p class="fine">{entry.note}</p>{/if}
-      {#if photoFor && entry.kind !== 'event'}
-        {#await photoFor(entry) then url}
-          {#if url}<EntryPhoto {url} name={entry.name} />{/if}
-        {/await}
-      {/if}
       {#if entry.kind === 'art'}{@render description()}{/if}
       {#if events.length}
         <h3><Clock3 size={18} />Events here ({schedule.length})</h3>
