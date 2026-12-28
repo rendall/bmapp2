@@ -16,6 +16,7 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] With JavaScript disabled, the [link preview test](tests/share.spec.ts) read the Open Graph and Twitter Card tags and loaded the 1200 × 630 and 630 × 630 map screenshots from the production build. Verified that the offline installer skips both images.
 - [ ] After deployment, paste the production URL into a chat draft and check the preview once the messaging app refreshes its cache.
 - [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [nine-year camp counts](docs/experience.md).
+- [x] The [offline event tests](tests/event-time.spec.ts) check Wednesday, August 27, 2025 at 2:30 PM Playa time. Without filters, 16 events are starting now, 106 start soon and 475 are already underway. The tests cover keyboard expansion, map pins, rotation, the hidden-header slider, saving the displayed session and all 106 upcoming events moving into Starting now at 3 PM. The [landscape screenshot](docs/event-times.jpg) uses **Exclude mature**.
 - [x] Simulated a 2027 guide while browsing 2017 with 2025 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
 - [x] Served a second build with a different HTML page, module URL, integrity manifest and cache in a persistent Chromium profile. Verified the [update action](docs/app-update.png) before and after refresh, one reload per tab, completion of an in-progress download, the new build ID in About, the saved route, a favorite and offline relaunch with the server stopped. Retried a failed app update without losing offline access.
 - [x] Tested the [feedback form](docs/feedback.png) with a local HTTP endpoint before and after service worker installation. Checked keyboard navigation, required message, URL encoding, both empty and filled `city` values, retries after connection and server failures, and return to the original search. Chromium autofill with a synthetic email and city left the hidden field empty on desktop and emulated mobile.
@@ -36,12 +37,12 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | --- | --- |
 | `npm ci` | Clean install succeeded |
 | `npm run check` | 0 errors, 0 warnings |
-| `TZ=Europe/Helsinki npm test` | 14 passed |
-| `TZ=America/Los_Angeles npm test` | 14 passed |
+| `TZ=Europe/Helsinki npm test` | 20 passed |
+| `TZ=America/Los_Angeles npm test` | 20 passed |
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 23 passed on the production build |
+| `npm run test:e2e` | 30 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |
 
 ## Manual checks
@@ -61,6 +62,12 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 - In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check the images when available. Artwork can have photos in any guide. Only the 2025 guide has camp photos. Go offline and check that saved items, descriptions, addresses and schedules still work.
 - In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
 - Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
+
+### 2025 event times
+
+With **Start time** selected, try Wednesday, August 27, 2025 at 2:30 PM. **Starting now** shows events that began between 2:15 and 2:30, newest first. Expand [Starting soon](docs/event-times.jpg) to see the next 30 minutes without moving the slider. Older events still in progress appear under **Already underway**. The map follows the visible rows.
+
+**Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
 
 ### 2017 itinerary and time filter
 

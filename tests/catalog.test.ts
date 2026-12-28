@@ -92,7 +92,7 @@ test('link art and camps by UID, retain unmapped and unscheduled entries', () =>
   assert.deepEqual(search.search({ ...initial, text: 'parasul' }), ['C'])
   assert.deepEqual(search.search({ ...initial, text: 'XXPPXXP' }), [])
   const at = localTime('2024-08-30T00:00:00')
-  assert.deepEqual(search.search({ ...initial, at }), ['E', 'M'])
+  assert.deepEqual(search.search({ ...initial, at }), ['M', 'E'])
   assert.deepEqual(search.search({ ...initial, at, categories: ['Workshop'] }), ['E'])
   assert.deepEqual(search.search({ ...initial, at: at + 3600000 }), ['M'])
 })

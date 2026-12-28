@@ -1,5 +1,6 @@
 import { matchesExperience, type Audience } from './experience.ts'
 import Fuse from 'fuse.js'
+import { byTime, type SearchSection } from './schedule.ts'
 import { active, type Entry, type Kind } from './catalog.ts'
 
 export interface Filters {
@@ -21,7 +22,7 @@ export const initial: Filters = {
 export interface Query extends Filters {
   request: number
 }
-export type Response = { request: number; ids: string[] }
+export type Response = { request: number; at: number | null; sections: SearchSection[] }
 const fold = (s: string) =>
   s
     .normalize('NFD')
@@ -65,12 +66,16 @@ export class SearchEngine {
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })
   }
-  search({ text, kind, categories, audience, at, sort }: Filters) {
+  // The catalog verifier needs only active IDs, independently of disclosure state.
+  search(filters: Filters) {
+    return this.sections(filters).flatMap((section) => (section.type === 'soon' ? [] : section.ids))
+  }
+  sections({ text, kind, categories, audience, at, sort }: Filters): SearchSection[] {
     const q = fold(text.trim())
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
       matchesExperience(e, audience, categories) &&
-      (at === null || e.times?.some((t) => active(t, at)))
+      (at === null || sort === 'time' || e.times?.some((t) => active(t, at)))
     const matches: Entry[] = []
     if (q) {
       const exact: Entry[] = [],
@@ -95,10 +100,10 @@ export class SearchEngine {
     } else {
       for (const { entry } of this.rows) if (eligible(entry)) matches.push(entry)
     }
-    const start = (e: Entry) => e.times?.find((s) => at === null || active(s, at))?.start ?? Infinity
+    if (sort === 'time' && at !== null) return byTime(matches, at)
     if (sort === 'name') matches.sort((a, b) => this.alphabetical.compare(a.name, b.name))
-    if (sort === 'time' || (at !== null && !q && sort === 'discover'))
-      matches.sort((a, b) => start(a) - start(b))
-    return matches.map((e) => e.id)
+    if (sort === 'time')
+      matches.sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity))
+    return matches.length ? [{ type: 'all', ids: matches.map((e) => e.id) }] : []
   }
 }
