@@ -64,6 +64,12 @@ The build extracts the first usable thumbnail link for each artwork or camp into
 
 Images load directly from the archive’s image hosts over HTTPS. Those hosts receive the visitor’s IP address. BMApp omits credentials and the referring page. Both the index and image requests use `no-store`. Neither is included in the offline app, downloaded guides or favorites. The image disappears if the device goes offline. Missing or unreachable images leave the text and controls intact.
 
+## Sharing BMApp
+
+The Open Graph tags in [index.html](index.html) offer a [wide map screenshot](public/share/bmapp.jpg) first and a [square version](public/share/bmapp-square.jpg) second. The Twitter Card uses the wide image. Chat apps choose which image to show and may crop it. All guides share these previews because the part of the link after `#` stays in the browser. Neither image is part of the offline install.
+
+To refresh the screenshots, run `npm run build` and then `npm run share-card` with Chromium available. The script opens the local 2025 map, switches off result pins and keeps the BMApp wordmark in the frame. It hides the Center Camp label in both captures and the zoom controls in the square one. Commit both JPEGs. If the production domain changes, update the absolute URLs in `index.html` and [the preview test](tests/share.spec.ts).
+
 ## Feedback on Netlify
 
 The static form in [public/feedback/index.html](public/feedback/index.html) is copied to `dist/feedback/index.html`. Both `/feedback` and `/feedback/` should reach it. The feedback page and submissions go straight to the network. The service worker excludes this directory from offline verification because Netlify rewrites the form during deployment.

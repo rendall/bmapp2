@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     request.method !== 'GET' ||
     url.origin !== location.origin ||
     url.pathname.startsWith('/data/') ||
-    /^\/feedback(?:\/|$)/.test(url.pathname)
+    /^\/(feedback|share)(?:\/|$)/.test(url.pathname)
   )
     return
   const key = request.mode === 'navigate' ? '/index.html' : url.pathname
