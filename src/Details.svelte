@@ -50,6 +50,10 @@
   )
 </script>
 
+{#snippet description()}
+  {#if entry?.description}<p class="description">{entry.description}</p>{/if}
+{/snippet}
+
 {#snippet favorite(e: Entry, t?: Slot)}
   {const checked = $derived(saved.has(bookmarkId(e.id, t?.start)))}
   <button
@@ -72,6 +76,7 @@
     <div class="detail-body">
       <div class="detail-kind {entry.kind}"><Icon size={20} />{entry.category}</div>
       <h1>{entry.name}</h1>
+      {#if entry.kind !== 'art'}{@render description()}{/if}
       {#if program}
         <div class="program">
           {#if program.tags.length}
@@ -127,7 +132,7 @@
           {#if url}<EntryPhoto {url} name={entry.name} />{/if}
         {/await}
       {/if}
-      {#if entry.description}<p class="description">{entry.description}</p>{/if}
+      {#if entry.kind === 'art'}{@render description()}{/if}
       {#if events.length}
         <h3><Clock3 size={18} />Events here ({schedule.length})</h3>
         {#if schedule.length < events.length}

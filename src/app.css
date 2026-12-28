@@ -866,6 +866,9 @@ dialog::backdrop {
   color: #464540;
   margin-top: 23px;
 }
+h1 + .description {
+  margin: 0 0 12px;
+}
 .link-row,
 .slot {
   width: 100%;
