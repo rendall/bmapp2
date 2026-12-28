@@ -1,9 +1,6 @@
 import { openDB, type DBSchema } from 'idb'
 import { validate, type Catalog, type Entry, type Slot, bookmarkId } from './catalog.ts'
-import years from '../catalogs.generated.json'
-
-export { years }
-export type Edition = (typeof years)[number]
+import type { Edition } from './editions.ts'
 export interface Favorite {
   key: string
   year: number
@@ -12,7 +9,7 @@ export interface Favorite {
 }
 interface Library extends DBSchema {
   catalogs: { key: number; value: { bytes: Uint8Array<ArrayBuffer>; sha: string } }
-  preferences: { key: string; value: number }
+  preferences: { key: string; value: number | Edition[] }
   saved: { key: [number, string]; value: Favorite }
 }
 export const openLibrary = () =>
@@ -24,13 +21,19 @@ export const openLibrary = () =>
     },
   })
 export type LibraryDB = Awaited<ReturnType<typeof openLibrary>>
+// The visitor can close the app immediately after switching years or saving.
+export async function selectYear(db: LibraryDB, year: number) {
+  const tx = db.transaction('preferences', 'readwrite', { durability: 'strict' })
+  await Promise.all([tx.store.put(year, 'selected'), tx.done])
+}
+
 export async function savedFor(db: LibraryDB, year: number) {
   const entries = await db.getAll('saved', IDBKeyRange.bound([year, ''], [year, '\uffff']))
   return new Map(entries.map((f) => [f.key, f]))
 }
 export async function toggle(db: LibraryDB, year: number, entry: Entry, slot?: Slot) {
   const key = bookmarkId(entry.id, slot?.start)
-  const tx = db.transaction('saved', 'readwrite')
+  const tx = db.transaction('saved', 'readwrite', { durability: 'strict' })
   const saved = await tx.store.get([year, key])
   if (saved) await tx.store.delete([year, key])
   else await tx.store.put({ key, year, entry, slot }, [year, key])
@@ -51,6 +54,7 @@ export async function readCatalog(db: LibraryDB, year: number) {
 export async function download(
   db: LibraryDB,
   edition: Edition,
+  editions: Edition[],
   signal: AbortSignal,
   progress: (percent: number) => void,
 ) {
@@ -76,10 +80,11 @@ export async function download(
   const data = await parse(bytes, sha, year)
   signal.throwIfAborted()
   // Never delete a working catalog to make space. A failed transaction rolls back.
-  const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
+  const tx = db.transaction(['catalogs', 'preferences'], 'readwrite', { durability: 'strict' })
   await Promise.all([
     tx.objectStore('catalogs').put({ bytes, sha }, year),
     tx.objectStore('preferences').put(year, 'selected'),
+    tx.objectStore('preferences').put(editions, 'editions'),
     tx.done,
   ])
   progress(100)

@@ -38,3 +38,5 @@ const manifest = selected.map((year) => {
   return { year, bytes: bytes.length, sha, url }
 })
 writeFileSync('src/catalogs.generated.json', JSON.stringify(manifest))
+// Service workers may be serving a previous build when a new year is published.
+writeFileSync('public/data/guides.json', JSON.stringify(manifest))

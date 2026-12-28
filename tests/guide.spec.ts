@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { test, expect, chromium, type Page } from '@playwright/test'
 import { serve } from './server.ts'
 import { existsSync, readFileSync } from 'node:fs'
@@ -124,11 +125,15 @@ test('reject a corrupt app file and retry without losing the guide or saved item
     await expect(page.getByText('4,979 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
-    await page.getByRole('button', { name: 'Manage downloads', exact: true }).click()
-    await expect(page.getByRole('alert')).toContainText('BMApp needs internet to reopen')
+    await page.getByRole('button', { name: /Check setup/ }).click()
+    await expect(page.getByRole('alert')).toContainText('BMApp may need internet to reopen')
+    await expect(page.getByRole('alert')).toContainText('Your 2017 guide is saved')
+    await page.getByRole('button', { name: 'Keep browsing' }).click()
+    await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
+    await page.getByRole('button', { name: /How to fix/ }).click()
     site.state.failure = ''
     await page.getByRole('button', { name: 'Retry offline setup' }).click()
-    await expect(page.getByText('2017 is ready offline')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '2017 is ready offline' })).toBeVisible()
     await site.stop()
     await page.context().setOffline(true)
     await page.reload()
@@ -190,10 +195,9 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await load(page, site.origin)
     const rings = page.locator('.roads path.major').last()
     const old = await rings.getAttribute('d')
-    await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
     await ready(page).click()
-    await page.getByRole('button', { name: 'Download 2025' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Download 2025' }).click()
     await expect(page.getByText('6,195 results')).toBeVisible()
     expect(await rings.getAttribute('d')).not.toBe(old)
     await page.getByRole('button', { name: /^Saved/ }).click()
@@ -450,6 +454,8 @@ test('experience choices follow the view, with independent event and camp eviden
     await expect(row(page, 'Halloween Camp')).toBeVisible()
     await search(page).fill('Black Rock Cinemas')
     await expect(page.getByText('1 result', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Map: Black Rock Cinemas' })).toBeVisible()
+    await expect(page.locator('.pin')).toHaveCount(1)
     await row(page, 'Black Rock Cinemas').click()
     await expect(page.getByText('Also hosts mature events')).toBeVisible()
     await expect(page.getByText(/Mature events are hidden/)).toBeVisible()
@@ -471,6 +477,120 @@ test('experience choices follow the view, with independent event and camp eviden
     await press('Clear experience filters')
     await expect(marks).toHaveCount(43)
   } finally {
+    await site.stop()
+  }
+})
+
+test('first launch uses the newest year and chronological results, with Discover still selectable', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
+    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(page.getByLabel('Sort results')).toHaveValue('time')
+    const guide = JSON.parse(readFileSync('dist/data/2025.json', 'utf8'))
+    const starts = new Map<string, number>(
+      guide.entries.map((e: { id: string; times?: { start: number }[] }) => [
+        e.id,
+        e.times?.[0]?.start ?? Infinity,
+      ]),
+    )
+    const first = await list(page)
+      .locator('.result-info')
+      .evaluateAll((nodes) => nodes.map((n) => n.id.slice(4)))
+    expect(first.length).toBeGreaterThan(1)
+    expect(first.map((id) => starts.get(id))).toEqual(
+      [...starts.values()].sort((a, b) => a - b).slice(0, first.length),
+    )
+    await discover(page)
+    await expect(list(page).locator('.camp').first()).toBeVisible()
+    await search(page).fill('food')
+    await expect(page.getByLabel('Sort results').locator('option:checked')).toHaveText('Relevance')
+    await page.getByLabel('Sort results').selectOption('name')
+    await page.getByLabel('Sort results').selectOption('time')
+    await expect(page.getByLabel('Sort results')).toHaveValue('time')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('discover a new guide on reconnect, defer, retry and cold launch both years offline', async ({}, info) => {
+  test.setTimeout(80000)
+  const site = await serve()
+  const profile = info.outputPath('returning')
+  const launch = (offline: boolean) =>
+    chromium.launchPersistentContext(profile, {
+      executablePath,
+      offline,
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    })
+  let context = await launch(false)
+  let page = await context.newPage()
+  const year = async (y: number) => {
+    await expect(ready(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp('Black Rock City ' + y) })).toBeVisible()
+  }
+  async function reopen() {
+    await context.close()
+    context = await launch(true)
+    page = await context.newPage()
+    expect((await page.goto(site.origin))?.fromServiceWorker()).toBe(true)
+  }
+  try {
+    await page.goto(site.origin)
+    await year(2025)
+    await page.getByRole('button', { name: 'Camps', exact: true }).click()
+    await search(page).fill('Halloween Camp')
+    await page.getByRole('button', { name: 'Save Halloween Camp', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unsave Halloween Camp' })).toBeVisible()
+    await context.setOffline(true)
+    // Publish a fixture through the network index only, without rebuilding the app.
+    const next = JSON.parse(readFileSync('dist/data/2025.json', 'utf8'))
+    next.year = next.city.year = 2027
+    const bytes = Buffer.from(JSON.stringify(next))
+    const url = '/data/2027.json'
+    const sha = createHash('sha256').update(bytes).digest('hex')
+    site.state.published.set(url, bytes)
+    site.state.published.set(
+      '/data/guides.json',
+      Buffer.from(JSON.stringify([{ year: 2027, bytes: bytes.length, sha, url }])),
+    )
+    await context.setOffline(false)
+    await expect(page.getByText('The 2027 guide is available')).toBeVisible()
+    const prompt = await page.getByRole('complementary', { name: 'New guide' }).boundingBox()
+    const expand = await page.getByRole('button', { name: 'Expand map' }).boundingBox()
+    expect(expand!.y).toBeGreaterThanOrEqual(prompt!.y + prompt!.height)
+    await page.getByRole('button', { name: 'Keep using 2025' }).click()
+    await expect(page.getByText(/2027 isn’t downloaded/)).toBeVisible()
+    expect(site.state.count).toBe(1)
+    await reopen()
+    await year(2025)
+    await expect(page.getByText(/2027 isn’t downloaded/)).toBeVisible()
+    await context.setOffline(false)
+    site.state.failure = 'corrupt'
+    await page.getByRole('button', { name: 'Download 2027' }).click()
+    await expect(page.getByRole('alert')).toContainText('2025 is still ready offline')
+    site.state.failure = ''
+    await page.getByRole('button', { name: 'Retry download' }).click()
+    await year(2027)
+    await expect(page.getByRole('status').filter({ hasText: '2027 is ready offline' })).toBeVisible()
+    await site.stop()
+    await reopen()
+    await year(2027)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await year(2025)
+    await page.getByRole('button', { name: /^Saved/ }).click()
+    await expect(page.locator('.itinerary').getByText('Halloween Camp', { exact: true })).toBeVisible()
+    await reopen()
+    await year(2025)
+  } finally {
+    await context.close()
     await site.stop()
   }
 })

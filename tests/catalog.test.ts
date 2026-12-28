@@ -1,3 +1,4 @@
+import { editions, openingYear } from '../src/lib/editions.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { localTime, normalize, type Raw } from '../scripts/normalize.ts'
@@ -163,12 +164,22 @@ test('experience profiles count listings once, keep ties, and never classify art
     { ...raw.events[0] },
     { ...raw.events[0], uid: 'artwork', hosted_by_camp: undefined, located_at_art: 'A' },
   )
+  raw.camps.push({ ...raw.camps[0], uid: 'unlinked', name: 'Quiet Camp' })
+  raw.events.push({
+    ...raw.events[0],
+    uid: 'wrong-field',
+    hosted_by_camp: undefined,
+    located_at_art: 'unlinked',
+    event_type: { label: 'Food' },
+  })
   const { entries } = normalize(raw, 2024)
-  const [camp, art] = entries
+  assert.equal(entries.find((e) => e.id === 'unlinked')?.program, undefined)
+  const [camp, , art] = entries
   assert.deepEqual(camp.program?.tags, ['Food', 'Kid-friendly'])
   assert.equal(camp.program?.total, 7)
   assert.equal(camp.program?.counts.Mature, 1)
   assert.equal(art.program, undefined)
+  assert.deepEqual(new SearchEngine(entries).search({ ...initial, kind: 'camp' }), ['C', 'unlinked'])
   const engine = new SearchEngine(entries)
   assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'kids', categories: ['Food'] }), [
     'C',
@@ -193,7 +204,7 @@ test('experience profiles count listings once, keep ties, and never classify art
     }))
     e.event_type = { label: 'Mature Audiences' }
   })
-  raw.camps[0].year = 2025
+  raw.camps.forEach((c) => (c.year = 2025))
   raw.art![0].year = 2025
   assert.deepEqual(normalize(raw, 2025).entries[0].program?.tags, ['Mature'])
 })
@@ -204,4 +215,23 @@ test('older guides with no profiles stay readable and never supply guessed camp 
   const engine = new SearchEngine(validate(guide, 2024).entries)
   assert.deepEqual(engine.search({ ...initial, kind: 'camp' }), ['C'])
   assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'kids' }), [])
+})
+
+test('explicit links and installed preferences take priority over the newest available year', () => {
+  const entry = (year: number) => ({
+    year,
+    bytes: 100,
+    sha: 'a'.repeat(64),
+    url: '/data/' + year + '.json',
+  })
+  const list = [entry(2027), entry(2017), entry(2025)]
+  assert.equal(openingYear(list, [], undefined, 0), 2027)
+  assert.equal(openingYear(list, [2017, 2025], 2017, 0), 2017)
+  assert.equal(openingYear(list, [2017], 2017, 2025), 2025)
+  assert.equal(openingYear(list, [2017, 2025], 2019, 2099), 2025)
+  assert.equal(editions(list, [entry(2028)])[0].year, 2028)
+  assert.equal(
+    editions(list, [{ ...entry(2029), url: 'https://example.com/data.json' }, null])[0].year,
+    2027,
+  )
 })

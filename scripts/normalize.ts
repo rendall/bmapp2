@@ -75,7 +75,8 @@ export function normalize(raw: Raw, year: number) {
       }
       entries.push(e)
       if (kind === 'event') {
-        const venue = places.get(r.hosted_by_camp || r.located_at_art || '')
+        const linked = places.get(r.hosted_by_camp || r.located_at_art || '')
+        const venue = linked?.kind === (r.hosted_by_camp ? 'camp' : 'art') ? linked : undefined
         e.venue = venue?.id
         e.address = venue?.address || r.other_location?.trim() || ''
         e.point = venue?.point

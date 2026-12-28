@@ -255,6 +255,51 @@ nav b {
   background: #cef2e5;
   color: #07543f;
 }
+.advisory {
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 10px var(--pad);
+  background: #fff1dc;
+  border-bottom: 1px solid #e8d7bd;
+  color: #693d20;
+  font-size: 14px;
+}
+.advisory p {
+  font-size: 13px;
+}
+.advisory strong {
+  font-weight: 760;
+}
+.advisory.problem {
+  background: #fff0e5;
+  color: #913115;
+}
+.advisory.problem strong,
+.remind {
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.offer-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.offer-actions .primary {
+  min-height: 36px;
+  padding: 7px 12px;
+}
+.failure .keep {
+  margin: 8px;
+}
+.failure summary {
+  cursor: pointer;
+  font-size: 13px;
+}
 .guide {
   display: grid;
   grid-template-columns: clamp(395px, 32vw, 495px) 1fr;
@@ -1282,13 +1327,15 @@ dialog::backdrop {
     gap: 1px;
   }
   .year span,
-  .status span,
   nav button:first-child {
     display: none;
   }
   .status {
-    width: 36px;
-    padding: 0;
+    width: auto;
+    font-size: 12px;
+    padding: 0 9px;
+    gap: 5px;
+    white-space: nowrap;
     margin-right: 10px;
   }
   nav {
@@ -1312,6 +1359,7 @@ dialog::backdrop {
     display: none;
   }
   .guide {
+    position: relative;
     display: flex;
     flex-direction: column-reverse;
   }
@@ -1542,7 +1590,7 @@ dialog::backdrop {
     padding: 11px 17px;
   }
   .layout:not(.mapOnly .layout) {
-    top: calc(var(--bar) + env(safe-area-inset-top) + 10px);
+    top: 10px;
     left: 12px;
     right: auto;
     bottom: auto;
@@ -1731,5 +1779,57 @@ dialog::backdrop {
   }
   .chips button {
     padding: 0 5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .advisory {
+    padding: 8px 12px;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    justify-content: space-between;
+  }
+  .advisory p {
+    font-size: 12px;
+  }
+  .advisory.problem {
+    text-align: left;
+    flex-wrap: nowrap;
+    gap: 7px;
+  }
+  .offer-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .offer-actions .primary {
+    font-size: 13px;
+  }
+}
+@media (max-width: 420px) {
+  .status svg {
+    display: none;
+  }
+  .status {
+    padding: 0 7px;
+    min-height: 32px;
+    font-size: 11px;
+    margin-right: 8px;
+  }
+  .year {
+    margin-left: 7px;
+    padding-left: 7px;
+  }
+}
+@media (max-width: 370px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .topbar {
+    padding-inline: 10px;
+  }
+  .edition {
+    gap: 3px;
   }
 }

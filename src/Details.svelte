@@ -76,7 +76,7 @@
               .map(([name, n]) => n + ' ' + name)
               .join(', ')}
           </p>
-          {#if program.counts.Mature && !program.tags.includes('Mature')}
+          {#if program.counts.Mature && program.counts.Mature < program.total && !program.tags.includes('Mature')}
             <b>Also hosts mature events</b>
           {/if}
         </div>
