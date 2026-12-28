@@ -1,141 +1,54 @@
-# bmapp2
+# BMApp · Black Rock City
 
-This is BMapp, the app to navigate Burning Man
+An installable, offline guide to nine years of events, theme camps and art. The original 2017 guide opens first. Tap the year to download another edition, switch guides or check offline readiness. The map, search and itinerary run on the device. All times use Black Rock City local time.
 
-[![Netlify Status](https://api.netlify.com/api/v1/badges/ebde0ed0-7a99-4169-8773-a2fd08662027/deploy-status)](https://app.netlify.com/sites/bmapp2/deploys)
+[Phone](docs/phone.png) · [Event and venue](docs/details.png) · [Saved itinerary](docs/saved.png) · [Desktop](docs/desktop.png) · [Verification](CHECKLIST.md)
 
-A lightweight, performant progressive web app that allows a user to navigate Burning Man using a device with no or low-bandwidth connection to the internet. A user at Burning Man can search using text, location or time to find nearby events, camps and art; and plan an itinerary. At other times and places, a user can explore Burning Man events of the past
+![Black Rock City 2017 on desktop](docs/desktop.png)
 
-## installation for users
+## Run the production app
 
-_[Please note that the application is in active development and will not work as expected yet]_ Visit <https://bmapp2.netlify.com/> with the device you will take to Burning Man. When prompted to add the application to your home screen, accept! To test, turn off your internet connection and open the application. It should work as expected
+Use Node 24, npm, Python 3.9+ and curl. From a clean checkout, run these commands with network access.
 
-## development
+```sh
+npm ci
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
 
-This is served via Netlify and has two components, the backend and the frontend. Backend and middle-ware development is ongoing. Frontend development is future
+Open [the guide on localhost](http://127.0.0.1:4173/). Wait for **Offline ready**. On a phone, the green cloud opens the same status and download controls. The 2017 download is about 2.8 MB uncompressed. The other guides download only when selected. Keep the same origin and browser profile between sessions.
 
-The code development uses Typescript and SASS with the frontend framework TBD
+Serve `dist/` at the root of an HTTPS origin or on loopback. Opening HTML as a file or using a plain HTTP LAN address will prevent offline setup. For development, `npm run dev` prepares the data and runs Vite with offline installation disabled. Use a separate port for the production preview so a previously installed service worker cannot mask development changes.
 
-### installation for developers
+## Take a quick tour
 
-- Clone the git repo
-- `npm install` : install all dependencies
-- Copy the `.env.example`, rename it to be `.env`, and add the Burning Man API
+1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, use the handle above search to expand the list, or the map’s upper-left button to expand the map.
+2. Open **Yoga Chill Yes Please.** from its row or pin. Follow **Yes Please** to **8:00 & E**, open another event there and use Back twice. Save **Thursday, Aug 31** only. Going back again restores the query, list position and map view.
+3. Reopen [the direct link](http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv) offline. Under **Saved**, check for Thursday from 10:00 to 11:15 AM. The Tuesday occurrence should remain unselected.
+4. Return to Explore, clear search and choose **All week → Wed 30**. Set the slider to **2:30 PM** for 453 events. Arrow buttons move in 15-minute steps. Drag or pinch the map. With keyboard focus on the map, use arrows to pan, plus and minus to zoom and Home to reset. Press `/` to focus search.
 
-### directory structure
+## How the guides are built
 
-- `./src` : all source. Develop here in the `.ts` files. It's the only directory to be tracked in the git repo
-- `./static` : static assets to be used in the application, moved into `./app` during build
+- `npm run catalog` runs automatically before Vite. It reads `../bmapp/data/bm-data-2017.json` or fetches the [pinned BMApp file](https://github.com/rendall/bmapp/blob/d45d4d1d609f8bba7cc1b81bc9d08f8e99e78401/data/bm-data-2017.json). Set `BMAPP_SOURCE` to an alternative copy of that file. Its SHA-256 must match. The importer removes the UTF-8 BOM and accepts both `arts` and `art`.
+- The supplied [archive script](scripts/bmapp_history.py) verifies the files for 2015, 2016, 2018, 2019 and 2022–2025. The build reuses `../bmapp-history` or `BMAPP_HISTORY` and checks hashes, counts and years. Keep the raw cache outside the web root. No API key is needed. With local copies and installed dependencies, the build also works offline.
+- `npm run history` separately fetches all 27 official files into `../bmapp-history` for comparison. The official 2017 edition has 3,615 events and 461 active on Wednesday at 2:30 PM. Mixing that edition with the original would change the reference results. For a smaller build, run `BMAPP_LEGACY_ONLY=1 npm run build` in a fresh checkout. The full browser suite needs multiple years.
+- Generated files live in `public/data/` and `src/catalogs.generated.json`. Git ignores both. Each year carries its own street dimensions, venue references and schedules. The 2017 map uses the original BMApp street measurements. Other years use [iBurn’s archived layouts](https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data). The SVG is a schematic measured in feet from the Golden Spike. It uses clock and street intersections, supported plaza addresses and recorded art bearings and distances. Events inherit a linked venue’s point. Free text and ambiguous locations remain searchable with no guessed pin. There is no GPS tracking.
+- Times without offsets in 2023 and 2024 are interpreted in `America/Los_Angeles`. Matching includes the start and excludes the end. An earlier end on the same calendar date is treated as an overnight event only if that gives a duration of at most 12 hours. The detail view flags this inference. Invalid intervals are omitted with a note and the event stays searchable. The slider follows festival week and skips isolated out-of-season dates. Identical repeated records collapse by ID, including 88 duplicate event rows in 2025. Conflicting IDs fail the build.
 
-#### after build
+## Offline storage and updates
 
-The project root directory on the server will contain:
+A versioned service worker installs the HTML, scripts, search worker, fonts, SVG and icons together with integrity checks. An incomplete update leaves the prior version active. Close all windows to activate a successfully installed replacement. Hash links use the same cached page.
 
-- `./app` : the application is served from this folder, containing all assets and compiled code
-- `./functions` : Netlify serverless functions, endpoints to the backend
+Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. IndexedDB commits the new catalog and year preference together. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** There is no account, analytics, cloud sync or external map service.
 
-As well, these are intermediate or development folders and will be deleted after production build:
+## Physical phone check still needed
 
-- `./scripts` : console commands for building or serving the application
-- `./common` : code shared in common with the backend and frontend
+1. On Android Chrome and iOS Safari, install from a trusted HTTPS origin. Launch the home-screen app online, download 2017 and a second year, save Thursday and confirm the green cloud for each year inside the installed app.
+2. Force-close, enable airplane mode with Wi-Fi off, reboot the phone and launch from the home screen. Check the saved time, open the event and its camp, search again, pan, pinch and switch years. Check the direct link in a browser profile that also downloaded 2017.
+3. Test glare, one-handed use, the keyboard and safe areas. Repeat after extended offline use and under storage pressure. Reconnect and verify that a failed refresh can be retried without losing saved items.
 
-Within `./src` are:
+## Sources
 
-- `./src/functions-src` : source for Netlify serverless functions
-  - NB: endpoint is served from `./.netlify/functions/<file-name>`
-- `./src/common` : code that is shared among modules
-- `./src/app` : application-related code, assets and webpack entry points
-- `./src/app/data` contains collated data from the BM API
-- `./search` : module and test files related to the search functionality
+The [dataset archive](https://innovate.burningman.org/dataset/json-archive-2015-2023/) is subject to the [Burning Man API and dataset terms](https://innovate.burningman.org/terms-of-service-for-burning-man-apis-and-datasets/). The repository’s MIT license covers the application code. See [the evidence and commands](CHECKLIST.md) for what has been tested.
 
-### architecture
-
-- search
-- saving / local
-- UI
-- developer installation
-- PWA / user installation
-
-### pipeline
-
-Develop using the `.ts` files in `./src/`. After building, issue command `npm run build`
-Push to Github master, application shows up at <https://bmapp2.netlify.com/>
-
-#### build steps
-
-The command to build is `npm run build`, which will perform these steps in order:
-
-1. remove previous `./app` and `./common` directories
-1. compile Typescript into javascript in `./src-compiled`
-1. tree-shake and bundle via webpack into `./app`
-1. move static assets from `./static` to `./app`
-1. build and bundle Netlify serverless functions as API endpoints into `./functions`
-1. build scripts
-1. download, clean and write data from the Burning Man API as `.json` files
-1. remove intermediate directories such as `./common`, `./src-compiled` and `./scripts`
-
-#### tests
-
-Testing is via [jest](https://jestjs.io) with the command `npm test`
-
-Tests are performed on compiled source code in `./src-compiled`
-`npm test` will compile the source code with the `tsc` command,
-then compile test files with `tsc -p tsconfig.test.json`,
-then finally run the tests
-
-If you want to watch for tests, you will need to run 3 separate watch processes:
-
-- `npx tsc --watch`
-- `npx tsc -p tsconfig.tests.json`
-- `npx jest --watch`
-
-The `data.test.js` file will fail out-of-the-box. It tests downloaded data files for integrity and consistency
-
-##### data integrity tests
-
-After downloading the data, you may want to run the data consistency tests. This will highlight issues with the data such as events that have no location, or have ending times earlier than their start time. For more information see the _testing_ section in `.src/scripts/README.md`
-
-1. Ensure you have a Burning Man API key and that it is in the `.env` file
-1. `npx tsc`
-1. `npx tsc -p tsconfig.scripts.json`
-1. `node scripts/getdata`
-1. `npx tsc -p tsconfig.tests.json`
-1. `npx cpx data/*.json src-compiled/data`
-1. then run test: `npx jest data`
-
-Please note that over 100,000 tests are run, so it will take a few minutes
-
-#### git branching model
-
-The git branching model is *currently* "solo developer pushes directly to master which deploys straight to production". Don't judge
-
-With collaborators and/or as the application development matures, this will (likely) change to:
-
-- `development` branch that takes pull-requests (PR)
-- PRs reviewed, tested and merged to `development`
-- after testing, `development` is squashed to `master`
-- changes to `master` are automatically deployed
-
-Commit messages are generally imperative and start with a capital, as in _Fix "Baby Jesus" bug_, although the starting verbs _Add..._ or _Change..._ can be ommitted, so instead of _Add process tests_, it can just be _Process tests_
-
-### Netlify
-
-This app is hosted for free at the almighty Netlify. I will add more about that here in time to come, but among other important points, [be sure to add environment variables](https://docs.netlify.com/configure-builds/environment-variables/) to the site. That is to say, that the `.env` file variables should be manually entered in the site dashboard
-
-### backend development
-
-Backend is via AWS / Netlify serverless functions. Develop using the `.ts` files found in `./src/functions-src`
-
-- `npm run build` : compile source
-- `netlify-lambda -s serve functions` : serve backend
-- visit <http://localhost:9000/.netlify/functions/data> or <http://localhost:9000/.netlify/functions/data?year=2015>
-
-Currently, these do not yet serve a purpose, but if you find one, this is how they shall be built!
-
-## known issues
-
-Netlify's serverless functions will not return the entire uncompressed BM json object because AWS Lambda functions have a practical upper limit of 4MB on response body size, which prevents their serving uncompressed BM data files. This is a blocker for now
-
-## contributing
-
-Yes, please. I'm happy to collaborate, particularly with graphic, UI- and UX-designers. But do let me know if you fork. I have a tendency to `git push --force` unless I know that someone else is attached to the commit history
+This app is not affiliated, endorsed, or verified by Burning Man Project.
