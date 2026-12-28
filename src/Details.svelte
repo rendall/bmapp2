@@ -4,6 +4,7 @@
   import EntryPhoto from './EntryPhoto.svelte'
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
   import { fullDay, span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
+  import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
   import { categoryOf, type Audience } from './lib/experience.ts'
   import { kinds } from './lib/kinds.ts'
@@ -39,6 +40,7 @@
       .sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity)),
   )
   const program = $derived(entry?.program)
+  const session = $derived(entry && at !== null ? sessionAt(entry, at) : undefined)
   const schedule = $derived(
     audience === 'kids' || audience === 'exclude'
       ? events.filter((e) => categoryOf(e.category) !== 'Mature')
@@ -102,8 +104,13 @@
       {#if entry.times?.length}
         <h3><CalendarDays size={18} /> Schedule <small>Playa time</small></h3>
         {#each entry.times as t}
-          <div class={['slot', { active: at !== null && t.start <= at && at < t.end }]}>
-            <span><strong>{fullDay(t.start)}</strong>{span(t)}</span>
+          <div class={['slot', { matched: t === session }]}>
+            <span>
+              <strong>{fullDay(t.start)}</strong>{span(t)}
+              {#if t === session && at !== null}
+                <b>{t.start > at ? 'Starting soon' : 'On at your selected time'}</b>
+              {/if}
+            </span>
             {@render favorite(entry, t)}
           </div>
         {/each}
