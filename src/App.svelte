@@ -136,7 +136,12 @@
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
         result = await download(db, edition, signal, (p) => (percent = p))
         available = await db.getAllKeys('catalogs')
-      } else await db.put('preferences', year, 'selected')
+      } else if ((await db.get('preferences', 'selected')) !== year) {
+        // A full device should still be able to read an installed guide.
+        await db
+          .put('preferences', year, 'selected')
+          .catch(() => flash('Year opened. Could not remember this selection on your device.'))
+      }
       saved = await savedFor(db, year)
       selected = year
       data = result.data

@@ -249,8 +249,14 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     await expect.poll(() => mapView(page)).toBe(start)
     await button('Show results').tap()
     await cdp.detach()
+    await button('Expand map').tap()
+    await button('Saved').tap()
+    await expect(page.getByText('My itinerary')).toBeInViewport()
+    await button('Explore').tap()
+    await expect(search(page)).toBeInViewport()
     for (const [width, height] of [
       [320, 568],
+      [667, 375],
       [375, 667],
       [412, 915],
       [768, 1024],

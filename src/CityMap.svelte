@@ -285,7 +285,7 @@
                 font-size={(small ? 10 : 12) / scale}
               >
                 {#each city.radii as r, i}
-                  {#if i > 0 && (240 * scale > 12 || i % 2 === 1)}
+                  {#if i > 0 && (240 * scale > 12 || (scale > 0.02 && i % 2 === 1))}
                     <text x={h === 2 ? r : -r} y={-11 / scale} class="letter">{street(i)}</text>
                   {/if}
                 {/each}
@@ -332,9 +332,13 @@
   </div>
   {#if showLabels}
     <div class="landmark man" style:left={cx + 'px'} style:top={cy + 'px'}>
-      <img src="/mark.svg" alt="" width={small ? 23 : 34} />{#if !nearMan}The Man{/if}
+      <img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />{#if !nearMan && scale > 0.018}<span
+          aria-hidden="true"
+        >
+          The Man
+        </span>{/if}
     </div>
-    {#if temple?.point}
+    {#if temple?.point && scale > 0.018}
       <button
         class="landmark temple"
         style:left={cx + temple.point.x * scale + 'px'}
@@ -348,9 +352,11 @@
         </svg>The Temple
       </button>
     {/if}
-    <span class="landmark center" style:left={cx + 'px'} style:top={cy + city.center * scale + 'px'}>
-      Center Camp
-    </span>
+    {#if scale > 0.016}
+      <span class="landmark center" style:left={cx + 'px'} style:top={cy + city.center * scale + 'px'}>
+        Center Camp
+      </span>
+    {/if}
   {/if}
   {#if showPins || id}
     {#each clusters as cluster (cluster.items[0].id)}

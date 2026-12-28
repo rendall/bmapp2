@@ -1259,7 +1259,7 @@ dialog::backdrop {
     bottom: 34px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 900px) and (orientation: portrait) {
   :root {
     --bar: 58px;
     --pad: 17px;
@@ -1697,27 +1697,40 @@ dialog::backdrop {
 }
 @media (max-height: 650px) and (max-width: 760px) {
   .sidebar {
-    height: 59%;
+    height: 55%;
   }
   .maptools {
     bottom: 24px;
   }
-  .grip {
-    display: none;
-  }
-  .sidebar {
-    padding-top: 4px;
-  }
   .result-head {
     padding-top: 3px;
-  }
-  .details,
-  .itinerary {
-    top: 0;
   }
   .map:not(.mapOnly .map) .timebar.expanded {
     position: fixed;
     bottom: 10px;
     z-index: 6;
+  }
+}
+@media (max-height: 500px) and (max-width: 760px) and (orientation: landscape) {
+  .guide:not(.mapOnly, .listOnly) {
+    flex-direction: row;
+  }
+  .guide:not(.mapOnly, .listOnly) .sidebar {
+    width: max(52%, 305px);
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+  .guide:not(.mapOnly, .listOnly) .layout {
+    left: calc(max(52%, 305px) + 10px);
+  }
+  .tools {
+    padding-block: 4px;
+  }
+  .chips {
+    margin-top: 5px;
+  }
+  .chips button {
+    padding: 0 5px;
   }
 }

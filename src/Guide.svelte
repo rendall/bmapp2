@@ -70,13 +70,16 @@
   let scroller: HTMLDivElement
   let scroll = $state(0),
     height = $state(0)
-  let rowHeight = $state(116)
+  let measuredRow = $state(0)
+  let rowHeight = $state(113)
   let focus = $state('')
   let layout = $state<'split' | 'map' | 'list'>('split')
   let hovered = $state('')
   let listSize = $state(0)
   $effect(() => {
+    // Hidden views have no measured height. Keep the last list window for the map.
     if (height) listSize = height
+    if (measuredRow) rowHeight = measuredRow
   })
   let visible = $derived(
     results.slice(Math.floor(scroll / rowHeight), Math.ceil((scroll + listSize) / rowHeight)),
@@ -156,6 +159,7 @@
   }
   let previousDetail = false
   let previousLayout: typeof layout = 'split'
+  let previousTab = untrack(() => itinerary)
   $effect(() => {
     if (id) {
       if (!previousDetail) previousLayout = untrack(() => layout)
@@ -165,6 +169,10 @@
       previousDetail = false
       layout = previousLayout
       void tick().then(() => document.getElementById('row-' + focus)?.focus({ preventScroll: true }))
+    }
+    if (previousTab !== itinerary) {
+      previousTab = itinerary
+      layout = previousLayout = 'split'
     }
   })
   function change(partial: Partial<Filters>) {
@@ -321,7 +329,7 @@
         bind:clientHeight={height}
         onscroll={() => (scroll = scroller.scrollTop)}
       >
-        <div class="measure" bind:clientHeight={rowHeight}></div>
+        <div class="measure" bind:clientHeight={measuredRow}></div>
         {#if broken}
           <div class="empty">
             Search could not start.<button class="outline" onclick={init}>Retry search</button>
