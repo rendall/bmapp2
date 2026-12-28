@@ -48,17 +48,16 @@ function preview(origin: string, year: number, entry: Entry, image?: string) {
   const url = escape(link.url)
   const description = escape(summary(entry))
   const photo = entry.kind === 'event' ? undefined : photoURL(image)
-  const map = escape(origin + '/share/bmapp.jpg')
-  const mapAlt = 'BMApp’s map of Black Rock City'
-  const primary = photo ? escape(photo) : map
-  const alt = photo ? escape(entry.name) : mapAlt
+  const imageURL = escape(photo ?? origin + '/share/bmapp.jpg')
+  const alt = photo ? escape(entry.name) : 'BMApp’s map of Black Rock City'
   const target = '/#/explore/' + year + '/' + encodeURIComponent(entry.id)
-  // Only preview metadata contains the photo URL. Opening this document
-  // never embeds an external image or changes the visitor's preference.
-  const photoTags = photo
-    ? `<meta property="og:image" content="${primary}">
-<meta property="og:image:alt" content="${alt}">`
-    : ''
+  // Signal Android keeps the last og:image. Offer exactly one image and
+  // include the known dimensions only when the map is the chosen image.
+  const mapTags = photo
+    ? ''
+    : `<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">`
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -72,16 +71,13 @@ function preview(origin: string, year: number, entry: Entry, image?: string) {
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
-${photoTags}
-<meta property="og:image" content="${map}">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${mapAlt}">
+<meta property="og:image" content="${imageURL}">
+${mapTags}
+<meta property="og:image:alt" content="${alt}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
-<meta name="twitter:image" content="${primary}">
+<meta name="twitter:image" content="${imageURL}">
 <meta name="twitter:image:alt" content="${alt}">
 </head>
 <body>

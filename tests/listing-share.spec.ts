@@ -13,6 +13,7 @@ test('crawlers get the right preview and year without running JavaScript', async
   const map = site.origin + '/share/bmapp.jpg'
   try {
     for (const [year, id, name, detail, photo] of [
+      [2025, 'a1XVI000009sqKb2AI', 'Disorient', 'Theme camp', true],
       [2025, temple, 'Temple of the Deep', 'Art by Miguel Arraiz', true],
       [2025, halloween, 'Halloween Camp', 'Theme camp', true],
       [2025, 'a1XVI000009swGL2AY', 'Avocado "Toast"', 'Theme camp', true],
@@ -28,13 +29,20 @@ test('crawlers get the right preview and year without running JavaScript', async
       await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', url)
       await expect(og('title')).toHaveAttribute('content', name + ' · Burning Man ' + year)
       expect(await og('description').getAttribute('content')).toContain(detail)
-      const images = await og('image').evaluateAll((elements) =>
-        elements.map((el) => el.getAttribute('content')),
-      )
       const index = JSON.parse(readFileSync('dist/data/photos/' + year + '.json', 'utf8'))
-      expect(images).toEqual(photo ? [index[id], map] : [map])
-      await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', images[0]!)
-      if (photo) await expect(og('image:alt').first()).toHaveAttribute('content', name)
+      const image = photo ? index[id] : map
+      const alt = photo ? name : 'BMApp’s map of Black Rock City'
+      // Signal Android keeps the last og:image when more than one is present.
+      expect(await og('image').count()).toBe(1)
+      await expect(og('image')).toHaveAttribute('content', image)
+      await expect(og('image:alt')).toHaveAttribute('content', alt)
+      await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', image)
+      await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute('content', alt)
+      for (const [key, value] of Object.entries({ type: 'image/jpeg', width: '1200', height: '630' })) {
+        const tag = og('image:' + key)
+        if (photo) await expect(tag).toHaveCount(0)
+        else await expect(tag).toHaveAttribute('content', value)
+      }
       await expect(page.getByRole('link')).toHaveAttribute('href', '/#/explore/' + year + '/' + id)
     }
     const head = await page.request.head(site.origin + '/share/2025/' + temple)
