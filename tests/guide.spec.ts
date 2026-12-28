@@ -208,6 +208,7 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await page.getByRole('button', { name: 'Remove 2017' }).click()
     await page.getByRole('button', { name: 'Remove guide' }).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
+    await expect(page.getByText('4,979 results')).toBeVisible()
     await discover(page)
     await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
     expect(await rings.getAttribute('d')).toBe(old)
@@ -219,6 +220,7 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await expect(rings).not.toHaveAttribute('d', old!)
     await ready(page).click()
     await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await expect(page.getByText('4,979 results')).toBeVisible()
     await discover(page)
     await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
     await expect(rings).toHaveAttribute('d', old!)
@@ -591,6 +593,37 @@ test('discover a new guide on reconnect, defer, retry and cold launch both years
     await year(2025)
   } finally {
     await context.close()
+    await site.stop()
+  }
+})
+
+test('2019 hometown searches find their camps in All and Camps online and after offline relaunch', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin + '/#/explore/2019')
+    await expect(ready(page)).toBeVisible()
+    for (const offline of [false, true]) {
+      if (offline) {
+        await site.stop()
+        await context.setOffline(true)
+        expect((await page.reload())?.fromServiceWorker()).toBe(true)
+      }
+      for (const kind of ['All', 'Camps']) {
+        await page.getByRole('button', { name: kind, exact: true }).click()
+        for (const [place, camp] of [
+          ['Helsinki', 'Steam of Life'],
+          ['Ibiza', 'Diver UP Camp'],
+        ]) {
+          await search(page).fill(place)
+          await expect(row(page, camp)).toHaveCount(1)
+          await expect(row(page, camp)).toBeVisible()
+        }
+      }
+    }
+  } finally {
     await site.stop()
   }
 })

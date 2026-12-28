@@ -235,3 +235,21 @@ test('explicit links and installed preferences take priority over the newest ava
     2027,
   )
 })
+
+test('hometown-only camp matches include multi-place listings and never duplicate other matches', () => {
+  const raw = fixture()
+  raw.camps[0].hometown = 'New York City and Ibiza'
+  raw.camps.push(
+    { uid: 'also', year: 2024, name: 'Seaside', hometown: 'Ibiza, Spain', description: 'From Ibiza' },
+    { uid: 'none', year: 2024, name: 'Ibiza Camp' },
+    { uid: 'tokyo', year: 2024, name: 'Quiet', hometown: 'Tokyo' },
+  )
+  const guide = JSON.parse(JSON.stringify(normalize(raw, 2024)))
+  const engine = new SearchEngine(validate(guide, 2024).entries)
+  for (const kind of ['all', 'camp'] as const) {
+    const find = (text: string) => engine.search({ ...initial, kind, text }).sort()
+    assert.deepEqual(find('iBiZa'), ['C', 'also', 'none'])
+    assert.deepEqual(find('york city'), ['C'])
+    assert.deepEqual(find('Japan'), [])
+  }
+})
