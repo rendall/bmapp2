@@ -3,6 +3,7 @@
   import type { City, Entry, Point } from './lib/catalog.ts'
   import { polar, street, plazaRadius } from './lib/geometry.ts'
   import { kinds } from './lib/kinds.ts'
+  import Horizon from './Horizon.svelte'
 
   let {
     city,
@@ -181,6 +182,7 @@
 </script>
 
 <div class="cartography" bind:clientWidth={width} bind:clientHeight={height}>
+  <div class="sky" style:opacity={Math.max(0, 1 - (view.zoom - 1) * 3)}><Horizon /></div>
   <svg class="contours" aria-hidden="true" viewBox="0 0 1000 800" preserveAspectRatio="none">
     {#each [0, 1] as side}
       <g transform={side ? 'translate(1000 30) scale(-1 1)' : ''}>
