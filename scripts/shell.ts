@@ -2,9 +2,12 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 // Include hashed workers, font subsets, icons and all emitted chunks. Catalogs
-// are managed separately in IndexedDB and never fall back to index.html.
+// live in IndexedDB. Netlify processes the online feedback form after the build.
 const assets = readdirSync('dist', { recursive: true, withFileTypes: true })
-  .filter((file) => file.isFile() && file.name !== 'sw.js' && !file.parentPath.startsWith('dist/data'))
+  .filter(
+    (file) =>
+      file.isFile() && file.name !== 'sw.js' && !/^dist\/(data|feedback)(\/|$)/.test(file.parentPath),
+  )
   .map((file) => {
     const path = file.parentPath + '/' + file.name
     return {

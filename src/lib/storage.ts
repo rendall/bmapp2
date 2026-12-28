@@ -27,6 +27,19 @@ export async function selectYear(db: LibraryDB, year: number) {
   await Promise.all([tx.store.put(year, 'selected'), tx.done])
 }
 
+// Older installs have no marker. Seed it from saved catalogs, never from an
+// announced or deferred year. Keep it even if the user later removes a guide.
+export async function handledYear(db: LibraryDB) {
+  const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
+  const preferences = tx.objectStore('preferences')
+  const previous = await preferences.get('handledYear')
+  if (typeof previous === 'number') return previous
+  const installed = await tx.objectStore('catalogs').getAllKeys()
+  const latest = Math.max(0, ...installed)
+  if (latest) await Promise.all([preferences.put(latest, 'handledYear'), tx.done]).catch(() => {})
+  return latest
+}
+
 export async function savedFor(db: LibraryDB, year: number) {
   const entries = await db.getAll('saved', IDBKeyRange.bound([year, ''], [year, '\uffff']))
   return new Map(entries.map((f) => [f.key, f]))
@@ -81,10 +94,13 @@ export async function download(
   signal.throwIfAborted()
   // Never delete a working catalog to make space. A failed transaction rolls back.
   const tx = db.transaction(['catalogs', 'preferences'], 'readwrite', { durability: 'strict' })
+  const preferences = tx.objectStore('preferences')
+  const previous = await preferences.get('handledYear')
   await Promise.all([
     tx.objectStore('catalogs').put({ bytes, sha }, year),
-    tx.objectStore('preferences').put(year, 'selected'),
-    tx.objectStore('preferences').put(editions, 'editions'),
+    preferences.put(Math.max(year, typeof previous === 'number' ? previous : 0), 'handledYear'),
+    preferences.put(year, 'selected'),
+    preferences.put(editions, 'editions'),
     tx.done,
   ])
   progress(100)
@@ -99,7 +115,7 @@ export function problem(err: unknown) {
   return err instanceof Error ? err.message : 'Could not access device storage.'
 }
 
-export async function prepareOffline() {
+export async function prepareOffline(watch: (registration: ServiceWorkerRegistration) => void) {
   if (!import.meta.env.PROD) throw new Error('Use the production build for offline mode.')
   if (!('serviceWorker' in navigator)) throw new Error('Offline mode needs HTTPS and service workers.')
   const timeout = new Promise<never>((_, reject) =>
@@ -110,6 +126,7 @@ export async function prepareOffline() {
   )
   const install = async () => {
     const result = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    watch(result)
     // ready never rejects. Report a failed first install promptly, but let a
     // working active version answer the verification request during updates.
     const worker = result.installing
@@ -128,9 +145,11 @@ export async function prepareOffline() {
     }
     const registration = await navigator.serviceWorker.ready
     const channel = new MessageChannel()
-    const ready = new Promise<void>((resolve, reject) => {
+    const ready = new Promise<string>((resolve, reject) => {
       channel.port1.onmessage = ({ data }) =>
-        data ? resolve() : reject(new Error('Offline files are missing. Reconnect and retry.'))
+        data
+          ? resolve(typeof data === 'string' ? data : '')
+          : reject(new Error('Offline files are missing. Reconnect and retry.'))
     })
     registration.active?.postMessage('verify', [channel.port2])
     return ready

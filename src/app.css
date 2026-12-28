@@ -278,20 +278,12 @@ nav b {
   background: #fff0e5;
   color: #913115;
 }
-.advisory.problem strong,
-.remind {
+.advisory.problem strong {
   text-decoration: underline;
   white-space: nowrap;
 }
-.offer-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.advisory .primary {
   flex-shrink: 0;
-}
-.offer-actions .primary {
-  min-height: 36px;
-  padding: 7px 12px;
 }
 .failure .keep {
   margin: 8px;
@@ -1798,11 +1790,8 @@ dialog::backdrop {
     flex-wrap: nowrap;
     gap: 7px;
   }
-  .offer-actions {
+  .advisory .primary {
     width: 100%;
-    justify-content: space-between;
-  }
-  .offer-actions .primary {
     font-size: 13px;
   }
 }

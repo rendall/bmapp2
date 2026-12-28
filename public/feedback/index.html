@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fffefa" />
+    <title>Send feedback · BMApp</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        padding: 0 22px 40px;
+        max-width: 36rem;
+        color: #262522;
+        background: #fffefa;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+      }
+      header {
+        padding: 16px 0;
+        border-bottom: 1px solid #e7e5df;
+        font-size: 1.25rem;
+      }
+      a {
+        margin-left: auto;
+        min-height: 44px;
+        font-size: 0.9rem;
+        color: #09776c;
+        text-underline-offset: 3px;
+      }
+      h1 {
+        margin: 1em 0 0;
+        letter-spacing: -0.04em;
+      }
+      p {
+        margin: 0.5em 0 1em;
+      }
+      label {
+        display: block;
+        font-weight: 650;
+        margin-top: 20px;
+      }
+      small,
+      label span {
+        font-size: 0.9rem;
+        font-weight: 400;
+        color: #615f59;
+      }
+      input,
+      textarea,
+      button {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        margin: 6px 0 0;
+        color: inherit;
+        background: white;
+        border: 1px solid #aaa79e;
+        border-radius: 11px;
+        font: inherit;
+      }
+      textarea {
+        resize: vertical;
+      }
+      button {
+        color: white;
+        background: #2c2a27;
+        border: none;
+        font-weight: 650;
+        cursor: pointer;
+        margin-top: 24px;
+      }
+      button:disabled {
+        opacity: 0.7;
+      }
+      :focus-visible {
+        outline: 3px solid #d34520;
+        outline-offset: 2px;
+      }
+      [role='alert'] {
+        color: #a03416;
+      }
+      .city {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="/mark.svg" width="36" height="36" alt="" /> BMApp
+      <a href="/">← Back to BMApp</a>
+    </header>
+    <main>
+      <h1>Send feedback</h1>
+      <p>Suggestions, errors, bug reports, angry screeds, love letters… what’s on your mind?</p>
+      <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="city">
+        <input type="hidden" name="form-name" value="feedback" />
+        <div class="city">
+          <label
+            >Leave this blank <input type="text" name="city" autocomplete="off" tabindex="-1"
+          /></label>
+        </div>
+        <label for="message">Message</label>
+        <textarea name="message" id="message" rows="6" required></textarea>
+        <label for="email">Email <span>(optional, for a reply)</span></label>
+        <input type="email" name="email" id="email" autocomplete="email" />
+        <p>
+          <small
+            >Your message goes privately to XO, BMApp’s creator, via Netlify Forms. You’ll need an
+            internet connection to send it.</small
+          >
+        </p>
+        <button type="submit">Send feedback</button>
+        <p role="alert"></p>
+      </form>
+      <p role="status" tabindex="-1"></p>
+    </main>
+    <script>
+      // About opens this page in a separate tab. Preserve the original map and search.
+      document.querySelector('a').addEventListener('click', () => {
+        if (history.length === 1) window.close()
+      })
+      const form = document.forms.feedback
+      const submit = form.querySelector('button')
+      const error = document.querySelector('[role="alert"]')
+      const confirmation = document.querySelector('[role="status"]')
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        if (submit.disabled) return
+        error.textContent = ''
+        submit.disabled = true
+        submit.textContent = 'Sending…'
+        const body = new URLSearchParams(new FormData(form))
+        body.set('form-name', form.name)
+        try {
+          const response = await fetch('/', { method: 'POST', body, signal: AbortSignal.timeout(30000) })
+          if (!response.ok) throw new Error()
+          form.hidden = true
+          confirmation.textContent = 'Thank you! Your feedback was sent.'
+          confirmation.focus()
+        } catch {
+          error.textContent =
+            'Couldn’t confirm delivery. Your message is still here. Check your connection and try again.'
+          submit.disabled = false
+          submit.textContent = 'Try again'
+        }
+      })
+    </script>
+  </body>
+</html>

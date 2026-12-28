@@ -16,13 +16,13 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Open [the guide on localhost](http://127.0.0.1:4173/). Wait for **Offline ready**. Tap that status to check the year and see the airplane mode test. The 2025 download is about 2.85 MB uncompressed. The other guides download only when selected. Keep the same origin and browser profile between sessions.
+Open [the guide on localhost](http://127.0.0.1:4173/). Wait for **Offline ready**. Tap that status to check the year and see the airplane mode test. The 2025 download is about 2.85 MB uncompressed. Older guides download only when selected. Keep the same origin and browser profile between sessions.
 
 Serve `dist/` at the root of an HTTPS origin or on loopback. Opening HTML as a file or using a plain HTTP LAN address will prevent offline setup. For development, `npm run dev` prepares the data and runs Vite with offline installation disabled. Use a separate port for the production preview so a previously installed service worker cannot mask development changes.
 
 ## Take a quick tour
 
-Tap the BMApp logo to open [About BMApp](docs/about.png). You can copy the repository address while offline and open GitHub later. Close the dialog to resume browsing.
+Tap the BMApp logo to open [About BMApp](docs/about.png). Check the running build, copy the repository address offline, or choose [Send feedback](docs/feedback.png) while online. Close the dialog to resume browsing.
 
 Search **All** or **Camps** by the hometown as listed. In 2019, try **Helsinki** for Steam of Life or **Ibiza** for Diver UP Camp. A country name matches only if the listing includes that text.
 
@@ -46,19 +46,30 @@ For the original BMApp example, clear the experience filters, tap the year and d
 
 ## Offline storage and updates
 
-Direct links open their requested year. A returning visitor opens their selected downloaded guide. At launch and reconnect, BMApp checks the small `/data/guides.json` index for new years. The [download prompt](docs/prompt.png) offers the newest year and keeps the existing guide available. Choosing **Keep using** leaves a compact reminder. If the check fails, the app still has its bundled index and previously saved editions.
+BMApp checks the small `/data/guides.json` index at launch, on reconnect and when you return to the app. A new year downloads and opens automatically once it’s verified and saved. You can keep using your current guide during the download. If the download fails, the previous guide stays available and BMApp retries when you reconnect.
+
+You can switch back to a historical year at any time. BMApp remembers the highest year saved on this device. Revising that year, removing it or installing an app update won’t override your choice. On existing installations, BMApp uses the highest downloaded year for this comparison and ignores old deferrals. A shared link to an older entry opens that entry for the visit. The next normal launch can still pick up a newer year.
 
 **Offline ready** means the app and selected guide are saved. If the guide is saved but the app cannot confirm offline startup, the [setup warning](docs/warning.png) explains how to retry and keep browsing. Use **Get updated guide** in Offline guides to add camp classifications and restroom markers to an older download.
 
-A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. Close all windows to activate a successfully installed replacement. Hash links use the same cached page.
+A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. When a new version is installed, choose [Update BMApp](docs/app-update.png) to restart the open tabs. Each tab finishes any download or save before reloading its current route. You can also check for app updates in **About BMApp**. On the first upgrade from a version without the update button, close all BMApp windows and tabs once and reopen the app.
 
 Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. IndexedDB commits the new catalog and year preference together. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** There is no account, analytics, cloud sync or external map service.
+
+## Feedback on Netlify
+
+The static form in [public/feedback/index.html](public/feedback/index.html) is copied to `dist/feedback/index.html`. Both `/feedback` and `/feedback/` should reach it. The feedback page and submissions go straight to the network. The service worker excludes this directory from offline verification because Netlify rewrites the form during deployment.
+
+1. Before deploying, enable [form detection](https://docs.netlify.com/manage/forms/setup/) in the Netlify project's **Forms** panel. Deploy the build and confirm that **feedback** appears in Forms.
+2. In **Forms → Submission notifications**, [add an email notification](https://docs.netlify.com/manage/forms/notifications/) for verified submissions to **feedback**. Keep the recipient address in Netlify and confirm it if prompted.
+3. On the deployed site, send a test message with the hidden `city` field empty. Verify the submission and email receipt. Repeat with `city` filled in using developer tools. Netlify should quietly discard that submission without sending email. Check that browser autofill leaves `city` blank. The local browser tests check the request and retry behavior using a test server. Only a configured Netlify deploy can verify delivery and spam filtering.
 
 ## Physical phone check still needed
 
 1. On Android Chrome and iOS Safari, install from a trusted HTTPS origin. Launch the home-screen app online, download 2017 and a second year, save Thursday and confirm **Offline ready** for each year inside the installed app.
 2. Force-close, enable airplane mode with Wi-Fi off, reboot the phone and launch from the home screen. Check the saved time, open the event and its camp, search again, pan, pinch and switch years. Check the direct link in a browser profile that also downloaded 2017.
 3. Test glare, one-handed use, the keyboard and safe areas. Repeat after extended offline use and under storage pressure. Reconnect and verify that a failed refresh can be retried without losing saved items.
+4. On Android, keep the installed app and a Chrome tab open while deploying a second build. Bring the app to the foreground, choose **Update BMApp** and confirm the new build ID in About in both windows. Reopen offline and check the same guide and favorites.
 
 ## Sources
 

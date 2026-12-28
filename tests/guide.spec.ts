@@ -342,6 +342,16 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
   }
 })
 
+async function simulateFullStorage(page: Page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'catalogs') throw new DOMException('Quota exhausted', 'QuotaExceededError')
+      return put.call(this, value, key)
+    }
+  })
+}
+
 test('a storage quota failure leaves the installed guide and favorites intact', async ({ page }) => {
   const site = await serve()
   try {
@@ -349,13 +359,7 @@ test('a storage quota failure leaves the installed guide and favorites intact', 
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
     await ready(page).click()
-    await page.evaluate(() => {
-      const put = IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put = function (value, key) {
-        if (this.name === 'catalogs') throw new DOMException('Quota exhausted', 'QuotaExceededError')
-        return put.call(this, value, key)
-      }
-    })
+    await simulateFullStorage(page)
     await page.getByRole('button', { name: 'Update 2017' }).click()
     await expect(page.getByText(/Storage is full/)).toBeVisible()
     await page.reload()
@@ -400,6 +404,106 @@ test('itinerary orders saved occurrences, removes one date independently and kee
   }
 })
 
+// Publish a second shell at the same origin. Give it a distinct document,
+// module URL, integrity manifest and cache so a stale navigation is visible.
+function publishApp(site: Awaited<ReturnType<typeof serve>>) {
+  const page = readFileSync('dist/index.html', 'utf8')
+  const script = page.match(/src="(\/assets\/index-[^"]+\.js)"/)![1]
+  const newScript = '/assets/index-release-b.js'
+  const html = page.replace(script, newScript).replace('<title>', '<title>Release B · ')
+  const hash = (value: string) => createHash('sha256').update(value).digest('base64')
+  const worker = readFileSync('dist/sw.js', 'utf8')
+    .replace(/bmapp-[a-f0-9]{16}/, 'bmapp-bbbbbbbbbbbbbbbb')
+    .replace(JSON.stringify(page), JSON.stringify(html))
+    .replace(hash(page), hash(html))
+    .replace(script, newScript)
+  site.state.published.set('/sw.js', Buffer.from(worker))
+  site.state.published.set('/index.html', Buffer.from(html))
+  site.state.published.set(newScript, readFileSync('dist' + script))
+}
+
+test('restart two tabs once on a verified app update and finish an in-flight download', async ({}, info) => {
+  test.setTimeout(80000)
+  const site = await serve()
+  const profile = info.outputPath('installed')
+  const launch = (offline = false) =>
+    chromium.launchPersistentContext(profile, {
+      executablePath,
+      offline,
+      isMobile: true,
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+    })
+  let context = await launch()
+  try {
+    let page = await context.newPage()
+    const update = (p: Page) => p.getByRole('button', { name: 'Update BMApp', exact: true })
+    await page.goto(site.origin)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Download 2017' }).click()
+    await expect(page.getByText('4,979 results')).toBeVisible()
+    await discover(page)
+    await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
+    await page.getByRole('button', { name: /^Saved/ }).click()
+    await expect(page.locator('.itinerary').getByText('Picklebackers')).toBeVisible()
+    const route = page.url()
+    const other = await context.newPage()
+    await other.goto(site.origin)
+    await expect(ready(other)).toBeVisible()
+    await expect(update(other)).toHaveCount(0)
+
+    await context.setOffline(true)
+    publishApp(site)
+    await context.setOffline(false)
+    await expect(update(page)).toBeVisible()
+    await expect(update(other)).toBeVisible()
+    await page.reload()
+    await expect(update(page)).toBeVisible()
+    await expect(page).not.toHaveTitle(/Release B/)
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => (release = resolve))
+    await other.route('**/data/2017.json', async (route) => {
+      await blocked
+      await route.continue()
+    })
+    await ready(other).click()
+    const pending = other.waitForRequest('**/data/2017.json')
+    await other.getByRole('button', { name: 'Update 2017' }).click()
+    await pending
+    await expect(other.getByRole('progressbar')).toBeVisible()
+    const navigations: string[] = []
+    for (const tab of [page, other]) tab.on('domcontentloaded', () => navigations.push(tab.url()))
+    await update(page).click()
+    await expect(page).toHaveTitle(/Release B/)
+    await expect(other.getByRole('progressbar')).toBeVisible()
+    release()
+    await expect(other).toHaveTitle(/Release B/)
+    for (const tab of [page, other]) {
+      await expect(ready(tab)).toBeVisible()
+      await expect(update(tab)).toHaveCount(0)
+      await expect(tab.getByRole('button', { name: /Black Rock City 2017/ })).toBeVisible()
+      await tab.getByRole('button', { name: 'About BMApp' }).click()
+      await expect(tab.getByText('App build bbbbbbbbbbbbbbbb')).toBeVisible()
+    }
+    expect(navigations).toHaveLength(2)
+    expect(page.url()).toBe(route)
+    expect(site.state.count).toBe(3)
+    await context.close()
+    await site.stop()
+    context = await launch(true)
+    page = await context.newPage()
+    expect((await page.goto(route))?.fromServiceWorker()).toBe(true)
+    await expect(page).toHaveTitle(/Release B/)
+    await expect(ready(page)).toBeVisible()
+    await expect(page.locator('.itinerary').getByText('Picklebackers')).toBeVisible()
+    await ready(page).click()
+    await expect(page.getByRole('button', { name: 'Update 2025' })).toBeVisible()
+  } finally {
+    await context.close()
+    await site.stop()
+  }
+})
+
 test('an incomplete service worker update cannot evict the previous shell', async ({
   page,
   context,
@@ -408,18 +512,14 @@ test('an incomplete service worker update cannot evict the previous shell', asyn
   try {
     await load(page, site.origin)
     site.state.failure = 'shell'
-    const state = await page.evaluate(async () => {
-      const reg = await navigator.serviceWorker.ready
-      await reg.update()
-      const worker = reg.installing
-      if (!worker) return 'already gone'
-      return new Promise<string>((resolve) => {
-        worker.onstatechange = () => {
-          if (worker.state === 'redundant' || worker.state === 'installed') resolve(worker.state)
-        }
-      })
-    })
-    expect(['redundant', 'already gone']).toContain(state)
+    await page.getByRole('button', { name: 'About BMApp' }).click()
+    await page.getByRole('button', { name: 'Check for app updates' }).click()
+    await expect(page.getByRole('button', { name: 'Retry app update' })).toBeVisible()
+    await expect(page.getByText('Couldn’t update BMApp.', { exact: false })).toBeVisible()
+    site.state.failure = ''
+    await page.getByRole('button', { name: 'Retry app update' }).click()
+    await expect(page.getByText('BMApp is up to date.')).toBeVisible()
+    await page.keyboard.press('Escape')
     await site.stop()
     await context.setOffline(true)
     const response = await page.reload()
@@ -519,7 +619,22 @@ test('first launch uses the newest year and chronological results, with Discover
   }
 })
 
-test('discover a new guide on reconnect, defer, retry and cold launch both years offline', async ({}, info) => {
+function publishGuide(site: Awaited<ReturnType<typeof serve>>, year: number, revision = false) {
+  // A new release in the network index only, without an app update.
+  const next = JSON.parse(readFileSync('dist/data/2025.json', 'utf8'))
+  next.year = next.city.year = year
+  const bytes = Buffer.from(JSON.stringify(next) + (revision ? '\n' : ''))
+  const url = '/data/' + year + '.json'
+  const sha = createHash('sha256').update(bytes).digest('hex')
+  site.state.published.set(url, bytes)
+  const older = JSON.parse(readFileSync('dist/data/guides.json', 'utf8'))
+  site.state.published.set(
+    '/data/guides.json',
+    Buffer.from(JSON.stringify([...older, { year, bytes: bytes.length, sha, url }])),
+  )
+}
+
+test('automatically save a new guide on reconnect and remember later manual choices', async ({}, info) => {
   test.setTimeout(80000)
   const site = await serve()
   const profile = info.outputPath('returning')
@@ -537,62 +652,134 @@ test('discover a new guide on reconnect, defer, retry and cold launch both years
     await expect(ready(page)).toBeVisible()
     await expect(page.getByRole('button', { name: new RegExp('Black Rock City ' + y) })).toBeVisible()
   }
-  async function reopen() {
+  async function reopen(offline = true) {
+    // Don't implicitly restore additional tabs from the previous session.
+    await page.close()
     await context.close()
-    context = await launch(true)
+    context = await launch(offline)
     page = await context.newPage()
     expect((await page.goto(site.origin))?.fromServiceWorker()).toBe(true)
   }
   try {
     await page.goto(site.origin)
     await year(2025)
-    await page.getByRole('button', { name: 'Camps', exact: true }).click()
-    await search(page).fill('Halloween Camp')
-    await page.getByRole('button', { name: 'Save Halloween Camp', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Unsave Halloween Camp' })).toBeVisible()
-    await context.setOffline(true)
-    // Publish a fixture through the network index only, without rebuilding the app.
-    const next = JSON.parse(readFileSync('dist/data/2025.json', 'utf8'))
-    next.year = next.city.year = 2027
-    const bytes = Buffer.from(JSON.stringify(next))
-    const url = '/data/2027.json'
-    const sha = createHash('sha256').update(bytes).digest('hex')
-    site.state.published.set(url, bytes)
-    site.state.published.set(
-      '/data/guides.json',
-      Buffer.from(JSON.stringify([{ year: 2027, bytes: bytes.length, sha, url }])),
-    )
-    await context.setOffline(false)
-    await expect(page.getByText('The 2027 guide is available')).toBeVisible()
-    const prompt = await page.getByRole('complementary', { name: 'New guide' }).boundingBox()
-    const expand = await page.getByRole('button', { name: 'Expand map' }).boundingBox()
-    expect(expand!.y).toBeGreaterThanOrEqual(prompt!.y + prompt!.height)
-    await page.getByRole('button', { name: 'Keep using 2025' }).click()
-    await expect(page.getByText(/2027 isn’t downloaded/)).toBeVisible()
-    expect(site.state.count).toBe(1)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Download 2017' }).click()
+    await year(2017)
+    await discover(page)
+    await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
+    await page.reload()
+    await year(2017)
     await reopen()
-    await year(2025)
-    await expect(page.getByText(/2027 isn’t downloaded/)).toBeVisible()
-    await context.setOffline(false)
+    await year(2017)
+    publishGuide(site, 2027)
     site.state.failure = 'corrupt'
-    await page.getByRole('button', { name: 'Download 2027' }).click()
-    await expect(page.getByRole('alert')).toContainText('2025 is still ready offline')
+    await context.setOffline(false)
+    await expect(
+      page.getByRole('button', { name: /2027 isn’t saved. 2017 is ready offline/ }),
+    ).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await year(2017)
+    await reopen()
+    await year(2017)
+    await expect(page.getByText(/retry when you reconnect/)).toBeVisible()
+    const second = await context.newPage()
+    await second.goto(site.origin)
+    await expect(ready(second)).toBeVisible()
     site.state.failure = ''
-    await page.getByRole('button', { name: 'Retry download' }).click()
+    await context.setOffline(false)
     await year(2027)
     await expect(page.getByRole('status').filter({ hasText: '2027 is ready offline' })).toBeVisible()
-    await site.stop()
+    await expect(second.getByRole('button', { name: /Black Rock City 2027/ })).toBeVisible()
+    expect(site.state.count).toBe(4)
+    await second.close()
     await reopen()
     await year(2027)
     await ready(page).click()
-    await page.getByRole('button', { name: 'Open', exact: true }).click()
-    await year(2025)
+    await page.locator('.edition').filter({ hasText: '2017' }).getByText('Open').click()
+    await year(2017)
     await page.getByRole('button', { name: /^Saved/ }).click()
-    await expect(page.locator('.itinerary').getByText('Halloween Camp', { exact: true })).toBeVisible()
+    await expect(page.locator('.itinerary').getByText('Picklebackers', { exact: true })).toBeVisible()
     await reopen()
-    await year(2025)
+    await year(2017)
+    publishGuide(site, 2027, true)
+    const index = page.waitForResponse('**/data/guides.json')
+    await context.setOffline(false)
+    await index
+    await year(2017)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Remove 2027' }).click()
+    await page.getByRole('button', { name: 'Remove guide' }).click()
+    await expect(page.getByRole('button', { name: 'Download 2027' })).toBeVisible()
+    await reopen(false)
+    await year(2017)
+    expect(site.state.count).toBe(4)
+    publishGuide(site, 2028)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await year(2028)
+    expect(site.state.count).toBe(5)
   } finally {
     await context.close()
+    await site.stop()
+  }
+})
+
+test('a failed automatic save leaves the previous year open and retries on launch', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
+    await simulateFullStorage(page)
+    publishGuide(site, 2027)
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/data/2027.json', async (route) => {
+      await blocked
+      await route.continue()
+    })
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(page.getByRole('button', { name: /Downloading 2027/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
+    release()
+    await page.getByRole('button', { name: /2027 isn’t saved/ }).click()
+    await expect(page.getByRole('alert')).toContainText('Storage is full')
+    await expect(page.getByRole('alert')).toContainText('2025 is still ready offline')
+    await page.reload()
+    await expect(page.getByRole('button', { name: /Black Rock City 2027/ })).toBeVisible()
+    await expect(ready(page)).toBeVisible()
+    expect(site.state.count).toBe(3)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('old deferred offers are not successful downloads and shared links stay on their entry', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await load(page, site.origin)
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const request = indexedDB.open('bmapp')
+        request.onsuccess = () => resolve(request.result)
+      })
+      const tx = db.transaction('preferences', 'readwrite')
+      tx.objectStore('preferences').delete('handledYear')
+      tx.objectStore('preferences').put(2025, 'deferred')
+      await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()))
+      db.close()
+    })
+    await page.goto(site.origin + '/?visit#/explore/2017/5GNNQucEHnrYmUqXtFTv')
+    await expect(page.getByRole('heading', { name: yoga })).toBeVisible()
+    await expect(ready(page)).toBeVisible()
+    expect(site.state.count).toBe(1)
+    await page.goto(site.origin)
+    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
+    expect(site.state.count).toBe(2)
+  } finally {
     await site.stop()
   }
 })
@@ -650,6 +837,12 @@ for (const phone of [false, true]) {
         await expect(about).toContainText('open source')
         await expect(about).toContainText('not affiliated')
         await expect(about.getByRole('link', { name: /Explore the code/ })).toHaveAttribute('href', repo)
+        await expect(about.getByRole('link', { name: /Send feedback/ })).toHaveAttribute(
+          'href',
+          '/feedback',
+        )
+        await expect(about).toContainText('Online only')
+        await expect(about).toContainText(/App build [0-9a-f]{16}/)
         await expect(about.getByLabel('Repository address', { exact: true })).toHaveValue(repo)
         await button('Copy repository address').click()
         await expect(about.getByRole('status')).toHaveText('Address copied')
@@ -690,3 +883,88 @@ for (const phone of [false, true]) {
     },
   )
 }
+
+test('online feedback works before and after install, preserves a failed submission and sends city', async ({
+  browser,
+}) => {
+  const site = await serve()
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 640 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const page = await context.newPage()
+  try {
+    const feedback = site.origin + '/feedback'
+    const fresh = await page.goto(feedback + '/')
+    expect(fresh?.fromServiceWorker()).toBe(false)
+    await expect(
+      page.locator('form[name=feedback][data-netlify=true][netlify-honeypot=city]'),
+    ).toBeVisible()
+    await expect(page.getByRole('textbox')).toHaveCount(2)
+    const city = page.locator('input[name=city]')
+    await expect(city).toBeHidden()
+    await expect(city).toHaveAttribute('autocomplete', 'off')
+    await page.getByLabel('Message').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.getByLabel('Email')).toBeFocused()
+    await page.getByLabel('Email').fill('reader@example.com')
+    await expect(city).toHaveValue('')
+    // Even a bot-filled field must reach the host for Netlify to filter it.
+    await city.evaluate((el: HTMLInputElement) => (el.value = 'Example'))
+    await page.getByLabel('Message').fill('Honeypot test')
+    await page.getByRole('button', { name: 'Send feedback' }).click()
+    await expect(page.getByRole('status')).toContainText('sent')
+    expect(site.state.posts[0].get('city')).toBe('Example')
+    await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
+    await page.reload()
+    await expect(ready(page)).toBeVisible()
+    expect(await page.evaluate(async () => Boolean(await caches.match('/feedback/index.html')))).toBe(
+      false,
+    )
+    await search(page).fill('food')
+    await page.getByRole('button', { name: 'About BMApp' }).tap()
+    const opened = context.waitForEvent('page')
+    await page.getByRole('link', { name: /Send feedback/ }).tap()
+    const form = await opened
+    await expect(form).toHaveURL(feedback)
+    await expect(form.getByRole('heading', { name: 'Send feedback' })).toBeVisible()
+    expect(await form.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    const submit = form.getByRole('button')
+    await submit.tap()
+    expect(
+      await form.getByLabel('Message').evaluate((el: HTMLTextAreaElement) => el.validity.valueMissing),
+    ).toBe(true)
+    const message = 'Love the map!\nQuestions & suggestions + a thank you ☀'
+    await form.getByLabel('Message').fill(message)
+    await context.setOffline(true)
+    await submit.tap()
+    await expect(form.getByRole('alert')).toContainText('Your message is still here')
+    await expect(form.getByLabel('Message')).toHaveValue(message)
+    await context.setOffline(false)
+    site.state.failure = 'post'
+    await submit.tap()
+    await expect(form.getByRole('alert')).toContainText('Couldn’t confirm delivery')
+    await expect(form.getByLabel('Message')).toHaveValue(message)
+    await expect(form.getByRole('status')).toBeEmpty()
+    site.state.failure = ''
+    await submit.tap()
+    await expect(form.getByRole('status')).toContainText('sent')
+    expect(Object.fromEntries(site.state.posts.at(-1)!)).toEqual({
+      'form-name': 'feedback',
+      message,
+      email: '',
+      city: '',
+    })
+    const closed = form.waitForEvent('close')
+    await form.getByRole('link', { name: /Back to BMApp/ }).tap()
+    await closed
+    await page.getByRole('button', { name: 'Close About' }).tap()
+    await expect(search(page)).toHaveValue('food')
+    await expect(ready(page)).toBeVisible()
+  } finally {
+    await context.close()
+    await site.stop()
+  }
+})

@@ -1,5 +1,9 @@
 <script lang="ts">
   import { Copy, ExternalLink, X } from '@lucide/svelte'
+  import type { AppUpdates } from './lib/updates.svelte.ts'
+
+  let { updates, connected }: { updates: AppUpdates; connected: boolean } = $props()
+  let checked = $state(false)
 
   const repo = 'https://github.com/rendall/bmapp2'
   let dialog: HTMLDialogElement
@@ -8,6 +12,7 @@
 
   export function show() {
     message = ''
+    checked = false
     dialog.showModal()
   }
 
@@ -56,9 +61,35 @@
     <a href={repo} target="_blank" rel="noopener noreferrer">
       Explore the code on GitHub <ExternalLink size={15} />
     </a>
-    <a href={repo + '/issues'} target="_blank" rel="noopener noreferrer">
-      Report a problem or suggest a feature <ExternalLink size={15} />
+    <a href="/feedback" target="_blank" rel="noopener noreferrer">
+      Send feedback <ExternalLink size={15} /> <span>Online only</span>
     </a>
+    {#if updates.build}
+      <section>
+        <p>App build {updates.build.replace('bmapp-', '')}</p>
+        {#if updates.waiting}
+          <p>Update ready. Close About and choose Update BMApp to restart.</p>
+        {:else}
+          {#if !connected}<p>Connect to check for app updates.</p>
+          {:else if updates.failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
+          {:else if checked && !updates.checking}<p>BMApp is up to date.</p>{/if}
+          <button
+            class="outline"
+            disabled={!connected || updates.checking}
+            onclick={() => {
+              checked = true
+              void updates.check()
+            }}
+          >
+            {updates.checking
+              ? 'Checking…'
+              : updates.failed
+                ? 'Retry app update'
+                : 'Check for app updates'}
+          </button>
+        {/if}
+      </section>
+    {/if}
     <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>
 </dialog>
@@ -105,6 +136,12 @@
   a :global(svg) {
     flex-shrink: 0;
   }
+  a span {
+    color: var(--soft);
+    font-weight: 450;
+    font-size: 13px;
+  }
+  section,
   small {
     display: block;
     margin-top: 10px;
