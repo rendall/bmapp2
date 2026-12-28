@@ -14,7 +14,7 @@ To refresh the screenshots, run `npm run build` and then `npm run share-card` wi
 
 The Share button creates a link like `/share/2025/a2IVI000000yWeZ2AU` for Temple of the Deep. One [Netlify Function](../netlify/functions/share.mts) builds the HTML on request from the guide and photo index bundled by [netlify.toml](../netlify.toml). Deploy the function alongside `dist/`. The local Vite development and preview servers run the same handler. A plain static server needs an equivalent route.
 
-The response includes the listing title, year and description before any JavaScript runs. Camps and art with an approved photo URL offer that photo first in Open Graph and Twitter Cards. The wide map is a second Open Graph image and the main image for events and listings without photos. Messaging apps decide which image to fetch, crop and cache. The function never downloads the photos.
+The response includes the listing title, year and description before any JavaScript runs. Open Graph and Twitter Cards use the same single image. Camps and art with an approved photo URL use that photograph. Events and listings without a photo use the wide map. This avoids replacing a photo with the map in apps like Signal for Android that keep the last `og:image`. The messaging app fetches the image directly, so an unavailable photo can leave a text-only preview.
 
 Browsers open the matching guide entry automatically. With JavaScript disabled, the page offers a direct link. An installed service worker routes shared links straight to the guide so they also work offline for downloaded years.
 
