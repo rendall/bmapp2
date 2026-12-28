@@ -1,4 +1,5 @@
 node_modules/
+/.cache/bmapp-history/
 dist/
 public/data/
 src/catalogs.generated.json
