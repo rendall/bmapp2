@@ -1360,13 +1360,13 @@ dialog::backdrop {
     flex-direction: column-reverse;
   }
   .sidebar {
-    height: 52%;
+    height: var(--split, 52%);
     border-radius: 22px 22px 0 0;
     box-shadow: 0 -4px 18px #3f29150f;
     margin-top: -17px;
     overflow: hidden;
     flex-shrink: 0;
-    padding: 16px 0 env(safe-area-inset-bottom);
+    padding: 23px 0 env(safe-area-inset-bottom);
   }
   .grip {
     position: absolute;
@@ -1378,15 +1378,21 @@ dialog::backdrop {
   }
   .grip button {
     touch-action: none;
-    width: 88px;
-    height: 20px;
+    user-select: none;
+    cursor: ns-resize;
+    width: 120px;
+    height: 28px;
     pointer-events: auto;
   }
   .grip span {
     border-radius: 5px;
-    width: 38px;
-    background: #d4d0c8;
-    height: 4px;
+    width: 46px;
+    background: #bdb9b2;
+    height: 5px;
+  }
+  .grip button:active span,
+  .grip button:focus-visible span {
+    background: var(--red);
   }
   .map {
     flex: 1;
@@ -1476,12 +1482,9 @@ dialog::backdrop {
   .guide.mapOnly .map {
     height: 100%;
   }
-  .guide.detail:not(.listOnly, .mapOnly) .sidebar {
-    height: 59%;
-  }
   .itinerary,
   .details {
-    top: 15px;
+    top: 23px;
   }
   .detail-controls {
     padding-block: 1px;
@@ -1740,7 +1743,7 @@ dialog::backdrop {
 }
 @media (max-height: 650px) and (max-width: 760px) {
   .sidebar {
-    height: 55%;
+    height: var(--split, 55%);
   }
   .maptools {
     bottom: 24px;
@@ -1752,6 +1755,79 @@ dialog::backdrop {
     position: fixed;
     bottom: 10px;
     z-index: 6;
+  }
+}
+/* Keep short portrait panes usable without moving the divider. */
+@media (orientation: portrait) and (max-width: 900px) {
+  .sidebar {
+    container: sheet / size;
+  }
+  .guide:not(.mapOnly) .map {
+    container: overview / size;
+  }
+  .map:has(.timebar.expanded) {
+    overflow: visible;
+  }
+  @container overview (height < 240px) {
+    .guide:not(.mapOnly) .map .timebar.expanded {
+      position: absolute;
+      top: 6px;
+      bottom: auto;
+      z-index: 6;
+    }
+  }
+  @container overview (height < 166px) {
+    .compass,
+    .maptools {
+      display: none;
+    }
+    .timebar:not(.expanded) {
+      inset: 10px 12px auto auto;
+    }
+    .timebar:not(.expanded) .when :is(span, svg:last-child) {
+      display: none;
+    }
+  }
+  @container sheet (height < 236px) {
+    .tools {
+      display: flex;
+      align-items: center;
+      padding: 3px 8px;
+      gap: 6px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .searchbox {
+      flex: 1;
+      min-width: 138px;
+      gap: 4px;
+    }
+    .searchbox input {
+      text-overflow: ellipsis;
+    }
+    .chips,
+    .applied {
+      margin: 0;
+    }
+    .chips {
+      gap: 3px;
+    }
+    .chips button,
+    .chips button:first-child {
+      min-width: 34px;
+      padding: 0;
+    }
+    .chips span {
+      display: none;
+    }
+    .result-head {
+      padding-block: 0;
+    }
+  }
+  @container sheet (height < 134px) {
+    .explorer:not(:has(.tools:focus-within)) :is(.tools, .result-head) {
+      display: none;
+    }
   }
 }
 @media (max-width: 760px) {
