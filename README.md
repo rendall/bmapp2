@@ -10,7 +10,9 @@ An offline, interactive guide to Black Rock City's events, theme camps and art. 
 
 Tap the BMApp logo to open [About BMApp](docs/about.png). Check the running build, copy the repository address offline, or choose [Send feedback](docs/feedback.png) while online. Close the dialog to resume browsing.
 
-Turn your phone sideways for [results beside the map](docs/landscape.jpg). Tap **Hide controls** in the top-right corner for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins, or drag the map on the right to move the streets behind the list. Tap **Show controls** in the same spot to change your search, filters or sort order. The buttons on either side of the divider expand the list or map.
+Turn your phone sideways for [results beside the map](docs/landscape.jpg). Tap the magnifying glass to search in the header. Tap the checkmark to keep your search and bring back the other controls. The calendar, tent and shapes icons select Events, Camps and Art.
+
+Tap **Hide controls** in the top-right corner for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins, or drag the map on the right to move the streets behind the list. To filter by time, tap **All week**, choose a day and close the calendar. The slider stays on the map while the header is hidden. Tap the date to switch days or reset to **All week**. Tap **Show controls** in the same top-right spot to restore the header.
 
 Open an artwork from any guide or a camp from 2025 while online to see its supplied image, if available. Try **Temple of the Deep** or **Halloween Camp** in 2025. Your saved items, descriptions, addresses and schedules still work offline.
 

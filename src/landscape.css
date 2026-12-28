@@ -149,98 +149,216 @@
   .grip svg {
     display: block;
   }
-  .grip button,
-  .filter-toggle,
-  .searchbox .icon {
+  .grip button {
     width: 36px;
     height: 36px;
     border-radius: 10px;
-  }
-  .grip button {
     border: 1px solid #dbd9d3;
     background: white;
   }
-  .tools {
-    padding-block: 6px;
-    background: var(--paper);
+
+  /* Keep the same controls within reach when results start at the top. */
+  .topbar:has(.browse) {
+    gap: clamp(3px, 1vw, 10px);
   }
-  .searchbox {
-    gap: 6px;
-    padding-right: 42px;
+  .topbar:has(.browse) .year {
+    border: 0;
+    padding: 0;
+    gap: 1px;
+    min-height: 34px;
   }
-  .searchbox label {
-    gap: 6px;
-    height: 36px;
+  .topbar:has(.browse) nav {
+    margin: 0;
+  }
+  .topbar:has(.browse) nav .chosen:first-child {
+    display: none;
+  }
+  .topbar:has(.browse) nav button {
+    min-width: 32px;
+    position: relative;
+  }
+  .topbar:has(.browse) nav b {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    padding: 0 3px;
+    height: 15px;
+    min-width: 15px;
+    font-size: 10px;
+  }
+  .topbar:has(.browse) .status {
+    margin: 0;
+  }
+  .browse {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    min-width: 0;
+  }
+  .browse .tools,
+  .browse .searchbox,
+  .browse .result-head {
+    display: contents;
+  }
+  .browse:not(.editing) .searchbox :is(label, .icon:not(.filter-toggle)),
+  .browse .chips span,
+  .browse .applied,
+  .browse.editing :is(.filter-toggle, .chips, .sorting, .grip) {
+    display: none;
+  }
+  .browse :is(.grip button, .filter-toggle, .open-search, .done-search, .sorting) {
+    height: 34px;
+    min-width: 34px;
+    width: auto;
+    border: 0;
+    background: transparent;
     border-radius: 10px;
-    padding-inline: 9px 5px;
-  }
-  .searchbox label svg {
-    width: 17px;
-  }
-  .searchbox input {
-    text-overflow: ellipsis;
-  }
-  .searchbox label:has(+ button:not(.filter-toggle)) {
-    padding-right: 32px;
-  }
-  .searchbox .icon:not(.filter-toggle) {
-    margin-left: -42px;
-  }
-  .chips {
-    margin-top: 6px;
-    gap: 5px;
-  }
-  .chips button {
-    height: 30px;
-    gap: 4px;
-    padding-inline: 4px;
-  }
-  .chips button:first-child {
-    min-width: 40px;
-  }
-  .chips button svg {
-    width: 15px;
-  }
-  .applied {
-    margin-top: 5px;
-  }
-  .applied button {
-    min-height: 27px;
-    padding: 3px 6px;
+    justify-content: center;
+    cursor: pointer;
     gap: 3px;
+    font-size: 12px;
   }
-  .result-head {
-    padding-block: 0;
-    background: #f7f6f1;
-    border-bottom: 1px solid var(--line);
+  .browse .filter-toggle {
+    order: 1;
   }
-  .result-head h2,
-  .sorting {
+  .browse .sorting {
+    order: 2;
+  }
+  .browse h2 {
+    order: 3;
     font-size: 12px;
     white-space: nowrap;
+    margin-inline: 5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--soft);
   }
-  .sorting {
-    min-height: 30px;
-    gap: 3px;
-    color: #55534e;
+  .browse .grip {
+    position: static;
+    order: 4;
   }
-  .listOnly .tools {
-    display: grid;
-    grid-template-columns: 1fr clamp(230px, 42%, 340px);
-    column-gap: 10px;
-    padding-right: calc(var(--pad) + 42px);
+  .browse button.on,
+  .browse button.done-search {
+    color: var(--red);
+    background: #ffede4;
   }
-  .listOnly .searchbox {
-    min-width: 0;
-    padding-right: 0;
+  .browse .open-search.on {
+    padding-inline: 5px;
   }
-  .listOnly .chips {
-    margin-top: 0;
-    align-self: center;
+  .browse .open-search span {
+    max-width: 66px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
   }
-  .listOnly .applied {
-    grid-column: span 2;
+  .browse .chips {
+    margin: 0;
+    padding: 2px;
+    gap: 1px;
+    border-radius: 12px;
+    background: #f3f1ec;
   }
+  .browse .chips button {
+    border: 0;
+    min-width: 34px;
+    padding: 0;
+    height: 28px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .browse .chips svg {
+    width: 18px;
+    height: 18px;
+  }
+  .browse .chips button:not([aria-pressed='true']) {
+    background: transparent;
+  }
+  .browse.editing {
+    gap: 6px;
+    margin-inline: 6px;
+  }
+  .browse .searchbox label {
+    gap: 6px;
+    height: 31px;
+    border-radius: 10px;
+    padding-inline: 9px;
+  }
+  .browse .searchbox label:has(+ .icon) {
+    padding-right: 32px;
+  }
+  .browse .searchbox .icon:not(.filter-toggle) {
+    width: 32px;
+    height: 32px;
+    margin-left: -38px;
+  }
+  .browse .searchbox input {
+    text-overflow: ellipsis;
+  }
+  .browse .searchbox input::placeholder {
+    font-size: 13px;
+  }
+  @container (max-width: 1090px) {
+    .browse:has(.open-search.on) h2 {
+      position: absolute;
+      width: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+  }
+  @container (max-width: 990px) {
+    .browse .sorting :is(span, svg:last-of-type) {
+      display: none;
+    }
+  }
+  @container (max-width: 906px) {
+    .topbar:has(.browse) nav span {
+      display: none;
+    }
+  }
+  @container (max-width: 845px) {
+    .topbar:has(.browse) .brand {
+      font-size: 0;
+      gap: 0;
+      min-width: 30px;
+    }
+  }
+  @container (max-width: 746px) {
+    .topbar:has(.browse) .status span {
+      display: none;
+    }
+    .topbar:has(.browse) .status {
+      padding: 0;
+      width: 32px;
+      min-height: 32px;
+    }
+  }
+  @container (max-width: 657px) {
+    .topbar:has(.browse) .toggle-controls {
+      --toggle-width: 36px;
+    }
+    .toggle-controls span {
+      display: none;
+    }
+  }
+  @container (max-width: 590px) {
+    .browse .open-search span {
+      display: none;
+    }
+    .browse:not(.editing) h2 {
+      position: absolute;
+      width: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .browse .sorting,
+    .browse .chips button,
+    .browse .grip button,
+    .browse .filter-toggle,
+    .browse .open-search {
+      min-width: 31px;
+    }
+  }
+
   .badge {
     width: 32px;
     height: 32px;
@@ -333,6 +451,36 @@
   .guide:not(.mapOnly) .when svg:last-child {
     display: none;
   }
+  .guide .timebar.timed:not(.expanded) .when small {
+    display: block;
+    font-size: 11px;
+  }
+  .timebar.scrubbing {
+    display: flex;
+    align-items: center;
+    width: min(386px, 100% - var(--panel) - 20px);
+    padding-right: 3px;
+  }
+  .scrubbing .time-options {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .scrubbing .time-options > div:first-child {
+    display: none;
+  }
+  .scrubbing .time-row {
+    gap: 0;
+  }
+  .scrubbing .time-row .icon {
+    width: 32px;
+    height: 36px;
+  }
+  .scrubbing .time-row input {
+    height: 32px;
+  }
   .guide .map .timebar.expanded {
     position: absolute;
     inset: auto 10px 10px auto;
@@ -348,7 +496,7 @@
     visibility: hidden;
   }
 
-  .minimal :is(.grip, .tools, .result-head, .layout, .maptools, .timebar, .compass) {
+  .minimal :is(.grip, .layout, .maptools, .compass) {
     display: none;
   }
   .minimal .sidebar {
@@ -358,8 +506,8 @@
     nav {
       gap: 12px;
     }
-    nav button svg,
-    .status svg {
+    .topbar:not(:has(.browse)) nav button svg,
+    .topbar:not(:has(.browse)) .status svg {
       display: none;
     }
   }
@@ -374,15 +522,9 @@
     :root {
       --pad: 9px;
     }
-    .chips button {
-      font-size: 12px;
-    }
-    .searchbox input::placeholder {
-      font-size: 13px;
-    }
   }
   @media (max-width: 620px) {
-    .guide:not(.mapOnly) .timebar:not(.expanded) .when span {
+    .guide:not(.mapOnly, .minimal) .timebar:not(.expanded) .when span {
       display: none;
     }
     .guide:not(.mapOnly) .maptools {

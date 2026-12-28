@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import {
     Compass,
     Bookmark,
@@ -339,89 +339,106 @@
     if (!document.hidden) void resume()
   }}
 />
-<header class="topbar">
-  <button
-    class="brand"
-    onclick={() => about.show()}
-    aria-label="About BMApp"
-    title="About BMApp"
-    aria-haspopup="dialog"
-  >
-    <img src="/mark.svg" alt="" />BMApp
-  </button>
-  <button
-    class="year"
-    disabled={starting && !busy}
-    onclick={manage}
-    aria-label={'Black Rock City ' + current + ', manage years'}
-  >
-    <span>Black Rock City</span>
-    {current}
-    <ChevronDown size={16} />
-  </button>
-  <nav>
-    <button class={{ chosen: !itinerary }} onclick={() => navigate(false)}><Compass /> Explore</button>
-    <button class={{ chosen: itinerary }} onclick={() => navigate(true)}>
-      <Bookmark /> Saved
-      {#if saved.size}<b>{saved.size}</b>{/if}
-    </button>
-  </nav>
-  <button
-    class={['status', { ready }]}
-    disabled={starting && !busy}
-    onclick={manage}
-    aria-label={status + '. Manage downloads'}
-    title={status + ' · Offline guides'}
-  >
-    {#if ready}<CloudCheck size={17} />
-    {:else if shellError}<CloudOff size={17} />
-    {:else}<Download size={17} />{/if}
-    <span>{status}</span>
-  </button>
-  {#if data && !id && !itinerary}
+{#snippet header(toolbar?: Snippet)}
+  <header class="topbar">
     <button
-      class="toggle-controls"
-      aria-expanded={!controlsHidden}
-      onclick={() => (controlsHidden = !controlsHidden)}
+      class="brand"
+      onclick={() => about.show()}
+      aria-label="About BMApp"
+      title="About BMApp"
+      aria-haspopup="dialog"
     >
-      {#if controlsHidden}<ChevronsDown size={16} />Show controls
-      {:else}<ChevronsUp size={16} />Hide controls{/if}
+      <img src="/mark.svg" alt="" />BMApp
     </button>
+    <button
+      class="year"
+      disabled={starting && !busy}
+      onclick={manage}
+      aria-label={'Black Rock City ' + current + ', manage years'}
+    >
+      <span>Black Rock City</span>
+      {current}
+      <ChevronDown size={16} />
+    </button>
+    {@render toolbar?.()}
+    <nav>
+      <button class={{ chosen: !itinerary }} onclick={() => navigate(false)}><Compass /> Explore</button>
+      <button
+        class={{ chosen: itinerary }}
+        title="Saved"
+        aria-label={saved.size ? 'Saved ' + saved.size : 'Saved'}
+        onclick={() => navigate(true)}
+      >
+        <Bookmark /><span>Saved</span>
+        {#if saved.size}<b>{saved.size}</b>{/if}
+      </button>
+    </nav>
+    <button
+      class={['status', { ready }]}
+      disabled={starting && !busy}
+      onclick={manage}
+      aria-label={status + '. Manage downloads'}
+      title={status + ' · Offline guides'}
+    >
+      {#if ready}<CloudCheck size={17} />
+      {:else if shellError}<CloudOff size={17} />
+      {:else}<Download size={17} />{/if}
+      <span>{status}</span>
+    </button>
+    {#if data && !id && !itinerary}
+      <button
+        class="toggle-controls"
+        aria-expanded={!controlsHidden}
+        aria-label={controlsHidden ? 'Show controls' : 'Hide controls'}
+        title={controlsHidden ? 'Show controls' : 'Hide controls'}
+        onclick={() => (controlsHidden = !controlsHidden)}
+      >
+        {#if controlsHidden}<ChevronsDown size={16} /><span>Show controls</span>
+        {:else}<ChevronsUp size={16} /><span>Hide controls</span>{/if}
+      </button>
+    {/if}
+  </header>
+  {#if updates.waiting}
+    <aside class="advisory" aria-label="App update">
+      <div>
+        <strong>A new version of BMApp is ready</strong>
+        <p>Open tabs will restart after downloads finish. Your guides and favorites stay saved.</p>
+      </div>
+      <button
+        class="primary"
+        disabled={working || updates.restarting}
+        onclick={() => updates.activate()}
+      >
+        {updates.restarting ? 'Restarting…' : 'Update BMApp'}
+      </button>
+    </aside>
   {/if}
-</header>
-{#if updates.waiting}
-  <aside class="advisory" aria-label="App update">
-    <div>
-      <strong>A new version of BMApp is ready</strong>
-      <p>Open tabs will restart after downloads finish. Your guides and favorites stay saved.</p>
-    </div>
-    <button class="primary" disabled={working || updates.restarting} onclick={() => updates.activate()}>
-      {updates.restarting ? 'Restarting…' : 'Update BMApp'}
-    </button>
-  </aside>
-{/if}
+  {#if data}
+    {#if shellError}
+      <button class="advisory problem" onclick={manage}>
+        <CloudOff size={17} />
+        <span>{current} saved · BMApp may need internet to reopen</span>
+        <strong>How to fix</strong>
+      </button>
+    {/if}
+    {#if busy}
+      <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
+    {:else if pending && (!connected || failed === latest)}
+      <button class="advisory problem" onclick={manage}>
+        <span>
+          {latest} isn’t saved. {current}
+          {ready ? 'is ready offline.' : 'is open.'}
+          {connected ? '' : 'We’ll retry when you reconnect.'}
+        </span>
+        <strong>{connected ? 'Retry options' : 'Details'}</strong>
+      </button>
+    {/if}
+  {/if}
+{/snippet}
 {#if data}
-  {#if shellError}
-    <button class="advisory problem" onclick={manage}>
-      <CloudOff size={17} />
-      <span>{current} saved · BMApp may need internet to reopen</span>
-      <strong>How to fix</strong>
-    </button>
-  {/if}
-  {#if busy}
-    <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
-  {:else if pending && (!connected || failed === latest)}
-    <button class="advisory problem" onclick={manage}>
-      <span>
-        {latest} isn’t saved. {current}
-        {ready ? 'is ready offline.' : 'is open.'}
-        {connected ? '' : 'We’ll retry when you reconnect.'}
-      </span>
-      <strong>{connected ? 'Retry options' : 'Details'}</strong>
-    </button>
-  {/if}
   {#key data}
     <Guide
+      {header}
       catalog={data}
       bind:controlsHidden
       {saved}
@@ -435,6 +452,7 @@
     />
   {/key}
 {:else}
+  {@render header()}
   <main class="boot">
     <img src="/mark.svg" alt="" width="68" />
     <h1>Black Rock City {selected}</h1>
