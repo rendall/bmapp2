@@ -1,0 +1,69 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import { once } from 'node:events'
+import type { AddressInfo } from 'node:net'
+
+const mime: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+}
+
+export async function serve() {
+  const state = { failure: '', count: 0 }
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url!, 'http://localhost').pathname
+    const file = path === '/' ? '/index.html' : path
+    try {
+      if (!mime[extname(file)]) throw new Error('Unknown file')
+      const data = await readFile('dist' + file)
+      res.setHeader('content-type', mime[extname(file)])
+      res.setHeader('Cache-Control', 'no-store')
+      if (path === '/sw.js' && state.failure === 'shell') {
+        res.end(
+          data
+            .toString()
+            .replace(/bmapp-[a-f0-9]{16}/, 'bmapp-bad-update')
+            .replace('/touch.png', '/missing-icon.png'),
+        )
+        return
+      }
+      if (path.startsWith('/data/')) {
+        state.count++
+        if (state.failure === 'missing') throw new Error('Not found')
+        if (state.failure === 'corrupt') data[42] ^= 1
+        if (state.failure === 'cut') {
+          res.setHeader('Content-Length', data.length)
+          res.write(data.subarray(0, 2000))
+          setTimeout(() => res.destroy(), 40)
+          return
+        }
+        if (state.failure === 'stall') {
+          res.write(data.subarray(0, 2000))
+          return
+        }
+      }
+      res.end(data)
+    } catch {
+      res.writeHead(404).end()
+    }
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return {
+    origin: 'http://127.0.0.1:' + (server.address() as AddressInfo).port,
+    state,
+    stop: async () => {
+      if (!server.listening) return
+      server.close()
+      server.closeAllConnections()
+      await once(server, 'close')
+    },
+  }
+}
