@@ -49,17 +49,9 @@
       </strong>
     </p>
     <div class="photos">
-      <button
-        role="switch"
-        aria-checked={photos.enabled}
-        aria-describedby="photo-privacy"
-        onclick={() => photos.set(!photos.enabled)}
-      >
+      <button role="switch" aria-checked={photos.enabled} onclick={() => photos.set(!photos.enabled)}>
         Show photographs when online <span aria-hidden="true"></span>
       </button>
-      <p id="photo-privacy">
-        Photos load from external sites. Those sites receive your IP address when a photo loads.
-      </p>
       {#if photos.failed}
         <p role="alert">
           Couldn’t save this setting. Photos are off for this visit. Check again next time.

@@ -10,8 +10,7 @@ const image = readFileSync('dist/icon-192.png')
 
 async function setPhotos(page: Page, enabled: boolean) {
   await page.getByRole('button', { name: 'About BMApp' }).click()
-  const toggle = page.getByRole('switch', { name: 'Show photographs when online' })
-  await expect(toggle).toHaveAccessibleDescription(/receive your IP address/)
+  const toggle = page.getByRole('switch', { name: 'Show photographs when online', exact: true })
   await expect(toggle).toHaveAttribute('aria-checked', String(!enabled))
   await toggle.press('Space')
   await expect(toggle).toHaveAttribute('aria-checked', String(enabled))
