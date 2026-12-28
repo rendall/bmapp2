@@ -1,3 +1,4 @@
+import { classifyCamps } from './programs.ts'
 import { TZDateMini } from '@date-fns/tz'
 import { day, validate, zone, type Entry, type Slot, type Kind } from '../src/lib/catalog.ts'
 import { campPoint, polar } from '../src/lib/geometry.ts'
@@ -124,6 +125,7 @@ export function normalize(raw: Raw, year: number) {
   add(raw.camps, 'camp')
   add(raw.arts ?? raw.art ?? [], 'art')
   add(raw.events, 'event')
+  classifyCamps(entries)
   // Use the contiguous festival week around the median, ignoring isolated
   // out-of-season submissions for slider bounds only.
   const median = starts.sort((a, b) => a - b)[Math.floor(starts.length / 2)]

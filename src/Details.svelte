@@ -3,8 +3,10 @@
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
   import { fullDay, span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
   import type { Favorite } from './lib/storage.ts'
+  import { categoryOf, type Audience } from './lib/experience.ts'
   import { kinds } from './lib/kinds.ts'
   let {
+    audience,
     entry,
     entries,
     saved,
@@ -14,6 +16,7 @@
     save,
     at,
   }: {
+    audience: Audience
     entry?: Entry
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
@@ -30,6 +33,12 @@
     Array.from(entries.values())
       .filter((e) => e.venue === entry?.id && entry)
       .sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity)),
+  )
+  const program = $derived(entry?.program)
+  const schedule = $derived(
+    audience === 'kids' || audience === 'exclude'
+      ? events.filter((e) => categoryOf(e.category) !== 'Mature')
+      : events,
   )
 </script>
 
@@ -54,6 +63,24 @@
     <div class="detail-body">
       <div class="detail-kind {entry.kind}"><Icon size={20} />{entry.category}</div>
       <h1>{entry.name}</h1>
+      {#if program}
+        <div class="program">
+          {#if program.tags.length}
+            <strong>{program.tags.join(' · ')}</strong>
+          {/if}
+          <p>
+            Based on {program.total} listed {program.total === 1 ? 'event' : 'events'} · {Object.entries(
+              program.counts,
+            )
+              .sort((a, b) => b[1] - a[1])
+              .map(([name, n]) => n + ' ' + name)
+              .join(', ')}
+          </p>
+          {#if program.counts.Mature && !program.tags.includes('Mature')}
+            <b>Also hosts mature events</b>
+          {/if}
+        </div>
+      {/if}
       {#if entry.artist}<p>By {entry.artist}</p>{/if}
       {#if entry.hometown}<p>{entry.hometown}</p>{/if}
       {#if venue}
@@ -83,8 +110,11 @@
       {#if entry.note}<p class="fine">{entry.note}</p>{/if}
       {#if entry.description}<p class="description">{entry.description}</p>{/if}
       {#if events.length}
-        <h3><Clock3 size={18} />Events here ({events.length})</h3>
-        {#each events as event}
+        <h3><Clock3 size={18} />Events here ({schedule.length})</h3>
+        {#if schedule.length < events.length}
+          <p class="fine">Mature events are hidden by your experience filter.</p>
+        {/if}
+        {#each schedule as event}
           <button class="link-row" onclick={() => open(event)}>
             <span>
               <strong>{event.name}</strong>
@@ -99,3 +129,18 @@
     </div>
   {:else}<p class="detail-body">This item isn’t in the selected year.</p>{/if}
 </section>
+
+<style>
+  .program {
+    margin: 12px 0;
+    color: #09776c;
+    line-height: 1.45;
+  }
+  .program p {
+    font-size: 14px;
+  }
+  .program b {
+    font-size: 14px;
+    color: #95471d;
+  }
+</style>

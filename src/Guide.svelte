@@ -29,6 +29,8 @@
   } from './lib/catalog.ts'
   import type { Favorite } from './lib/storage.ts'
   import CityMap from './CityMap.svelte'
+  import ExperienceFilters from './ExperienceFilters.svelte'
+  import { audiences, categoryOf } from './lib/experience.ts'
   import Details from './Details.svelte'
   import TimeBar from './TimeBar.svelte'
 
@@ -54,8 +56,16 @@
     close: () => void
   } = $props()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
-  const categories = untrack(() =>
-    [...new Set(catalog.entries.filter((e) => e.kind === 'event').map((e) => e.category))].sort(),
+  const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
+  const activities = untrack(() =>
+    [
+      ...new Set(
+        catalog.entries
+          .filter((e) => e.kind === 'event')
+          .map((e) => categoryOf(e.category))
+          .filter((c) => c !== 'Kid-friendly' && c !== 'Mature'),
+      ),
+    ].sort(),
   )
   let results = $state.raw<Entry[]>([])
   let filters = $state<Filters>({ ...initial })
@@ -64,8 +74,13 @@
   let broken = $state(false)
   let request = 0
   let searchTimer: ReturnType<typeof setTimeout>
-  let filterDialog: HTMLDialogElement
-  let choices = $state<string[]>([])
+  let filterDialog: ExperienceFilters
+  let experience = $derived(filters.categories.length > 0 || filters.audience !== 'all')
+  let summary = $derived(
+    [...(filters.audience === 'all' ? [] : [audiences[filters.audience]]), ...filters.categories].join(
+      ' · ',
+    ),
+  )
   let input: HTMLInputElement
   let scroller: HTMLDivElement
   let scroll = $state(0),
@@ -102,10 +117,7 @@
         : visible,
   )
   let filtered = $derived(
-    filters.text !== '' ||
-      filters.categories.length > 0 ||
-      filters.kind !== 'all' ||
-      filters.at !== null,
+    filters.text !== '' || experience || filters.kind !== 'all' || filters.at !== null,
   )
 
   function init() {
@@ -186,19 +198,17 @@
   function category(kind: Filters['kind']) {
     change({
       kind,
-      categories: [],
       at: kind === 'camp' || kind === 'art' || kind === 'all' ? null : filters.at,
     })
   }
   function setTime(at: number | null) {
-    change({ at, kind: at === null ? (filters.categories.length ? 'event' : 'all') : 'event' })
+    change({ at, kind: at === null ? 'all' : 'event' })
   }
   function key(e: KeyboardEvent) {
     if (
       e.key === '/' &&
       !id &&
       !itinerary &&
-      !filterDialog.open &&
       document.activeElement !== input &&
       !document.querySelector('dialog[open]')
     ) {
@@ -250,12 +260,10 @@
               <X size={18} />
             </button>{:else}<kbd>/</kbd>{/if}
           <button
-            class={['filter-toggle icon', { on: filters.categories.length > 0 }]}
-            aria-label="Filter by event category"
-            onclick={() => {
-              choices = [...filters.categories]
-              filterDialog.showModal()
-            }}
+            class={['filter-toggle icon', { on: experience }]}
+            aria-label="Experience Filters"
+            title="Experience Filters"
+            onclick={() => filterDialog.show()}
           >
             <SlidersHorizontal size={20} />
           </button>
@@ -273,19 +281,24 @@
             </button>
           {/each}
         </div>
-        {#if filters.at !== null || filters.categories.length}
+        {#if filters.at !== null || experience}
           <div class="applied">
             {#if filters.at !== null}<button onclick={() => setTime(null)}>
                 {weekday(filters.at)}
                 {clock(filters.at)}
                 <X size={14} />
               </button>{/if}
-            {#if filters.categories.length}<button onclick={() => change({ categories: [] })}>
-                {filters.categories.length === 1
-                  ? filters.categories[0]
-                  : filters.categories.length + ' categories'}
+            {#if experience}
+              <button
+                class="clear-experience"
+                aria-label="Clear experience filters"
+                title={summary}
+                onclick={() => change({ categories: [], audience: 'all' })}
+              >
+                <span>{filters.kind === 'art' ? 'Paused for art · ' : ''}{summary}</span>
                 <X size={14} />
-              </button>{/if}
+              </button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -444,6 +457,7 @@
     {/if}
     {#if id}
       {#key id}<Details
+          audience={itinerary ? 'all' : filters.audience}
           entry={selected}
           {entries}
           {saved}
@@ -482,33 +496,4 @@
   </button>
 </main>
 
-<dialog bind:this={filterDialog} aria-label="Event filters">
-  <div class="dialog-head">
-    <h2>Event categories</h2>
-    <button class="icon" aria-label="Close filters" onclick={() => filterDialog.close()}><X /></button>
-  </div>
-  <div class="dialog-content">
-    {#each categories as c}
-      <label class="choice"><input type="checkbox" value={c} bind:group={choices} />{c}</label>
-    {/each}
-  </div>
-  <div class="dialog-foot">
-    <button
-      onclick={() => {
-        choices = []
-        change({ categories: [] })
-        filterDialog.close()
-      }}
-    >
-      Clear filters
-    </button><button
-      class="primary"
-      onclick={() => {
-        change({ kind: 'event', categories: choices })
-        filterDialog.close()
-      }}
-    >
-      Show events
-    </button>
-  </div>
-</dialog>
+<ExperienceFilters bind:this={filterDialog} {filters} {activities} {hasProfiles} apply={change} />
