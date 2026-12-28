@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 // Include hashed workers, font subsets, icons and all emitted chunks. Catalogs
-// live in IndexedDB. Netlify processes the online feedback form after the build.
+// live in IndexedDB. The feedback form and link preview image are online only.
 const assets = readdirSync('dist', { recursive: true, withFileTypes: true })
   .filter(
     (file) =>
-      file.isFile() && file.name !== 'sw.js' && !/^dist\/(data|feedback)(\/|$)/.test(file.parentPath),
+      file.isFile() &&
+      file.name !== 'sw.js' &&
+      !/^dist\/(data|feedback|share)(\/|$)/.test(file.parentPath),
   )
   .map((file) => {
     const path = file.parentPath + '/' + file.name

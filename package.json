@@ -16,6 +16,7 @@
     "verify": "node scripts/verify.ts",
     "build": "npm run catalog && vite build && node scripts/shell.ts",
     "preview": "vite preview",
+    "share-card": "node scripts/share-card.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
