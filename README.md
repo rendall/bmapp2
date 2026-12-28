@@ -66,9 +66,9 @@ Images load directly from the archive’s image hosts over HTTPS. Those hosts re
 
 ## Sharing BMApp
 
-The [share image](public/share/bmapp.jpg) and description come from the Open Graph and Twitter Card tags in [index.html](index.html). Chat apps can read them without running JavaScript. All guides share one preview because the part of the link after `#` stays in the browser. The image is excluded from offline installation.
+The Open Graph tags in [index.html](index.html) offer a [wide map screenshot](public/share/bmapp.jpg) first and a [square version](public/share/bmapp-square.jpg) second. The Twitter Card uses the wide image. Chat apps choose which image to show and may crop it. All guides share these previews because the part of the link after `#` stays in the browser. Neither image is part of the offline install.
 
-Run `npm run share-card` with Chromium available to redraw the JPEG from the BMApp logo, font and street layout. Commit the updated image with any design changes. If the production domain changes, update the absolute URLs in `index.html` and [the preview test](tests/share.spec.ts).
+To refresh the screenshots, run `npm run build` and then `npm run share-card` with Chromium available. The script opens the local 2025 map, switches off result pins and keeps the BMApp wordmark in the frame. It hides the Center Camp label in both captures and the zoom controls in the square one. Commit both JPEGs. If the production domain changes, update the absolute URLs in `index.html` and [the preview test](tests/share.spec.ts).
 
 ## Feedback on Netlify
 

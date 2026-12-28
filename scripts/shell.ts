@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 // Include hashed workers, font subsets, icons and all emitted chunks. Catalogs
-// live in IndexedDB. The feedback form and link preview image are online only.
+// live in IndexedDB. The feedback form and link preview images are online only.
 const assets = readdirSync('dist', { recursive: true, withFileTypes: true })
   .filter(
     (file) =>

@@ -16,24 +16,34 @@ test('shared links expose a complete preview before the app starts', async ({ pa
     await expect(og('site_name')).toHaveAttribute('content', 'BMApp')
     await expect(twitter('card')).toHaveAttribute('content', 'summary_large_image')
     for (const key of ['title', 'description', 'image', 'image:alt']) {
-      const content = await og(key).getAttribute('content')
+      const content = await og(key).first().getAttribute('content')
       expect(content).toMatch(/\S/)
       await expect(twitter(key)).toHaveAttribute('content', content!)
     }
 
-    // Fetch the published path from the build under test, never from production.
-    const image = new URL((await og('image').getAttribute('content'))!)
-    expect(image.href).toBe(root + 'share/bmapp.jpg')
-    await expect(og('image:type')).toHaveAttribute('content', 'image/jpeg')
-    await expect(og('image:width')).toHaveAttribute('content', '1200')
-    await expect(og('image:height')).toHaveAttribute('content', '630')
-    const response = await page.goto(site.origin + image.pathname)
-    expect(response?.status()).toBe(200)
-    expect(response?.headers()['content-type']).toBe('image/jpeg')
-    const size = await page
-      .locator('img')
-      .evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])
-    expect(size).toEqual([1200, 630])
+    const images = [
+      { path: 'share/bmapp.jpg', width: 1200, height: 630 },
+      { path: 'share/bmapp-square.jpg', width: 630, height: 630 },
+    ]
+    await expect(og('image')).toHaveCount(images.length)
+    for (const [i, { path, width, height }] of images.entries()) {
+      await expect(og('image').nth(i)).toHaveAttribute('content', root + path)
+      await expect(og('image:type').nth(i)).toHaveAttribute('content', 'image/jpeg')
+      await expect(og('image:width').nth(i)).toHaveAttribute('content', String(width))
+      await expect(og('image:height').nth(i)).toHaveAttribute('content', String(height))
+      await expect(og('image:alt').nth(i)).toHaveAttribute('content', /Black Rock City map/)
+    }
+
+    // Load both images from this build without making any requests to production.
+    for (const { path, width, height } of images) {
+      const response = await page.goto(site.origin + '/' + path)
+      expect(response?.status()).toBe(200)
+      expect(response?.headers()['content-type']).toBe('image/jpeg')
+      const size = await page
+        .locator('img')
+        .evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])
+      expect(size).toEqual([width, height])
+    }
   } finally {
     await site.stop()
   }

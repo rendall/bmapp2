@@ -36,7 +36,9 @@ test('install with host-modified HTML and relaunch offline at a direct link', as
     page.on('pageerror', (err) => errors.push(err.message))
     const online = await load(page, site.origin)
     expect(await online?.text()).toContain('<!-- Added by hosting provider -->')
-    expect(await page.evaluate(async () => Boolean(await caches.match('/share/bmapp.jpg')))).toBe(false)
+    for (const path of ['/share/bmapp.jpg', '/share/bmapp-square.jpg']) {
+      expect(await page.evaluate(async (url) => Boolean(await caches.match(url)), path)).toBe(false)
+    }
     const cdp = await context.newCDPSession(page)
     const manifest = await cdp.send('Page.getAppManifest')
     expect(manifest.errors).toEqual([])
