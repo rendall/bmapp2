@@ -46,6 +46,14 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
+  // Remote thumbnails are for the open detail view only. Bypass both
+  // Cache Storage and the browser HTTP cache, even for cacheable CDNs.
+  if (request.destination === 'image' && url.origin !== location.origin && url.protocol === 'https:') {
+    event.respondWith(
+      fetch(request, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }),
+    )
+    return
+  }
   if (
     request.method !== 'GET' ||
     url.origin !== location.origin ||

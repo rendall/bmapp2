@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { online } from 'svelte/reactivity/window'
+  import EntryPhoto from './EntryPhoto.svelte'
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
   import { fullDay, span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
   import type { Favorite } from './lib/storage.ts'
@@ -8,6 +10,7 @@
   let {
     audience,
     entry,
+    photoFor,
     entries,
     saved,
     open,
@@ -18,6 +21,7 @@
   }: {
     audience: Audience
     entry?: Entry
+    photoFor: (entry: Entry) => Promise<string | undefined>
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
     open: (e: Entry) => void
@@ -108,6 +112,11 @@
         {@render favorite(entry)}
       {/if}
       {#if entry.note}<p class="fine">{entry.note}</p>{/if}
+      {#if online.current && entry.kind !== 'event'}
+        {#await photoFor(entry) then url}
+          {#if url}<EntryPhoto {url} name={entry.name} />{/if}
+        {/await}
+      {/if}
       {#if entry.description}<p class="description">{entry.description}</p>{/if}
       {#if events.length}
         <h3><Clock3 size={18} />Events here ({schedule.length})</h3>

@@ -10,6 +10,8 @@ An offline, interactive guide to Black Rock City's events, theme camps and art. 
 
 Tap the BMApp logo to open [About BMApp](docs/about.png). Check the running build, copy the repository address offline, or choose [Send feedback](docs/feedback.png) while online. Close the dialog to resume browsing.
 
+Open an artwork from any guide or a camp from 2025 while online to see its supplied image, if available. Try **Temple of the Deep** or **Halloween Camp** in 2025. Your saved items, descriptions, addresses and schedules still work offline.
+
 Search **All** or **Camps** by the hometown as listed. In 2019, try **Helsinki** for Steam of Life or **Ibiza** for Diver UP Camp. A country name matches only if the listing includes that text.
 
 Try **Camps → Experience Filters → Kid-friendly**. Open Black Rock Cinemas to see the breakdown of its program. Switch to Events and Art with the same choices. See [the classification rules and counts for every year](docs/experience.md).
@@ -55,6 +57,12 @@ You can switch back to a historical year at any time. BMApp remembers the highes
 A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. When a new version is installed, choose [Update BMApp](docs/app-update.png) to restart the open tabs. Each tab finishes any download or save before reloading its current route. You can also check for app updates in **About BMApp**. On the first upgrade from a version without the update button, close all BMApp windows and tabs once and reopen the app.
 
 Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. IndexedDB commits the new catalog and year preference together. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** There is no account, analytics, cloud sync or external map service.
+
+## Online photos
+
+The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. The app requests that index on the first relevant detail view and shares the links in memory for the open guide. Only the displayed entry requests an image. Search, map pins and event details never fetch photos.
+
+Images load directly from the archive’s image hosts over HTTPS. Those hosts receive the visitor’s IP address. BMApp omits credentials and the referring page. Both the index and image requests use `no-store`. Neither is included in the offline app, downloaded guides or favorites. The image disappears if the device goes offline. Missing or unreachable images leave the text and controls intact.
 
 ## Feedback on Netlify
 

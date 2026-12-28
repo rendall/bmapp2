@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { archive, historyDir, legacy } from './source.ts'
-import { normalize } from './normalize.ts'
+import { normalize, photoIndex } from './normalize.ts'
 import { years } from './cities.ts'
 const selected = process.env.BMAPP_LEGACY_ONLY === '1' ? [2017] : years
 if (selected.length > 1)
@@ -17,9 +17,11 @@ if (selected.length > 1)
     ],
     { stdio: ['ignore', 'inherit', 'inherit'] },
   )
-mkdirSync('public/data', { recursive: true })
+mkdirSync('public/data/photos', { recursive: true })
 const manifest = selected.map((year) => {
-  const data = normalize(year === 2017 ? legacy() : archive(year), year)
+  const raw = year === 2017 ? legacy() : archive(year)
+  const data = normalize(raw, year)
+  writeFileSync('public/data/photos/' + year + '.json', JSON.stringify(photoIndex(raw)))
   const bytes = Buffer.from(JSON.stringify(data))
   const sha = createHash('sha256').update(bytes).digest('hex')
   const url = '/data/' + year + '.json'

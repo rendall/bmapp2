@@ -15,7 +15,7 @@ const mime: Record<string, string> = {
   '.svg': 'image/svg+xml',
 }
 
-export async function serve({ injectComment = false } = {}) {
+export async function serve({ injectComment = false, photos = false } = {}) {
   const state = {
     failure: '',
     count: 0,
@@ -38,6 +38,12 @@ export async function serve({ injectComment = false } = {}) {
         res.writeHead(state.failure === 'post' ? 503 : 200).end()
         return
       }
+      // Only photo tests mock the external hosts. Keep all other tests local.
+      if (!photos && path.startsWith('/data/photos/')) {
+        res.setHeader('content-type', mime['.json'])
+        res.end('{}')
+        return
+      }
       if (!mime[extname(file)]) throw new Error('Unknown file')
       const data = state.published.has(file)
         ? Buffer.from(state.published.get(file)!)
@@ -58,7 +64,7 @@ export async function serve({ injectComment = false } = {}) {
         )
         return
       }
-      if (path.startsWith('/data/') && path !== '/data/guides.json') {
+      if (/^\/data\/\d{4}\.json$/.test(path)) {
         state.count++
         if (state.failure === 'missing') throw new Error('Not found')
         if (state.failure === 'corrupt') data[42] ^= 1
