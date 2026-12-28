@@ -98,10 +98,29 @@ export async function prepareOffline() {
   if (!import.meta.env.PROD) throw new Error('Use the production build for offline mode.')
   if (!('serviceWorker' in navigator)) throw new Error('Offline mode needs HTTPS and service workers.')
   const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('Offline files are incomplete. Stay online and retry.')), 30000),
+    setTimeout(
+      () => reject(new Error('Could not confirm offline access. Stay online and retry.')),
+      30000,
+    ),
   )
   const install = async () => {
-    await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    const result = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    // ready never rejects. Report a failed first install promptly, but let a
+    // working active version answer the verification request during updates.
+    const worker = result.installing
+    if (!result.active && worker) {
+      await new Promise<void>((resolve, reject) => {
+        const checkState = () => {
+          if (worker.state === 'redundant')
+            reject(new Error('BMApp needs internet to reopen. Stay online and retry offline setup.'))
+          else if (worker.state === 'activated') resolve()
+          else return
+          worker.removeEventListener('statechange', checkState)
+        }
+        worker.addEventListener('statechange', checkState)
+        checkState()
+      })
+    }
     const registration = await navigator.serviceWorker.ready
     const channel = new MessageChannel()
     const ready = new Promise<void>((resolve, reject) => {

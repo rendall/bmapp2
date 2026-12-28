@@ -37,7 +37,7 @@ Serve `dist/` at the root of an HTTPS origin or on loopback. Opening HTML as a f
 
 ## Offline storage and updates
 
-A versioned service worker installs the HTML, scripts, search worker, fonts, SVG and icons together with integrity checks. An incomplete update leaves the prior version active. Close all windows to activate a successfully installed replacement. Hash links use the same cached page.
+A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. Close all windows to activate a successfully installed replacement. Hash links use the same cached page.
 
 Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. IndexedDB commits the new catalog and year preference together. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** There is no account, analytics, cloud sync or external map service.
 

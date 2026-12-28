@@ -1,6 +1,6 @@
 import { test, expect, chromium, type Page } from '@playwright/test'
 import { serve } from './server.ts'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 const executablePath =
   process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
@@ -11,13 +11,14 @@ const list = (p: Page) => p.getByRole('list', { name: 'Results' })
 const row = (p: Page, title: string) => list(p).getByText(title, { exact: true })
 const mapView = (p: Page) => p.locator('.streets>g').getAttribute('transform')
 async function load(p: Page, url: string) {
-  await p.goto(url)
+  const response = await p.goto(url)
   await expect(ready(p)).toBeVisible()
   await expect(p.getByText('4,979 results')).toBeVisible()
+  return response
 }
 
-test('check installability and relaunch Chromium offline without the server, including a direct link', async ({}, info) => {
-  const site = await serve()
+test('install with host-modified HTML and relaunch offline at a direct link', async ({}, info) => {
+  const site = await serve({ injectComment: true })
   const path = info.outputPath('profile')
   const options = {
     executablePath,
@@ -29,7 +30,8 @@ test('check installability and relaunch Chromium offline without the server, inc
   try {
     let page = await context.newPage()
     page.on('pageerror', (err) => errors.push(err.message))
-    await load(page, site.origin)
+    const online = await load(page, site.origin)
+    expect(await online?.text()).toContain('<!-- Added by hosting provider -->')
     const cdp = await context.newCDPSession(page)
     const manifest = await cdp.send('Page.getAppManifest')
     expect(manifest.errors).toEqual([])
@@ -83,6 +85,7 @@ test('check installability and relaunch Chromium offline without the server, inc
     page.on('pageerror', (err) => errors.push(err.message))
     const response = await page.goto(direct)
     expect(response?.fromServiceWorker()).toBe(true)
+    expect(await response?.text()).toBe(readFileSync('dist/index.html', 'utf8'))
     expect(await page.evaluate(() => navigator.onLine)).toBe(false)
     await expect(page.getByRole('heading', { name: yoga })).toBeVisible()
     await expect(ready(page)).toBeVisible()
@@ -105,6 +108,29 @@ test('check installability and relaunch Chromium offline without the server, inc
     expect(errors).toEqual([])
   } finally {
     await context.close()
+    await site.stop()
+  }
+})
+
+test('reject a corrupt app file and retry without losing the guide or saved items', async ({ page }) => {
+  const site = await serve({ injectComment: true })
+  try {
+    site.state.failure = 'corrupt-icon'
+    await page.goto(site.origin)
+    await expect(page.getByText('4,979 results')).toBeVisible()
+    await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
+    await page.getByRole('button', { name: 'Manage downloads', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('BMApp needs internet to reopen')
+    site.state.failure = ''
+    await page.getByRole('button', { name: 'Retry offline setup' }).click()
+    await expect(page.getByText('2017 is ready offline')).toBeVisible()
+    await site.stop()
+    await page.context().setOffline(true)
+    await page.reload()
+    await expect(ready(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
+    expect(site.state.count).toBe(1)
+  } finally {
     await site.stop()
   }
 })
