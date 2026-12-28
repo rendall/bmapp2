@@ -33,7 +33,8 @@
   let group = $state.raw<Entry[]>([])
   let outer = $derived(city.radii.at(-1)!)
   let top = $derived(height * (small ? 0.22 : 0.18) + 12)
-  let bottom = $derived(height - (small ? 65 : 136))
+  // On short screens the five and seven o'clock labels sit over the controls.
+  let bottom = $derived(height - (height < 360 ? 79 : small ? 65 : 136))
   let base = $derived(
     Math.max(
       0.001,

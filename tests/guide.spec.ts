@@ -146,7 +146,10 @@ test('missing catalog, corrupt and interrupted updates, preserved data and retry
   }
 })
 
-test('year switch separates geometry, schedules and bookmarks, even after removal', async ({ page }) => {
+test('switch years offline and retain separate maps and bookmarks across removal', async ({
+  page,
+  context,
+}) => {
   const site = await serve()
   try {
     await load(page, site.origin)
@@ -167,6 +170,16 @@ test('year switch separates geometry, schedules and bookmarks, even after remova
     await page.getByRole('button', { name: 'Download 2017' }).click()
     await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
     expect(await rings.getAttribute('d')).toBe(old)
+    await site.stop()
+    await context.setOffline(true)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(rings).not.toHaveAttribute('d', old!)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
+    await expect(rings).toHaveAttribute('d', old!)
   } finally {
     await site.stop()
   }

@@ -15,7 +15,7 @@ if (selected.length > 1)
       '--years',
       ...selected.filter((y) => y !== 2017).map(String),
     ],
-    { stdio: ['ignore', 'ignore', 'inherit'] },
+    { stdio: ['ignore', 'inherit', 'inherit'] },
   )
 mkdirSync('public/data', { recursive: true })
 const manifest = selected.map((year) => {
