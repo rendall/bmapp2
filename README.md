@@ -10,6 +10,8 @@ An offline, interactive guide to Black Rock City's events, theme camps and art. 
 
 Tap the BMApp logo to open [About BMApp](docs/about.png). Check the running build, copy the repository address offline, or choose [Send feedback](docs/feedback.png) while online. Close the dialog to resume browsing.
 
+Turn your phone sideways for [results beside the map](docs/landscape.jpg). Tap **Hide controls** for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins, or drag the map on the right to move the streets behind the list. Tap **Show controls** to change your search, filters or sort order. The buttons on either side of the divider expand the list or map.
+
 Open an artwork from any guide or a camp from 2025 while online to see its supplied image, if available. Try **Temple of the Deep** or **Halloween Camp** in 2025. Your saved items, descriptions, addresses and schedules still work offline.
 
 Search **All** or **Camps** by the hometown as listed. In 2019, try **Helsinki** for Steam of Life or **Ibiza** for Diver UP Camp. A country name matches only if the listing includes that text.
@@ -18,7 +20,7 @@ Try **Camps → Experience Filters → Kid-friendly**. Open Black Rock Cinemas t
 
 For the original BMApp example, clear the experience filters, tap the year and download 2017. Select Discover.
 
-1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, use the handle above search to expand the list, or the map’s upper-left button to expand the map.
+1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. In portrait, use the handle above search to expand the list, or the map’s upper-left button to expand the map.
 2. Open **Yoga Chill Yes Please.** from its row or pin. Follow **Yes Please** to **8:00 & E**, open another event there and use Back twice. Save **Thursday, Aug 31** only. Going back again restores the query, list position and map view.
 3. Reopen [the direct link](http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv) offline. Under **Saved**, check for Thursday from 10:00 to 11:15 AM. The Tuesday occurrence should remain unselected.
 4. Return to Explore, clear search and choose **All week → Wed 30**. Set the slider to **2:30 PM** for 453 events. Arrow buttons move in 15-minute steps. Drag or pinch the map. With keyboard focus on the map, use arrows to pan, plus and minus to zoom and Home to reset. Press `/` to focus search.

@@ -9,6 +9,7 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] With a hosting comment injected into the online page, the offline response matched the original build byte for byte. A corrupted icon blocked installation. Retrying after the icon was restored kept the saved camp and required no second catalog download.
 - [x] Tested offline switching between 2017 and 2025, removing and restoring a guide, independent occurrence saves, touch gestures, filters, the time slider, unmapped entries and linked art. Recovery tests cover HTTP 404, corrupt bytes, interruption, cancellation, a simulated storage quota error and an incomplete service worker update.
 - [x] Inspected the production [phone](docs/phone.png), [event](docs/details.png), [itinerary](docs/saved.png) and [desktop](docs/desktop.png) views, plus compact, landscape and tablet layouts. Adjusted labels and controls and repeated the phone test three times.
+- [x] Checked the [landscape layout](docs/landscape.jpg) from 568 × 320 through 932 × 430 in Chromium. The [landscape tests](tests/landscape.spec.ts) check control spacing, expanded panes, time selection, sorting, offline panning [under the results](docs/landscape-map.jpg), detail navigation and the first visible result after rotation.
 - [x] Counted 2,864 artwork thumbnail links across the nine guides and 922 camp links in 2025. Checked that every guide and `guides.json` retained its original SHA-256 digest. The [photo tests](tests/photos.spec.ts) use simulated image responses for 2015 and 2025, including an offline reload with a favorite, reconnection, broken links and a failed photo index.
 - [ ] Check live thumbnail availability on a deployed build, including the older gallery links upgraded to HTTPS.
 - [x] With JavaScript disabled, the [link preview test](tests/share.spec.ts) read the Open Graph and Twitter Card tags and loaded the 1200 × 630 and 630 × 630 map screenshots from the production build. Verified that the offline installer skips both images.
@@ -39,5 +40,5 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 21 passed on the production build |
+| `npm run test:e2e` | 23 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |

@@ -178,6 +178,16 @@
     showPins &&
       clusters.some((c) => Math.abs(c.x - cx) < (small ? 36 : 50) && c.y > cy + 8 && c.y < cy + 80),
   )
+  let centerY = $derived(cy + city.center * scale)
+  let nearCenter = $derived(
+    (showPins || id) &&
+      clusters.some(
+        (c) =>
+          Math.abs(c.x - cx) < (small ? 53 : 64) &&
+          c.y > centerY - 10 &&
+          c.y < centerY + (small ? 45 : 55),
+      ),
+  )
   let overlaps = $derived(group.length > 0 && group.every((e) => pins.includes(e)))
 </script>
 
@@ -364,8 +374,8 @@
         </svg>The Temple
       </button>
     {/if}
-    {#if scale > 0.016}
-      <span class="landmark center" style:left={cx + 'px'} style:top={cy + city.center * scale + 'px'}>
+    {#if scale > 0.016 && !nearCenter}
+      <span class="landmark center" style:left={cx + 'px'} style:top={centerY + 'px'}>
         Center Camp
       </span>
     {/if}

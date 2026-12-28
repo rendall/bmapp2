@@ -1,0 +1,400 @@
+/* Short landscape screens, including phones wider than the portrait breakpoint. */
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 520px) {
+  :root {
+    --bar: 38px;
+    --pad: 12px;
+    --row: 57px;
+  }
+  #app {
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .topbar {
+    gap: 12px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .brand img {
+    width: 25px;
+    height: 25px;
+  }
+  .year {
+    margin: 0;
+    font-size: 13px;
+    padding-block: 0;
+  }
+  .brand,
+  nav button {
+    min-height: 34px;
+  }
+  nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 20px;
+  }
+  nav button,
+  nav:has(.chosen:last-child) button:last-child,
+  nav button.chosen:first-child,
+  nav button:first-child {
+    display: flex;
+    font-size: 13px;
+  }
+  nav button svg {
+    width: 16px;
+  }
+  .status {
+    min-height: 28px;
+    margin-right: 0;
+  }
+  .advisory {
+    padding-block: 4px;
+    font-size: 13px;
+  }
+  .advisory .primary {
+    width: auto;
+    min-height: 32px;
+    padding: 6px 10px;
+  }
+  .notice {
+    bottom: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+
+  /* Measure the map in the unobstructed space, but paint the streets beyond
+     its left edge so they can slide under the independently scrolling list. */
+  .guide {
+    --panel: clamp(272px, 43vw, 410px);
+    flex-direction: row;
+  }
+  .guide .sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--panel);
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow:
+      1px 0 #53311621,
+      4px 0 14px #6337000b;
+    background: rgb(255 254 250 / 91%);
+  }
+  .guide:not(.mapOnly):not(.listOnly) .sidebar {
+    height: 100%;
+  }
+  .guide.listOnly .sidebar {
+    width: 100%;
+    background: var(--paper);
+  }
+  .guide:not(.mapOnly) .cartography {
+    left: var(--panel);
+    width: auto;
+    overflow: visible;
+  }
+  .guide:not(.mapOnly) .streets {
+    overflow: visible;
+  }
+  .guide:not(.mapOnly) :is(.sky, .texture, .contours) {
+    left: calc(-1 * var(--panel));
+    width: calc(100% + var(--panel));
+  }
+  /* Extend both sides equally so the sun remains above the Man. */
+  .guide:not(.mapOnly) .sky {
+    width: calc(100% + 2 * var(--panel));
+  }
+  .layout:not(.mapOnly .layout) {
+    left: calc(var(--panel) + 10px);
+  }
+  .grip {
+    left: auto;
+    right: var(--pad);
+    top: 6px;
+  }
+  .grip span {
+    display: none;
+  }
+  .grip svg {
+    display: block;
+  }
+  .grip button,
+  .filter-toggle,
+  .searchbox .icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .grip button {
+    border: 1px solid #dbd9d3;
+    background: white;
+  }
+  .tools {
+    padding-block: 6px;
+    background: var(--paper);
+  }
+  .searchbox {
+    gap: 6px;
+    padding-right: 42px;
+  }
+  .searchbox label {
+    gap: 6px;
+    height: 36px;
+    border-radius: 10px;
+    padding-inline: 9px 5px;
+  }
+  .searchbox label svg {
+    width: 17px;
+  }
+  .searchbox input {
+    text-overflow: ellipsis;
+  }
+  .searchbox label:has(+ button:not(.filter-toggle)) {
+    padding-right: 32px;
+  }
+  .searchbox .icon:not(.filter-toggle) {
+    margin-left: -42px;
+  }
+  .chips {
+    margin-top: 6px;
+    gap: 5px;
+  }
+  .chips button {
+    height: 30px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .chips button:first-child {
+    min-width: 40px;
+  }
+  .chips button svg {
+    width: 15px;
+  }
+  .applied {
+    margin-top: 5px;
+  }
+  .applied button {
+    min-height: 27px;
+    padding: 3px 6px;
+    gap: 3px;
+  }
+  .result-head {
+    padding-block: 0;
+    background: #f7f6f1;
+    border-bottom: 1px solid var(--line);
+  }
+  .result-head h2,
+  .sorting,
+  .toggle-controls {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .sorting,
+  .toggle-controls {
+    display: flex;
+    min-height: 30px;
+    gap: 3px;
+    color: #55534e;
+  }
+  .toggle-controls:hover {
+    color: var(--red);
+  }
+  .listOnly .tools {
+    display: grid;
+    grid-template-columns: 1fr clamp(230px, 42%, 340px);
+    column-gap: 10px;
+    padding-right: calc(var(--pad) + 42px);
+  }
+  .listOnly .searchbox {
+    min-width: 0;
+    padding-right: 0;
+  }
+  .listOnly .chips {
+    margin-top: 0;
+    align-self: center;
+  }
+  .listOnly .applied {
+    grid-column: span 2;
+  }
+  .badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .badge svg {
+    width: 18px;
+  }
+  .result {
+    gap: 0;
+  }
+  .result-info {
+    gap: 9px;
+  }
+  .copy {
+    gap: 2px;
+  }
+  .copy strong {
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  .eyebrow {
+    display: none;
+  }
+  .metadata {
+    gap: 5px;
+  }
+  .metadata svg {
+    width: 12px;
+    margin-right: 3px;
+  }
+  .save svg {
+    width: 18px;
+  }
+
+  .itinerary,
+  .details {
+    top: 0;
+  }
+  .itinerary h1 {
+    padding-right: 42px;
+  }
+  .detail-controls {
+    padding: 2px 52px 2px var(--pad);
+  }
+  .detail-body {
+    padding-top: 4px;
+  }
+  .detail-body h1,
+  .itinerary h1 {
+    font-size: 22px;
+  }
+  .detail-body h3,
+  .itinerary h3 {
+    margin-top: 14px;
+  }
+  .empty {
+    padding: 14px;
+    gap: 6px;
+  }
+  .itinerary .empty {
+    margin-top: 0;
+  }
+  .dialog-head,
+  .dialog-foot {
+    padding-block: 4px;
+  }
+
+  /* Keep the compass clear and group the controls along the lower edge. */
+  .guide:not(.mapOnly) .maptools {
+    bottom: 10px;
+    right: 10px;
+  }
+  .maptools > .map-button:first-child {
+    display: flex;
+  }
+  .maptools .layers {
+    bottom: 44px;
+    right: 0;
+  }
+  .mapOnly .maptools .layers {
+    bottom: auto;
+    top: 0;
+    right: 46px;
+  }
+  .guide:not(.mapOnly) .timebar:not(.expanded) {
+    bottom: 10px;
+    left: calc(var(--panel) + 10px);
+  }
+  .guide:not(.mapOnly) .when svg:last-child {
+    display: none;
+  }
+  .guide .map .timebar.expanded {
+    position: absolute;
+    inset: auto 10px 10px auto;
+    width: min(440px, max(340px, 100% - var(--panel) - 20px));
+    max-height: calc(100% - 20px);
+    overflow: auto;
+    z-index: 5;
+  }
+  .guide.mapOnly .timebar.expanded {
+    width: min(440px, 100% - 20px);
+  }
+  .guide:has(.expanded) .layout {
+    visibility: hidden;
+  }
+
+  /* One tap leaves the results and map, with a way back outside the scroll area. */
+  #app:has(.guide.minimal) .topbar,
+  .minimal :is(.grip, .tools, .result-head h2, .sorting, .layout, .maptools, .timebar, .compass) {
+    display: none;
+  }
+  #app:has(.guide.minimal) {
+    padding-top: env(safe-area-inset-top);
+  }
+  .minimal .result-head {
+    border: 0;
+  }
+  .minimal .sidebar {
+    background: rgb(255 254 250 / 81%);
+  }
+  .minimal .toggle-controls {
+    position: fixed;
+    top: calc(9px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+    padding: 0 10px;
+    min-height: 34px;
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    color: var(--text);
+  }
+
+  @media (max-width: 740px) {
+    :root {
+      --pad: 9px;
+    }
+    .sorting svg:first-child {
+      display: none;
+    }
+    .chips button {
+      font-size: 12px;
+    }
+    .searchbox input::placeholder {
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 620px) {
+    nav {
+      gap: 12px;
+    }
+    .guide:not(.mapOnly) .timebar:not(.expanded) .when span {
+      display: none;
+    }
+    .guide:not(.mapOnly) .maptools {
+      gap: 4px;
+    }
+  }
+  @media (max-width: 550px) {
+    nav button svg {
+      display: none;
+    }
+  }
+  @media (max-height: 356px) {
+    .mapOnly .maptools {
+      bottom: 13px;
+      right: 132px;
+    }
+    .mapOnly .maptools,
+    .mapOnly .zooms {
+      display: flex;
+    }
+    .mapOnly .zooms .map-button:first-child {
+      border-bottom: 0;
+      border-right: 1px solid var(--line);
+    }
+    .mapOnly .maptools .layers {
+      bottom: 44px;
+      top: auto;
+      right: 0;
+    }
+  }
+}
