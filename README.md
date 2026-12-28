@@ -4,8 +4,6 @@ An offline, interactive guide to Black Rock City's events, theme camps and art. 
 
 **[Open BMApp](https://bmapp2.netlify.app/)**
 
-Plan your week before you leave, see what’s happening around the corner, or explore Black Rock City as it was in years past. Pick a day and time to see what’s starting now, what’s coming up in the next 30 minutes and what’s already underway. If an event runs several times, save just the session you plan to attend.
-
 BMApp is free, open source and independently maintained. You don’t need an account. There are no ads, and BMApp doesn’t use analytics or track your location. Your itinerary stays on your device.
 
 ![The 2025 guide with events listed beside a map of Black Rock City](docs/desktop.png)
