@@ -14,21 +14,21 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 
 1. Open BMApp on your phone while you still have internet access. Tap the year to check which guide you’re using.
 2. If you want a home screen icon, choose **Install app** in Chrome or **Share → Add to Home Screen** in Safari. Open the installed app while you’re still online.
-3. Wait for **Offline ready**. Close BMApp, switch to airplane mode with Wi-Fi off, then reopen it. Check the map and your saved plans.
+3. Wait for the **Offline ready** badge in the top right. Confirm: Close BMApp, switch to airplane mode with Wi-Fi off, then reopen it. Check the map and your saved plans. If it works offline, you are ready for the playa. 
 
-The map, schedules, descriptions and itinerary work offline. Photos and feedback need an internet connection. All times are local to Black Rock City.
+The map, schedules, descriptions and itinerary can work offline. Photos and feedback need an internet connection. All times are local to Black Rock City.
 
 ## Exploring past years
 
-Tap the year to choose from nine guides covering 2015–2019 and 2022–2025. Download any year you want to explore offline. Each has its own map, camps, art and events.
+Tap the year to choose from nine guides covering 2015–2019 and 2022–2025. Download any year you want to explore. Each has its own map, camps, art and events.
 
 Looking for a camp from back home? Try searching for **Helsinki** under **Camps** in the 2019 guide to find Steam of Life.
 
 ## Privacy
 
-BMApp stores your guides and saved plans locally. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
+BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
 
-Browsing the map and searching don’t load photos. If you open a camp or artwork with a photo while online, the image host receives your IP address.
+Photographs are off by default. You can enable or disable them at any time in **About BMApp**. When enabled, photographs load directly from external image hosts, which receive your IP address. Browsing the map or searching does not load photos. If you open a camp or artwork with a photo while online *and photos enabled*, the image host receives your IP address. Since 2025 the image host has been `burningman.widen.net`.
 
 ## Running locally
 
