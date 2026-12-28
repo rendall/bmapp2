@@ -1,6 +1,6 @@
 # BMApp
 
-An offline, interactive guide to the events, theme camps and art of Black Rock City.
+An offline, interactive guide to Black Rock City's events, theme camps and art. Designed to be used on-playa with no internet access. Plan an itinerary in advance or find something fun now and nearby.
 
 **[Open BMApp](https://bmapp2.netlify.app/)**
 
