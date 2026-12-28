@@ -7,6 +7,10 @@ export function polar(hours: number, radius: number): Point {
 }
 export const street = (i: number) => (i === 0 ? 'Esplanade' : String.fromCharCode(64 + i))
 
+export function plazaRadius(city: City, distance: number) {
+  return city.year >= 2018 || (city.year === 2015 && distance > 4000) ? 100 : 125
+}
+
 function hours(value: string) {
   const match = /^(\d{1,2}):([0-5]\d)(?: Portal)?$/.exec(value)
   if (match && +match[1] <= 12) return +match[1] + Number(match[2]) / 60
@@ -46,7 +50,10 @@ export function campPoint(city: City, front: string, cross: string): Point | und
               ? dist < 4000
               : dist > 4000),
     )
-    if (match) center = polar(...match)
+    if (match) {
+      center = polar(...match)
+      radius = plazaRadius(city, match[1])
+    }
   }
   if (center && radius) {
     const offset = polar(clock, radius)

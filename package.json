@@ -12,7 +12,7 @@
     "history": "python3 scripts/bmapp_history.py --dest ../bmapp-history",
     "dev": "npm run catalog && vite",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --test --test-isolation=none tests/*.test.ts",
     "verify": "node scripts/verify.ts",
     "build": "npm run catalog && vite build && node scripts/shell.ts",
     "preview": "vite preview",
@@ -31,7 +31,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^24.0.0",
     "prettier": "^3.6.0",
-    "prettier-plugin-svelte": "^3.4.0",
+    "prettier-plugin-svelte": "^4.2.0",
     "svelte-check": "^4.3.0",
     "typescript": "~5.9.3",
     "vite": "^8.4.6"

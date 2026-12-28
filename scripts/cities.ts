@@ -1,7 +1,14 @@
 import type { City } from '../src/lib/catalog.ts'
 // Feet, in street order from Esplanade outwards. 2017 uses the mapCSV in BMApp
-// d45d4d1. Other measurements from iBurnApp/iBurn-Data data/YYYY/layouts/layout.json.
+// d45d4d1. Other measurements from iBurnApp/iBurn-Data data/YYYY/layouts/layout.json (2015 uses geo/).
 const plans: Record<number, [number, number, number, number[], string]> = {
+  2015: [
+    8175,
+    2907,
+    750,
+    [2500, 2940, 3180, 3420, 3660, 3900, 4140, 4380, 4620, 4860, 5100, 5340, 5580],
+    'A|B|C|D|E|F|G|H|I|J|K|L',
+  ],
   2016: [
     8175,
     2907,
@@ -66,11 +73,11 @@ export function cityFor(year: number): City {
   const plazas: [number, number][] = [
     [3, radii[2]],
     [9, radii[2]],
-    [3, radii[7]],
+    [3, radii[year === 2015 ? 11 : 7]],
     [4.5, radii[7]],
     [7.5, radii[7]],
-    [9, radii[7]],
-    [6, year === 2017 ? 4680 : radii[year >= 2022 ? 7 : 9]],
+    [9, radii[year === 2015 ? 11 : 7]],
+    [6, year === 2017 ? 4680 : radii[year === 2015 ? 11 : year >= 2022 ? 7 : 9]],
   ]
   if (year >= 2019) plazas.push([4.5, radii[2]], [7.5, radii[2]])
   if (year === 2017) plazas.push([12, radii[2]])
