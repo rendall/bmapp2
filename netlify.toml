@@ -6,3 +6,10 @@
   NODE_VERSION = "24"
   # Netlify permits writes inside the checkout but restricts its parent.
   BMAPP_HISTORY = ".cache/bmapp-history"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[functions.share]
+  included_files = ["public/data/*.json", "public/data/photos/*.json"]

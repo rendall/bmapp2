@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import EntryPhoto from './EntryPhoto.svelte'
+  import Share from './Share.svelte'
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
   import { fullDay, span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
   import { sessionAt } from './lib/schedule.ts'
@@ -8,6 +9,7 @@
   import { categoryOf, type Audience } from './lib/experience.ts'
   import { kinds } from './lib/kinds.ts'
   let {
+    year,
     audience,
     entry,
     photoFor,
@@ -19,6 +21,7 @@
     save,
     at,
   }: {
+    year: number
     audience: Audience
     entry?: Entry
     photoFor?: (entry: Entry) => Promise<string | undefined>
@@ -61,6 +64,7 @@
 <section class="details" aria-label="Details" bind:this={pane} tabindex="-1">
   <div class="detail-controls">
     <button onclick={back}><ArrowLeft size={18} />Back</button>
+    {#if entry && entries.has(entry.id)}<Share {entry} {year} />{/if}
     <button class="icon" onclick={close} aria-label="Close details"><X size={20} /></button>
   </div>
   {#if entry}

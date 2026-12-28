@@ -46,6 +46,15 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
+  // An installed guide can open a shared listing even in airplane mode.
+  // Preview crawlers without this worker receive the function's HTML.
+  if (request.mode === 'navigate' && url.origin === location.origin) {
+    const listing = /^\/share\/(\d{4})\/([A-Za-z0-9_-]+)\/?$/.exec(url.pathname)
+    if (listing) {
+      event.respondWith(Response.redirect(url.origin + '/#/explore/' + listing[1] + '/' + listing[2]))
+      return
+    }
+  }
   // Remote thumbnails are for the open detail view only. Bypass both
   // Cache Storage and the browser HTTP cache, even for cacheable CDNs.
   if (request.destination === 'image' && url.origin !== location.origin && url.protocol === 'https:') {
