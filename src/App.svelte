@@ -14,11 +14,13 @@
     HardDrive,
     Info,
   } from '@lucide/svelte'
+  import { AppUpdates } from './lib/updates.svelte.ts'
   import About from './About.svelte'
   import Guide from './Guide.svelte'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
   import {
     openLibrary,
+    handledYear,
     readCatalog,
     download,
     prepareOffline,
@@ -38,7 +40,11 @@
   let starting = $state(true)
   const latest = $derived(years[0].year)
   let selected = $state(shipped[0].year)
-  let deferred = $state(0)
+  const updates = new AppUpdates()
+  let saving = $state(0)
+  let handled = $state(0)
+  let linkedThrough = $state(0)
+  const pending = $derived(latest > Math.max(handled, linkedThrough))
   let connected = $state(navigator.onLine)
   let db: LibraryDB
   let data = $state.raw<Catalog>()
@@ -50,6 +56,7 @@
   let error = $state('')
   let fatal = $state('')
   let busy = $state<number>()
+  let checkAfterDownload = false
   let percent = $state(0)
   let failed = $state<number>()
   let controller: AbortController | undefined
@@ -66,7 +73,12 @@
   const ready = $derived(Boolean(data && offlineReady))
   let current = $derived(data?.year ?? selected)
 
-  const offer = $derived(data && !available.includes(latest) && latest > current && !itinerary && !id)
+  const working = $derived(starting || !!busy || saving > 0)
+
+  // An update accepted in another window must not interrupt this tab's writes.
+  $effect(() => {
+    if (updates.replaced && !working) location.reload()
+  })
   const status = $derived(
     ready
       ? 'Offline ready'
@@ -100,9 +112,37 @@
     }
   }
 
-  function deferGuide() {
-    deferred = latest
-    void db.put('preferences', latest, 'deferred').catch(() => {})
+  async function catchUp() {
+    if (!pending || !connected || fatal) return
+    if (busy) {
+      checkAfterDownload = true
+      return
+    }
+    const install = async () => {
+      if (!pending || !connected || busy) return
+      // Another tab may have saved the guide while we waited. Follow that
+      // switch from disk, unless the user already changed or removed it.
+      handled = await handledYear(db)
+      if (!pending) {
+        available = await db.getAllKeys('catalogs')
+        if (!available.includes(latest) || (await db.get('preferences', 'selected')) !== latest) return
+      }
+      await load(latest, { automatic: true })
+    }
+    try {
+      if (navigator.locks) await navigator.locks.request('bmapp-new-year', install)
+      else await install()
+    } catch (err) {
+      failed = latest
+      error = problem(err)
+    }
+  }
+
+  async function resume() {
+    void updates.check()
+    if (starting || !db || !connected || fatal) return
+    await checkForGuides()
+    await catchUp()
   }
 
   function flash(text: string) {
@@ -129,7 +169,8 @@
   }
   function routeChanged() {
     const year = yearFromRoute()
-    if (year && year !== current && years.some((e) => e.year === year)) void load(year, false, true)
+    if (year && year !== current && years.some((e) => e.year === year))
+      void load(year, { keepRoute: true })
     else route = location.hash
   }
 
@@ -142,7 +183,7 @@
   async function offline() {
     shellError = ''
     try {
-      await prepareOffline()
+      updates.build = await prepareOffline(updates.watch)
       offlineReady = true
     } catch (err) {
       shellError = problem(err)
@@ -159,18 +200,25 @@
       years = editions(bundled, await db.get('preferences', 'editions'))
       const previous = await db.get('preferences', 'selected')
       const preferred = typeof previous === 'number' ? previous : undefined
-      const skipped = await db.get('preferences', 'deferred')
-      deferred = typeof skipped === 'number' ? skipped : 0
+      handled = await handledYear(db)
       const linked = yearFromRoute()
+      const direct = linked && history.state?.depth === undefined
+      const removed = linked && !direct && !available.includes(linked)
       const check = checkForGuides()
       if (!available.length || (linked && !years.some((e) => e.year === linked))) await check
-      if (linked && !available.length) deferred = latest
-      if (!linked && preferred === 0 && !available.length) {
+      const emptied = preferred === 0 && !available.length
+      if (emptied && !direct && (!handled || latest <= handled)) {
         manage()
         return
       }
-      selected = openingYear(years, available, preferred, linked)
-      await load(selected, false, true)
+      selected = openingYear(years, available, preferred, removed ? 0 : linked)
+      await load(selected, { keepRoute: !removed })
+      starting = false
+      await check
+      // An explicit shared link is a request for this visit. A normal launch
+      // can still catch up, as can a new release while this page stays open.
+      if (direct && linked === current) linkedThrough = latest
+      if (data) await catchUp()
     } catch {
       fatal = 'Device storage is unavailable. Allow site data or use a regular browser window.'
     } finally {
@@ -178,10 +226,12 @@
     }
   }
   onMount(() => {
+    const stop = updates.listen()
     void start()
+    return stop
   })
 
-  async function load(year: number, refresh = false, keepRoute = false) {
+  async function load(year: number, { refresh = false, keepRoute = false, automatic = false } = {}) {
     if (busy) return
     justDownloaded = false
     notice = ''
@@ -198,9 +248,10 @@
       if (!result) {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
         result = await download(db, edition, years, signal, (p) => (percent = p))
+        handled = Math.max(handled, year)
         available = await db.getAllKeys('catalogs')
-      } else if ((await db.get('preferences', 'selected')) !== year) {
-        // A full device should still be able to read an installed guide.
+      } else if (!automatic && !starting) {
+        // Only a manual choice should override the selection in another tab.
         await selectYear(db, year).catch(() =>
           flash('Year opened. Could not remember this selection on your device.'),
         )
@@ -212,17 +263,22 @@
       if (keepRoute) route = location.hash
       else navigate(false, undefined, true)
       manager.close()
-      if (fresh) justDownloaded = true
+      if (fresh || automatic) justDownloaded = true
       if (fresh) void navigator.storage?.persist?.().catch(() => {})
     } catch (err) {
       failed = year
       error = problem(err)
-      if (data && !manager.open) manage()
+      if (!automatic && data && !manager.open) manage()
     } finally {
       busy = undefined
+      if (checkAfterDownload) {
+        checkAfterDownload = false
+        void catchUp()
+      }
     }
   }
   async function remove(year: number) {
+    saving++
     try {
       await db.delete('catalogs', year)
       available = await db.getAllKeys('catalogs')
@@ -240,10 +296,13 @@
       }
     } catch (err) {
       error = problem(err)
+    } finally {
+      saving--
     }
   }
   async function save(entry: Entry, slot?: Slot) {
     const year = current
+    saving++
     try {
       const added = await toggle(db, year, entry, slot)
       const updated = await savedFor(db, year)
@@ -253,11 +312,9 @@
       }
     } catch (err) {
       flash('Could not save. ' + problem(err))
+    } finally {
+      saving--
     }
-  }
-  function getLatest() {
-    manage()
-    void load(latest)
   }
   function manage() {
     confirmDelete = undefined
@@ -269,9 +326,14 @@
   onpopstate={routeChanged}
   ononline={() => {
     connected = true
-    void checkForGuides()
+    void resume()
   }}
   onoffline={() => (connected = false)}
+/>
+<svelte:document
+  onvisibilitychange={() => {
+    if (!document.hidden) void resume()
+  }}
 />
 <header class="topbar">
   <button
@@ -313,6 +375,17 @@
     <span>{status}</span>
   </button>
 </header>
+{#if updates.waiting}
+  <aside class="advisory" aria-label="App update">
+    <div>
+      <strong>A new version of BMApp is ready</strong>
+      <p>Open tabs will restart after downloads finish. Your guides and favorites stay saved.</p>
+    </div>
+    <button class="primary" disabled={working || updates.restarting} onclick={() => updates.activate()}>
+      {updates.restarting ? 'Restarting…' : 'Update BMApp'}
+    </button>
+  </aside>
+{/if}
 {#if data}
   {#if shellError}
     <button class="advisory problem" onclick={manage}>
@@ -321,28 +394,17 @@
       <strong>How to fix</strong>
     </button>
   {/if}
-  {#if offer && !busy}
-    <aside class="advisory" aria-label="New guide">
-      {#if deferred !== latest && connected}
-        <div>
-          <strong>The {latest} guide is available</strong>
-          <p>
-            Download it before you leave. {ready
-              ? current + ' is ready offline.'
-              : 'You’re viewing ' + current + '.'}
-          </p>
-        </div>
-        <div class="offer-actions">
-          <button class="primary" onclick={getLatest}><Download size={16} />Download {latest}</button>
-          <button onclick={deferGuide}>Keep using {current}</button>
-        </div>
-      {:else}
-        <span>{latest} isn’t downloaded{!connected ? ' · Connect to download' : ''}</span>
-        {#if connected}<button class="remind" onclick={getLatest}>Download {latest}</button>{/if}
-      {/if}
-    </aside>
-  {:else if busy}
+  {#if busy}
     <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
+  {:else if pending && (!connected || failed === latest)}
+    <button class="advisory problem" onclick={manage}>
+      <span>
+        {latest} isn’t saved. {current}
+        {ready ? 'is ready offline.' : 'is open.'}
+        {connected ? '' : 'We’ll retry when you reconnect.'}
+      </span>
+      <strong>{connected ? 'Retry options' : 'Details'}</strong>
+    </button>
   {/if}
   {#key data}
     <Guide
@@ -393,7 +455,10 @@
           {ready ? 'is still ready offline' : 'is still open'}. Your saved items are unchanged.
         </p>
       {:else}<p>Connect to the internet to save this guide. Your saved items are unchanged.</p>{/if}
-      {#if failed}<button class="outline" onclick={() => load(failed!, true, !data)}>
+      {#if failed}<button
+          class="outline"
+          onclick={() => load(failed!, { refresh: true, keepRoute: !data })}
+        >
           Retry download
         </button>{/if}
     </div>
@@ -440,7 +505,7 @@
     {/if}
     {#if needsUpdate}
       <p>A newer version of the {current} guide is available. Your saved items will stay.</p>
-      <button class="outline" disabled={!!busy} onclick={() => load(current, true)}>
+      <button class="outline" disabled={!!busy} onclick={() => load(current, { refresh: true })}>
         Get updated guide
       </button>
     {/if}
@@ -465,7 +530,7 @@
               aria-label={'Update ' + y}
               title="Update download"
               disabled={!!busy}
-              onclick={() => load(y, true)}
+              onclick={() => load(y, { refresh: true })}
             >
               <RefreshCw size={17} />
             </button>
@@ -483,7 +548,7 @@
               class="outline"
               aria-label={'Download ' + y}
               disabled={!!busy}
-              onclick={() => load(y, true)}
+              onclick={() => load(y, { refresh: true })}
             >
               <Download size={16} />Download
             </button>
@@ -509,4 +574,4 @@
   </div>
 </dialog>
 
-<About bind:this={about} />
+<About bind:this={about} {updates} {connected} />

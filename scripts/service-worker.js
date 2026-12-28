@@ -1,5 +1,5 @@
 // version, assets and indexHTML come from the finished build. Each version installs in
-// isolation and waits for existing windows to close before retiring old files.
+// isolation and waits for an explicit restart or for all clients to close.
 async function installShell() {
   const page = assets.find(({ url }) => url === '/index.html')
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(indexHTML))
@@ -28,6 +28,7 @@ self.addEventListener('activate', (event) =>
   ),
 )
 self.addEventListener('message', (event) => {
+  if (event.data === 'activate-update') event.waitUntil(self.skipWaiting())
   if (event.data === 'verify')
     event.waitUntil(
       (async () => {
@@ -35,7 +36,7 @@ self.addEventListener('message', (event) => {
           const cache = await caches.open(version)
           const keys = new Set((await cache.keys()).map((key) => new URL(key.url).pathname))
           if (!assets.every((asset) => keys.has(asset.url))) await installShell()
-          event.ports[0].postMessage(true)
+          event.ports[0].postMessage(version)
         } catch {
           event.ports[0].postMessage(false)
         }
@@ -45,7 +46,12 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
-  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/data/'))
+  if (
+    request.method !== 'GET' ||
+    url.origin !== location.origin ||
+    url.pathname.startsWith('/data/') ||
+    /^\/feedback(?:\/|$)/.test(url.pathname)
+  )
     return
   const key = request.mode === 'navigate' ? '/index.html' : url.pathname
   if (!assets.some((a) => a.url === key)) return

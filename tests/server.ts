@@ -16,11 +16,28 @@ const mime: Record<string, string> = {
 }
 
 export async function serve({ injectComment = false } = {}) {
-  const state = { failure: '', count: 0, published: new Map<string, Buffer>() }
+  const state = {
+    failure: '',
+    count: 0,
+    posts: [] as URLSearchParams[],
+    published: new Map<string, Buffer>(),
+  }
   const server = createServer(async (req, res) => {
     const path = new URL(req.url!, 'http://localhost').pathname
-    const file = path === '/' ? '/index.html' : path
+    const file =
+      path === '/' ? '/index.html' : /^\/feedback\/?$/.test(path) ? '/feedback/index.html' : path
     try {
+      if (req.method === 'POST' && path === '/') {
+        if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) {
+          res.writeHead(415).end()
+          return
+        }
+        let body = ''
+        for await (const chunk of req) body += chunk
+        state.posts.push(new URLSearchParams(body))
+        res.writeHead(state.failure === 'post' ? 503 : 200).end()
+        return
+      }
       if (!mime[extname(file)]) throw new Error('Unknown file')
       const data = state.published.has(file)
         ? Buffer.from(state.published.get(file)!)
