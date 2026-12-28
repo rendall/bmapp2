@@ -1,3 +1,4 @@
+import { photoURL } from '../src/lib/photos.ts'
 import { classifyCamps } from './programs.ts'
 import { TZDateMini } from '@date-fns/tz'
 import { day, validate, zone, type Entry, type Slot, type Kind } from '../src/lib/catalog.ts'
@@ -12,6 +13,7 @@ interface RawEntry {
   description?: string | null
   event_type?: { label: string }
   artist?: string
+  images?: ({ thumbnail_url?: string | null } | null)[] | null
   hometown?: string
   hosted_by_camp?: string
   located_at_art?: string
@@ -33,6 +35,23 @@ export interface Raw {
   art?: RawEntry[]
   events: RawEntry[]
 }
+
+// Build a separate online index. Artwork in the original 2017 file is "arts".
+export function photoIndex(raw: Raw) {
+  const photos: Record<string, string> = Object.create(null)
+  for (const row of [...(raw.arts ?? raw.art ?? []), ...raw.camps]) {
+    if (!Array.isArray(row.images)) continue
+    for (const image of row.images) {
+      const url = photoURL(image?.thumbnail_url)
+      if (url) {
+        photos[row.uid] = url
+        break
+      }
+    }
+  }
+  return photos
+}
+
 export function localTime(iso: string) {
   const naive = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)$/.exec(iso)
   if (naive) {

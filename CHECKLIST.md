@@ -9,6 +9,8 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] With a hosting comment injected into the online page, the offline response matched the original build byte for byte. A corrupted icon blocked installation. Retrying after the icon was restored kept the saved camp and required no second catalog download.
 - [x] Tested offline switching between 2017 and 2025, removing and restoring a guide, independent occurrence saves, touch gestures, filters, the time slider, unmapped entries and linked art. Recovery tests cover HTTP 404, corrupt bytes, interruption, cancellation, a simulated storage quota error and an incomplete service worker update.
 - [x] Inspected the production [phone](docs/phone.png), [event](docs/details.png), [itinerary](docs/saved.png) and [desktop](docs/desktop.png) views, plus compact, landscape and tablet layouts. Adjusted labels and controls and repeated the phone test three times.
+- [x] Counted 2,864 artwork thumbnail links across the nine guides and 922 camp links in 2025. Checked that every guide and `guides.json` retained its original SHA-256 digest. The [photo tests](tests/photos.spec.ts) use simulated image responses for 2015 and 2025, including an offline reload with a favorite, reconnection, broken links and a failed photo index.
+- [ ] Check live thumbnail availability on a deployed build, including the older gallery links upgraded to HTTPS.
 - [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [nine-year camp counts](docs/experience.md).
 - [x] Simulated a 2027 guide while browsing 2017 with 2025 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
 - [x] Served a second build with a different HTML page, module URL, integrity manifest and cache in a persistent Chromium profile. Verified the [update action](docs/app-update.png) before and after refresh, one reload per tab, completion of an in-progress download, the new build ID in About, the saved route, a favorite and offline relaunch with the server stopped. Retried a failed app update without losing offline access.
@@ -30,10 +32,10 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | --- | --- |
 | `npm ci` | Clean install succeeded |
 | `npm run check` | 0 errors, 0 warnings |
-| `TZ=Europe/Helsinki npm test` | 12 passed |
-| `TZ=America/Los_Angeles npm test` | 12 passed |
+| `TZ=Europe/Helsinki npm test` | 14 passed |
+| `TZ=America/Los_Angeles npm test` | 14 passed |
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 18 passed on the production build |
+| `npm run test:e2e` | 20 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |

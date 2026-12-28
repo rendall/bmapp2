@@ -1,7 +1,7 @@
 import { editions, openingYear } from '../src/lib/editions.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { localTime, normalize, type Raw } from '../scripts/normalize.ts'
+import { localTime, normalize, photoIndex, type Raw } from '../scripts/normalize.ts'
 import { cityFor } from '../scripts/cities.ts'
 import { bookmarkId, active, validate, span, clock } from '../src/lib/catalog.ts'
 import { initial, SearchEngine } from '../src/lib/search.ts'
@@ -252,4 +252,38 @@ test('hometown-only camp matches include multi-place listings and never duplicat
     assert.deepEqual(find('york city'), ['C'])
     assert.deepEqual(find('Japan'), [])
   }
+})
+
+test('photo links are separate from the offline guide, including legacy artwork', () => {
+  const raw = fixture()
+  const original = JSON.stringify(normalize(raw, 2024))
+  const art = raw.art![0]
+  art.images = [
+    null,
+    { thumbnail_url: 'processing' },
+    { thumbnail_url: 'http://galleries.burningman.org/art.jpg' },
+  ]
+  raw.camps[0].images = [{ thumbnail_url: 'https://burningman.widen.net/camp.jpg?w=640' }]
+  raw.events[0].images = [{ thumbnail_url: 'https://burningman.widen.net/event.jpg' }]
+  const expected = {
+    A: 'https://galleries.burningman.org/art.jpg',
+    C: 'https://burningman.widen.net/camp.jpg?w=640',
+  }
+  assert.deepEqual({ ...photoIndex(raw) }, expected)
+  assert.deepEqual({ ...photoIndex({ ...raw, arts: raw.art, art: undefined }) }, expected)
+  assert.equal(JSON.stringify(normalize(raw, 2024)), original)
+})
+
+test('ignore malformed and untrusted thumbnail links', () => {
+  const raw = fixture()
+  raw.camps[0].images = null
+  raw.art![0].images = [
+    null,
+    'processing',
+    'data:image/svg+xml,bad',
+    'https://user@burningman.widen.net/a.jpg',
+    'https://burningman.widen.net.example.org/a.jpg',
+    'ftp://embed.widencdn.net/a.jpg',
+  ].map((thumbnail_url) => ({ thumbnail_url }))
+  assert.deepEqual(Object.keys(photoIndex(raw)), [])
 })

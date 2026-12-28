@@ -31,6 +31,7 @@
   import CityMap from './CityMap.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { audiences, categoryOf } from './lib/experience.ts'
+  import { photoLookup } from './lib/photos.ts'
   import Details from './Details.svelte'
   import TimeBar from './TimeBar.svelte'
 
@@ -56,6 +57,7 @@
     close: () => void
   } = $props()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
+  const photoFor = untrack(() => photoLookup(catalog.year))
   const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
   const activities = untrack(() =>
     [
@@ -459,6 +461,7 @@
       {#key id}<Details
           audience={itinerary ? 'all' : filters.audience}
           entry={selected}
+          {photoFor}
           {entries}
           {saved}
           open={openEntry}
