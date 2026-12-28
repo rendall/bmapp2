@@ -9,6 +9,10 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] With a hosting comment injected into the online page, the offline response matched the original build byte for byte. A corrupted icon blocked installation. Retrying after the icon was restored kept the saved camp and required no second catalog download.
 - [x] Tested offline switching between 2017 and 2025, removing and restoring a guide, independent occurrence saves, touch gestures, filters, the time slider, unmapped entries and linked art. Recovery tests cover HTTP 404, corrupt bytes, interruption, cancellation, a simulated storage quota error and an incomplete service worker update.
 - [x] Inspected the production [phone](docs/phone.png), [event](docs/details.png), [itinerary](docs/saved.png) and [desktop](docs/desktop.png) views, plus compact, landscape and tablet layouts. Adjusted labels and controls and repeated the phone test three times.
+- [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [nine-year camp counts](docs/experience.md).
+- [x] Simulated a 2027 guide on reconnect. Deferred it, relaunched 2025 offline, recovered from a corrupt download and reopened both guides with the server stopped. The saved 2025 camp survived.
+- [x] Tested 2019 Helsinki and Ibiza searches in All and Camps online and after offline reload. Opened About from Explore and Saved on emulated phone and desktop offline. Copied the repository URL and verified the search, scroll position, map zoom and selected year stayed intact.
+- [ ] Show the [setup failure](docs/warning.png) to a first-time user on a phone. Without coaching, check whether they can identify the saved year, the risk of closing the app and the next step.
 - [ ] Physical iOS and Android installation, offline reboot, glare, real touch ergonomics and long-term storage retention still need the [phone test](README.md#physical-phone-check-still-needed).
 
 ## Search differences
@@ -23,11 +27,11 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | --- | --- |
 | `npm ci` | Clean install succeeded |
 | `npm run check` | 0 errors, 0 warnings |
-| `TZ=Europe/Helsinki npm test` | 6 passed |
-| `TZ=America/Los_Angeles npm test` | 6 passed |
+| `TZ=Europe/Helsinki npm test` | 12 passed |
+| `TZ=America/Los_Angeles npm test` | 12 passed |
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 8 passed on the production build |
-| `npm run test:e2e -- -g phone --repeat-each=3` | 3 passed |
+| `npm run test:e2e` | 14 passed on the production build |
+| `npm run test:e2e -- -g 'discover a new guide' --repeat-each=3` | 3 passed |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |

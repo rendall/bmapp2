@@ -1,3 +1,4 @@
+import { editions, openingYear } from '../src/lib/editions.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { localTime, normalize, type Raw } from '../scripts/normalize.ts'
@@ -124,4 +125,131 @@ test('reject invalid downloaded data, wrong years and impossible intervals', () 
   const bad = fixture()
   bad.events[0].occurrence_set![0].end_time = 'unknown'
   assert.throws(() => normalize(bad, 2024))
+})
+
+test('restrooms are year-specific geometry, separate from listings and optional on old downloads', () => {
+  const guide = normalize(fixture(), 2024)
+  assert.equal(guide.entries.length, 5)
+  assert.equal(guide.city.toilets?.length, 45)
+  assert.equal(cityFor(2015).toilets?.length, 39)
+  assert.equal(cityFor(2025).toilets?.length, 43)
+  assert.notDeepEqual(cityFor(2023).toilets, cityFor(2025).toilets)
+  delete guide.city.toilets
+  validate(guide, 2024)
+  guide.city.toilets = [[NaN, 0, 90]]
+  assert.throws(() => validate(guide, 2024))
+})
+
+test('start time is the default, with untimed entries last and Discover still available', () => {
+  const { entries } = normalize(fixture(), 2024)
+  const engine = new SearchEngine(entries)
+  assert.equal(initial.sort, 'time')
+  assert.deepEqual(engine.search(initial).slice(0, 2), ['E', 'M'])
+  assert.deepEqual(engine.search({ ...initial, sort: 'discover' }).slice(0, 3), ['E', 'C', 'A'])
+})
+
+test('experience profiles count listings once, keep ties, and never classify art or unrelated camps', () => {
+  const raw = fixture()
+  const labels = [
+    'For Kids',
+    'Kid-friendly',
+    'Kids Activities',
+    'Food',
+    'Food',
+    'Food',
+    'Adult-oriented',
+  ]
+  raw.events = labels.map((label, i) => ({ ...raw.events[0], uid: 'event' + i, event_type: { label } }))
+  raw.events.push(
+    { ...raw.events[0] },
+    { ...raw.events[0], uid: 'artwork', hosted_by_camp: undefined, located_at_art: 'A' },
+  )
+  raw.camps.push({ ...raw.camps[0], uid: 'unlinked', name: 'Quiet Camp' })
+  raw.events.push({
+    ...raw.events[0],
+    uid: 'wrong-field',
+    hosted_by_camp: undefined,
+    located_at_art: 'unlinked',
+    event_type: { label: 'Food' },
+  })
+  const { entries } = normalize(raw, 2024)
+  assert.equal(entries.find((e) => e.id === 'unlinked')?.program, undefined)
+  const [camp, , art] = entries
+  assert.deepEqual(camp.program?.tags, ['Food', 'Kid-friendly'])
+  assert.equal(camp.program?.total, 7)
+  assert.equal(camp.program?.counts.Mature, 1)
+  assert.equal(art.program, undefined)
+  assert.deepEqual(new SearchEngine(entries).search({ ...initial, kind: 'camp' }), ['C', 'unlinked'])
+  const engine = new SearchEngine(entries)
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'kids', categories: ['Food'] }), [
+    'C',
+  ])
+  assert.deepEqual(
+    engine.search({ ...initial, kind: 'art', audience: 'mature', categories: ['Food'] }),
+    ['A'],
+  )
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', text: 'parasul', audience: 'exclude' }), [])
+  assert.deepEqual(engine.search({ ...initial, kind: 'event', audience: 'mature' }), ['event6'])
+  assert.equal(engine.search({ ...initial, kind: 'event', audience: 'kids' }).length, 4)
+  assert.deepEqual(
+    engine.search({ ...initial, kind: 'event', audience: 'kids', categories: ['Food'] }),
+    [],
+  )
+  assert.deepEqual(normalize(fixture(), 2024).entries[0].program?.tags, [])
+  raw.events.forEach((e) => {
+    e.year = 2025
+    e.occurrence_set = e.occurrence_set!.map((slot) => ({
+      start_time: slot.start_time.replace('2024', '2025'),
+      end_time: slot.end_time.replace('2024', '2025'),
+    }))
+    e.event_type = { label: 'Mature Audiences' }
+  })
+  raw.camps.forEach((c) => (c.year = 2025))
+  raw.art![0].year = 2025
+  assert.deepEqual(normalize(raw, 2025).entries[0].program?.tags, ['Mature'])
+})
+
+test('older guides with no profiles stay readable and never supply guessed camp matches', () => {
+  const guide = normalize(fixture(), 2024)
+  delete guide.entries[0].program
+  const engine = new SearchEngine(validate(guide, 2024).entries)
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp' }), ['C'])
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'kids' }), [])
+})
+
+test('explicit links and installed preferences take priority over the newest available year', () => {
+  const entry = (year: number) => ({
+    year,
+    bytes: 100,
+    sha: 'a'.repeat(64),
+    url: '/data/' + year + '.json',
+  })
+  const list = [entry(2027), entry(2017), entry(2025)]
+  assert.equal(openingYear(list, [], undefined, 0), 2027)
+  assert.equal(openingYear(list, [2017, 2025], 2017, 0), 2017)
+  assert.equal(openingYear(list, [2017], 2017, 2025), 2025)
+  assert.equal(openingYear(list, [2017, 2025], 2019, 2099), 2025)
+  assert.equal(editions(list, [entry(2028)])[0].year, 2028)
+  assert.equal(
+    editions(list, [{ ...entry(2029), url: 'https://example.com/data.json' }, null])[0].year,
+    2027,
+  )
+})
+
+test('hometown-only camp matches include multi-place listings and never duplicate other matches', () => {
+  const raw = fixture()
+  raw.camps[0].hometown = 'New York City and Ibiza'
+  raw.camps.push(
+    { uid: 'also', year: 2024, name: 'Seaside', hometown: 'Ibiza, Spain', description: 'From Ibiza' },
+    { uid: 'none', year: 2024, name: 'Ibiza Camp' },
+    { uid: 'tokyo', year: 2024, name: 'Quiet', hometown: 'Tokyo' },
+  )
+  const guide = JSON.parse(JSON.stringify(normalize(raw, 2024)))
+  const engine = new SearchEngine(validate(guide, 2024).entries)
+  for (const kind of ['all', 'camp'] as const) {
+    const find = (text: string) => engine.search({ ...initial, kind, text }).sort()
+    assert.deepEqual(find('iBiZa'), ['C', 'also', 'none'])
+    assert.deepEqual(find('york city'), ['C'])
+    assert.deepEqual(find('Japan'), [])
+  }
 })

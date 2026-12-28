@@ -14,9 +14,11 @@ export interface Entry {
   hometown?: string
   note?: string
   times?: Slot[]
+  program?: { total: number; counts: Record<string, number>; tags: string[] }
 }
 export interface City {
   year: number
+  toilets?: number[][] // x and y in feet, rotation in degrees
   radii: number[]
   names: string[]
   center: number
@@ -65,6 +67,13 @@ export function validate(data: Catalog, year: number) {
       data.lastDay - data.firstDay < day * 30 &&
       data.entries?.length,
   )
+  if (data.city.toilets !== undefined)
+    check(
+      Array.isArray(data.city.toilets) &&
+        data.city.toilets.every(
+          (row) => Array.isArray(row) && row.length === 3 && row.every(Number.isFinite),
+        ),
+    )
   const ids = new Set<string>()
   for (const entry of data.entries) {
     check(
@@ -74,6 +83,18 @@ export function validate(data: Catalog, year: number) {
         ['event', 'art', 'camp'].includes(entry.kind),
     )
     ids.add(entry.id)
+    if (entry.program !== undefined) {
+      const program = entry.program
+      check(entry.kind === 'camp' && program && program.counts && !Array.isArray(program.counts))
+      const counts = Object.values(program.counts)
+      check(
+        counts.length &&
+          counts.every((n) => Number.isSafeInteger(n) && n > 0) &&
+          counts.reduce((a, b) => a + b, 0) === program.total &&
+          Array.isArray(program.tags) &&
+          program.tags.every((t) => typeof t === 'string' && Object.hasOwn(program.counts, t)),
+      )
+    }
     if (entry.point) check(Number.isFinite(entry.point.x) && Number.isFinite(entry.point.y))
     if (entry.kind === 'event')
       check(

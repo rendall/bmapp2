@@ -14,25 +14,35 @@
     HardDrive,
     Info,
   } from '@lucide/svelte'
+  import About from './About.svelte'
   import Guide from './Guide.svelte'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
   import {
     openLibrary,
-    years,
     readCatalog,
     download,
     prepareOffline,
     problem,
     savedFor,
+    selectYear,
     toggle,
     type Favorite,
     type LibraryDB,
   } from './lib/storage.ts'
 
+  import bundled from './catalogs.generated.json'
+  import { editions, openingYear, publishedEditions } from './lib/editions.ts'
+
+  const shipped = editions(bundled, [])
+  let years = $state.raw(shipped)
+  let starting = $state(true)
+  const latest = $derived(years[0].year)
+  let selected = $state(shipped[0].year)
+  let deferred = $state(0)
+  let connected = $state(navigator.onLine)
   let db: LibraryDB
   let data = $state.raw<Catalog>()
   let saved = $state.raw(new Map<string, Favorite>())
-  let selected = $state(2017)
   let available = $state<number[]>([])
   let needsUpdate = $state(false)
   let offlineReady = $state(false)
@@ -46,6 +56,7 @@
   let justDownloaded = $state(false)
   let notice = $state('')
   let messageTimer: ReturnType<typeof setTimeout>
+  let about: About
   let manager: HTMLDialogElement
   let confirmDelete = $state<number>()
   let route = $state(location.hash)
@@ -54,6 +65,45 @@
   const yearFromRoute = () => Number(location.hash.split('/')[2])
   const ready = $derived(Boolean(data && offlineReady))
   let current = $derived(data?.year ?? selected)
+
+  const offer = $derived(data && !available.includes(latest) && latest > current && !itinerary && !id)
+  const status = $derived(
+    ready
+      ? 'Offline ready'
+      : shellError
+        ? 'Check setup'
+        : busy
+          ? 'Saving…'
+          : offlineReady
+            ? 'Downloads'
+            : 'Checking…',
+  )
+
+  async function checkForGuides() {
+    // The running app may still be served by last year's offline worker.
+    // Never block access to an installed guide on this network request.
+    if (!db || !connected) return
+    try {
+      const published = await publishedEditions()
+      // A newly announced year can be revised before the next app release.
+      // Keep bundled checksums pinned and refresh the discovered years.
+      const next = editions(editions(shipped, published), years)
+      if (
+        next.length === years.length &&
+        next.every((e, i) => e.sha === years[i].sha && e.bytes === years[i].bytes)
+      )
+        return
+      years = next
+      await db.put('preferences', next, 'editions')
+    } catch {
+      // The bundled index and previously saved guides remain usable.
+    }
+  }
+
+  function deferGuide() {
+    deferred = latest
+    void db.put('preferences', latest, 'deferred').catch(() => {})
+  }
 
   function flash(text: string) {
     notice = text
@@ -85,7 +135,7 @@
 
   $effect(() => {
     if (ready && justDownloaded) {
-      flash(current + ' downloaded. Safe to disconnect.')
+      flash(current + ' is ready offline.')
       justDownloaded = false
     }
   })
@@ -101,19 +151,30 @@
 
   async function start() {
     fatal = ''
+    starting = true
     void offline()
     try {
       db = await openLibrary()
       available = await db.getAllKeys('catalogs')
-      const preferred = yearFromRoute() || (await db.get('preferences', 'selected'))
-      if (preferred === 0 && !available.length) {
+      years = editions(bundled, await db.get('preferences', 'editions'))
+      const previous = await db.get('preferences', 'selected')
+      const preferred = typeof previous === 'number' ? previous : undefined
+      const skipped = await db.get('preferences', 'deferred')
+      deferred = typeof skipped === 'number' ? skipped : 0
+      const linked = yearFromRoute()
+      const check = checkForGuides()
+      if (!available.length || (linked && !years.some((e) => e.year === linked))) await check
+      if (linked && !available.length) deferred = latest
+      if (!linked && preferred === 0 && !available.length) {
         manage()
         return
       }
-      selected = years.find((e) => e.year === preferred)?.year ?? 2017
+      selected = openingYear(years, available, preferred, linked)
       await load(selected, false, true)
     } catch {
       fatal = 'Device storage is unavailable. Allow site data or use a regular browser window.'
+    } finally {
+      starting = false
     }
   }
   onMount(() => {
@@ -122,6 +183,8 @@
 
   async function load(year: number, refresh = false, keepRoute = false) {
     if (busy) return
+    justDownloaded = false
+    notice = ''
     percent = 0
     busy = year
     error = ''
@@ -134,13 +197,13 @@
       const fresh = !result
       if (!result) {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
-        result = await download(db, edition, signal, (p) => (percent = p))
+        result = await download(db, edition, years, signal, (p) => (percent = p))
         available = await db.getAllKeys('catalogs')
       } else if ((await db.get('preferences', 'selected')) !== year) {
         // A full device should still be able to read an installed guide.
-        await db
-          .put('preferences', year, 'selected')
-          .catch(() => flash('Year opened. Could not remember this selection on your device.'))
+        await selectYear(db, year).catch(() =>
+          flash('Year opened. Could not remember this selection on your device.'),
+        )
       }
       saved = await savedFor(db, year)
       selected = year
@@ -168,7 +231,7 @@
       failed = undefined
       if (data?.year === year) {
         data = undefined
-        await db.put('preferences', 0, 'selected')
+        await selectYear(db, 0)
         saved = new Map()
         needsUpdate = false
         history.replaceState({}, '', '/')
@@ -192,18 +255,40 @@
       flash('Could not save. ' + problem(err))
     }
   }
+  function getLatest() {
+    manage()
+    void load(latest)
+  }
   function manage() {
     confirmDelete = undefined
     manager.showModal()
   }
 </script>
 
-<svelte:window onpopstate={routeChanged} />
+<svelte:window
+  onpopstate={routeChanged}
+  ononline={() => {
+    connected = true
+    void checkForGuides()
+  }}
+  onoffline={() => (connected = false)}
+/>
 <header class="topbar">
-  <button class="brand" onclick={() => navigate(false)} aria-label="BMApp explore">
+  <button
+    class="brand"
+    onclick={() => about.show()}
+    aria-label="About BMApp"
+    title="About BMApp"
+    aria-haspopup="dialog"
+  >
     <img src="/mark.svg" alt="" />BMApp
   </button>
-  <button class="year" onclick={manage} aria-label={'Black Rock City ' + current + ', manage years'}>
+  <button
+    class="year"
+    disabled={starting && !busy}
+    onclick={manage}
+    aria-label={'Black Rock City ' + current + ', manage years'}
+  >
     <span>Black Rock City</span>
     {current}
     <ChevronDown size={16} />
@@ -217,16 +302,48 @@
   </nav>
   <button
     class={['status', { ready }]}
+    disabled={starting && !busy}
     onclick={manage}
-    aria-label={ready ? 'Offline ready. Manage downloads' : 'Manage downloads'}
-    title={ready ? 'Safe to disconnect. Manage downloads' : 'Manage downloads'}
+    aria-label={status + '. Manage downloads'}
+    title={status + ' · Offline guides'}
   >
-    {#if ready}<CloudCheck size={19} /><span>Offline ready</span>
-    {:else if shellError}<CloudOff size={19} /><span>Online only</span>
-    {:else}<Download size={18} /><span>{busy ? 'Downloading…' : 'Downloads'}</span>{/if}
+    {#if ready}<CloudCheck size={17} />
+    {:else if shellError}<CloudOff size={17} />
+    {:else}<Download size={17} />{/if}
+    <span>{status}</span>
   </button>
 </header>
 {#if data}
+  {#if shellError}
+    <button class="advisory problem" onclick={manage}>
+      <CloudOff size={17} />
+      <span>{current} saved · BMApp may need internet to reopen</span>
+      <strong>How to fix</strong>
+    </button>
+  {/if}
+  {#if offer && !busy}
+    <aside class="advisory" aria-label="New guide">
+      {#if deferred !== latest && connected}
+        <div>
+          <strong>The {latest} guide is available</strong>
+          <p>
+            Download it before you leave. {ready
+              ? current + ' is ready offline.'
+              : 'You’re viewing ' + current + '.'}
+          </p>
+        </div>
+        <div class="offer-actions">
+          <button class="primary" onclick={getLatest}><Download size={16} />Download {latest}</button>
+          <button onclick={deferGuide}>Keep using {current}</button>
+        </div>
+      {:else}
+        <span>{latest} isn’t downloaded{!connected ? ' · Connect to download' : ''}</span>
+        {#if connected}<button class="remind" onclick={getLatest}>Download {latest}</button>{/if}
+      {/if}
+    </aside>
+  {:else if busy}
+    <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
+  {/if}
   {#key data}
     <Guide
       catalog={data}
@@ -249,6 +366,7 @@
       <button class="primary" onclick={start}>Retry</button>
     {:else if busy}
       {@render progress()}
+    {:else if starting}<p>Checking available guides…</p>
     {:else}
       {@render failure()}
       <button class="primary" onclick={manage}>Manage years</button>
@@ -268,8 +386,13 @@
 {#snippet failure()}
   {#if error}
     <div class="failure" role="alert">
-      <strong>{failed} download failed</strong>
-      <p>{error} {data ? 'Your current guide and saved items are unchanged.' : ''}</p>
+      <strong>{failed ? failed + ' download failed' : 'Couldn’t remove this guide'}</strong>
+      <p>{error}</p>
+      {#if data}<p>
+          {current}
+          {ready ? 'is still ready offline' : 'is still open'}. Your saved items are unchanged.
+        </p>
+      {:else}<p>Connect to the internet to save this guide. Your saved items are unchanged.</p>{/if}
       {#if failed}<button class="outline" onclick={() => load(failed!, true, !data)}>
           Retry download
         </button>{/if}
@@ -284,17 +407,46 @@
   <div class="dialog-content">
     {#if ready}
       <h3 class="ok"><CloudCheck size={19} /> {current} is ready offline</h3>
-      <p>Safe to disconnect. This device has the app, map, schedule and search.</p>
+      <p>
+        BMApp and the {current} guide are saved on this device. To check, close the app and reopen it in airplane
+        mode with Wi-Fi off.
+      </p>
     {:else if shellError}
       <div role="alert" class="failure">
-        {shellError} <button class="outline" onclick={offline}>Retry offline setup</button>
+        <strong>BMApp may need internet to reopen</strong>
+        {#if data}
+          <p>Your {current} guide is saved. You can browse it now and keep saving favorites.</p>
+        {/if}
+        <p>
+          We couldn’t confirm the app itself will open offline. Stay online and retry. Wait for “Offline
+          ready” before you leave.
+        </p>
+        <button class="outline" onclick={offline}>Retry offline setup</button>
+        {#if data}<button class="keep" onclick={() => manager.close()}>Keep browsing</button>{/if}
+        <p>
+          If this keeps happening, try another connection or check back later for a site fix. Keep your
+          site data to protect saved items.
+        </p>
+        <details><summary>Technical details</summary>{shellError}</details>
       </div>
-    {:else if !offlineReady}<p>Stay online while the app files are saved.</p>
-    {:else}<p>Download a year to use this guide offline.</p>{/if}
-    {#if needsUpdate}<p>A new edition is available. Refresh {current} while online.</p>{/if}
+    {:else if !offlineReady}
+      <h3>Checking offline setup…</h3>
+      <p>
+        {data ? current + ' is saved. ' : ''}Stay online while we check that BMApp itself can reopen
+        without internet.
+      </p>
+    {:else}
+      <p>BMApp is saved. Download a year to use the guide offline.</p>
+    {/if}
+    {#if needsUpdate}
+      <p>A newer version of the {current} guide is available. Your saved items will stay.</p>
+      <button class="outline" disabled={!!busy} onclick={() => load(current, true)}>
+        Get updated guide
+      </button>
+    {/if}
     {#if busy}{@render progress()}{/if}
     {@render failure()}
-    {#each [...years].reverse() as edition}
+    {#each years as edition}
       {const y = $derived(edition.year)}
       {const installed = $derived(available.includes(y))}
       <div class="edition">
@@ -304,7 +456,7 @@
           <button onclick={() => (confirmDelete = undefined)}>Cancel</button>
           <button class="danger" onclick={() => remove(y)}>Remove guide</button>
         {:else}
-          <span>{(edition.bytes / 1e6).toFixed(1)} MB</span>
+          <span>{installed ? 'Saved' : (edition.bytes / 1e6).toFixed(1) + ' MB'}</span>
           {#if installed}
             {#if data?.year === y}<strong class="ok"><Check size={16} /> In use</strong>
             {:else}<button class="outline" disabled={!!busy} onclick={() => load(y)}>Open</button>{/if}
@@ -356,3 +508,5 @@
     <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>
 </dialog>
+
+<About bind:this={about} />

@@ -1,3 +1,4 @@
+import { matchesExperience, type Audience } from './experience.ts'
 import Fuse from 'fuse.js'
 import { active, type Entry, type Kind } from './catalog.ts'
 
@@ -5,10 +6,18 @@ export interface Filters {
   text: string
   kind: 'all' | Kind
   categories: string[]
+  audience: Audience
   at: number | null
   sort: 'discover' | 'name' | 'time'
 }
-export const initial: Filters = { text: '', kind: 'all', categories: [], at: null, sort: 'discover' }
+export const initial: Filters = {
+  text: '',
+  kind: 'all',
+  categories: [],
+  audience: 'all',
+  at: null,
+  sort: 'time',
+}
 export interface Query extends Filters {
   request: number
 }
@@ -56,11 +65,11 @@ export class SearchEngine {
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })
   }
-  search({ text, kind, categories, at, sort }: Filters) {
+  search({ text, kind, categories, audience, at, sort }: Filters) {
     const q = fold(text.trim())
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
-      (!categories.length || (e.kind === 'event' && categories.includes(e.category))) &&
+      matchesExperience(e, audience, categories) &&
       (at === null || e.times?.some((t) => active(t, at)))
     const matches: Entry[] = []
     if (q) {

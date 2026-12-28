@@ -1,3 +1,4 @@
+import facilities from './toilets.json' with { type: 'json' }
 import type { City } from '../src/lib/catalog.ts'
 // Feet, in street order from Esplanade outwards. 2017 uses the mapCSV in BMApp
 // d45d4d1. Other measurements from iBurnApp/iBurn-Data data/YYYY/layouts/layout.json (2015 uses geo/).
@@ -83,6 +84,7 @@ export function cityFor(year: number): City {
   if (year === 2017) plazas.push([12, radii[2]])
   return {
     year,
+    toilets: facilities[String(year) as keyof typeof facilities] ?? [],
     outer,
     center,
     rod,

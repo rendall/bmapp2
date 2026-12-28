@@ -16,13 +16,15 @@ const mime: Record<string, string> = {
 }
 
 export async function serve({ injectComment = false } = {}) {
-  const state = { failure: '', count: 0 }
+  const state = { failure: '', count: 0, published: new Map<string, Buffer>() }
   const server = createServer(async (req, res) => {
     const path = new URL(req.url!, 'http://localhost').pathname
     const file = path === '/' ? '/index.html' : path
     try {
       if (!mime[extname(file)]) throw new Error('Unknown file')
-      const data = await readFile('dist' + file)
+      const data = state.published.has(file)
+        ? Buffer.from(state.published.get(file)!)
+        : await readFile('dist' + file)
       res.setHeader('content-type', mime[extname(file)])
       res.setHeader('Cache-Control', 'no-store')
       if (file === '/index.html' && injectComment) {
@@ -39,7 +41,7 @@ export async function serve({ injectComment = false } = {}) {
         )
         return
       }
-      if (path.startsWith('/data/')) {
+      if (path.startsWith('/data/') && path !== '/data/guides.json') {
         state.count++
         if (state.failure === 'missing') throw new Error('Not found')
         if (state.failure === 'corrupt') data[42] ^= 1
