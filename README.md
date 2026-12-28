@@ -2,7 +2,7 @@
 
 An offline, interactive guide to Black Rock City's events, theme camps and art. Designed to be used on-playa with no internet access. Plan an itinerary in advance or find something fun now and nearby. 
 
-[Phone](docs/phone.png) · [Experience Filters](docs/filters.png) · [Camp details](docs/camp.png) · [Event and venue](docs/details.png) · [Saved itinerary](docs/saved.png) · [Desktop](docs/desktop.png) · [Verification](CHECKLIST.md)
+[Phone](docs/phone.png) · [Experience Filters](docs/filters.png) · [Camp details](docs/camp.png) · [Event and venue](docs/details.png) · [Saved itinerary](docs/saved.png) · [Desktop](docs/desktop.png) · [Verification](CHECKLIST.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [License](#license)
 
 ![Black Rock City 2025 on desktop](docs/desktop.png)
 
@@ -93,6 +93,14 @@ The static form in [public/feedback/index.html](public/feedback/index.html) is c
 
 ## Sources
 
-The [dataset archive](https://innovate.burningman.org/dataset/json-archive-2015-2023/) is subject to the [Burning Man API and dataset terms](https://innovate.burningman.org/terms-of-service-for-burning-man-apis-and-datasets/). The repository’s MIT license covers the application code. See [the evidence and commands](CHECKLIST.md) for what has been tested.
+See the [Burning Man dataset archive](https://innovate.burningman.org/dataset/json-archive-2015-2023/) for the historical guides and [the evidence and commands](CHECKLIST.md) for what has been tested.
+
+## License
+
+BMApp is distributed under the [MIT License](LICENSE).
+
+This application uses event data provided by Burning Man Project. In keeping with the principles of Gifting and Decommodification, Burning Man's [Terms of Service for APIs and Datasets](https://innovate.burningman.org/terms-of-service-for-burning-man-apis-and-datasets/) require that applications using this data be made available free of charge and prohibit its commercial exploitation.
+
+The MIT License applies to the software. It does not extend to the Burning Man datasets.
 
 This app is not affiliated, endorsed, or verified by Burning Man Project.
