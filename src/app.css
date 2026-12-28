@@ -840,11 +840,6 @@ dialog::backdrop {
   width: 100%;
   height: 100%;
 }
-.sky {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
 .cartography {
   isolation: isolate;
   background: radial-gradient(ellipse at 50% 49%, #fff5de 4%, #f8eaca 80%);
