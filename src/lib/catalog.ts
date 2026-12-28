@@ -1,0 +1,85 @@
+export type Kind = 'event' | 'camp' | 'art'
+export type Point = { x: number; y: number }
+export type Slot = { start: number; end: number }
+export interface Entry {
+  id: string
+  kind: Kind
+  name: string
+  description: string
+  category: string
+  address: string
+  point?: Point
+  venue?: string
+  artist?: string
+  hometown?: string
+  note?: string
+  times?: Slot[]
+}
+export interface City {
+  year: number
+  radii: number[]
+  names: string[]
+  center: number
+  outer: number
+  rod: number
+  quarter: number
+  plazas: [number, number][]
+}
+export interface Catalog {
+  version: 1
+  year: number
+  city: City
+  entries: Entry[]
+  firstDay: number
+  lastDay: number
+}
+
+export const zone = 'America/Los_Angeles'
+export const day = 86_400_000
+export const quarter = 900_000
+const fmt = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: zone, ...options }).format
+export const shortDate = fmt({ month: 'short', day: 'numeric' })
+export const weekday = fmt({ weekday: 'short' })
+export const fullDay = fmt({ weekday: 'long', month: 'short', day: 'numeric' })
+export const clock = fmt({ hour: 'numeric', minute: '2-digit', hour12: true })
+export const active = (slot: Slot, at: number) => slot.start <= at && at < slot.end
+export const span = (slot: Slot) =>
+  clock(slot.start) +
+  ' – ' +
+  (shortDate(slot.start) === shortDate(slot.end) ? '' : weekday(slot.end) + ' ') +
+  clock(slot.end)
+export const bookmarkId = (id: string, start?: number) => JSON.stringify([id, start])
+
+export function validate(data: Catalog, year: number) {
+  function check(valid: unknown) {
+    if (!valid) throw new Error('Invalid catalog. Download a fresh copy.')
+  }
+  check(
+    data?.version === 1 &&
+      data.year === year &&
+      data.city?.year === year &&
+      data.city.radii?.length > 0 &&
+      data.city.radii.every((r, i, a) => Number.isFinite(r) && r > (a[i - 1] ?? 0)) &&
+      data.firstDay <= data.lastDay &&
+      data.lastDay - data.firstDay < day * 30 &&
+      data.entries?.length,
+  )
+  const ids = new Set<string>()
+  for (const entry of data.entries) {
+    check(
+      entry.id &&
+        !ids.has(entry.id) &&
+        entry.name?.trim() &&
+        ['event', 'art', 'camp'].includes(entry.kind),
+    )
+    ids.add(entry.id)
+    if (entry.point) check(Number.isFinite(entry.point.x) && Number.isFinite(entry.point.y))
+    if (entry.kind === 'event')
+      check(
+        entry.times?.every((t) => Number.isFinite(t.start) && Number.isFinite(t.end) && t.end > t.start),
+      )
+  }
+  check(data.entries.every((e) => !e.venue || ids.has(e.venue)))
+  return data
+}
