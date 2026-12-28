@@ -627,3 +627,66 @@ test('2019 hometown searches find their camps in All and Camps online and after 
     await site.stop()
   }
 })
+
+for (const phone of [false, true]) {
+  test(
+    'About BMApp preserves Explore and Saved offline on ' + (phone ? 'phone' : 'desktop'),
+    async ({ browser }) => {
+      const site = await serve()
+      const context = await browser.newContext({
+        hasTouch: phone,
+        isMobile: phone,
+        viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 900 },
+        permissions: ['clipboard-read', 'clipboard-write'],
+      })
+      const page = await context.newPage()
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      const about = page.getByRole('dialog', { name: 'About BMApp' })
+      const repo = 'https://github.com/rendall/bmapp2'
+      async function readAbout() {
+        if (phone) await button('About BMApp').tap()
+        else await button('About BMApp').press('Enter')
+        await expect(about).toContainText('Created by XO')
+        await expect(about).toContainText('open source')
+        await expect(about).toContainText('not affiliated')
+        await expect(about.getByRole('link', { name: /Explore the code/ })).toHaveAttribute('href', repo)
+        await expect(about.getByLabel('Repository address', { exact: true })).toHaveValue(repo)
+        await button('Copy repository address').click()
+        await expect(about.getByRole('status')).toHaveText('Address copied')
+        await expect(page.evaluate(() => navigator.clipboard.readText())).resolves.toBe(repo)
+        if (phone) await button('Close About').tap()
+        else await page.keyboard.press('Escape')
+        await expect(about).toBeHidden()
+      }
+      try {
+        await page.goto(site.origin)
+        await expect(ready(page)).toBeVisible()
+        await site.stop()
+        await context.setOffline(true)
+        await page.reload()
+        await expect(ready(page)).toBeVisible()
+        await search(page).fill('food')
+        await expect(list(page).locator('.result-info').first()).toBeVisible()
+        await list(page).evaluate((el) => (el.scrollTop = 280))
+        await expect.poll(() => list(page).evaluate((el) => el.scrollTop)).toBe(280)
+        await button('Zoom in').click()
+        const zoomed = await mapView(page)
+        await readAbout()
+        await expect(search(page)).toHaveValue('food')
+        expect(await list(page).evaluate((el) => el.scrollTop)).toBe(280)
+        expect(await mapView(page)).toBe(zoomed)
+        await button('Saved').click()
+        const path = page.url()
+        await readAbout()
+        expect(page.url()).toBe(path)
+        await expect(page.getByRole('heading', { name: 'My itinerary' })).toBeVisible()
+        await button('Explore').click()
+        await expect(search(page)).toHaveValue('food')
+        await expect(button('Black Rock City 2025, manage years')).toBeVisible()
+      } finally {
+        await context.close()
+        await site.stop()
+      }
+    },
+  )
+}

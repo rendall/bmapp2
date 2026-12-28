@@ -14,6 +14,7 @@
     HardDrive,
     Info,
   } from '@lucide/svelte'
+  import About from './About.svelte'
   import Guide from './Guide.svelte'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
   import {
@@ -55,6 +56,7 @@
   let justDownloaded = $state(false)
   let notice = $state('')
   let messageTimer: ReturnType<typeof setTimeout>
+  let about: About
   let manager: HTMLDialogElement
   let confirmDelete = $state<number>()
   let route = $state(location.hash)
@@ -272,7 +274,13 @@
   onoffline={() => (connected = false)}
 />
 <header class="topbar">
-  <button class="brand" onclick={() => navigate(false)} aria-label="BMApp explore">
+  <button
+    class="brand"
+    onclick={() => about.show()}
+    aria-label="About BMApp"
+    title="About BMApp"
+    aria-haspopup="dialog"
+  >
     <img src="/mark.svg" alt="" />BMApp
   </button>
   <button
@@ -500,3 +508,5 @@
     <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>
 </dialog>
+
+<About bind:this={about} />

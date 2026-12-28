@@ -22,6 +22,10 @@ Serve `dist/` at the root of an HTTPS origin or on loopback. Opening HTML as a f
 
 ## Take a quick tour
 
+Tap the BMApp logo to open [About BMApp](docs/about.png). You can copy the repository address while offline and open GitHub later. Close the dialog to resume browsing.
+
+Search **All** or **Camps** by the hometown as listed. In 2019, try **Helsinki** for Steam of Life or **Ibiza** for Diver UP Camp. A country name matches only if the listing includes that text.
+
 Try **Camps → Experience Filters → Kid-friendly**. Open Black Rock Cinemas to see the breakdown of its program. Switch to Events and Art with the same choices. See [the classification rules and counts for every year](docs/experience.md).
 
 For the original BMApp example, clear the experience filters, tap the year and download 2017. Select Discover.
