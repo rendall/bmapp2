@@ -1,0 +1,44 @@
+// version and assets come from the finished build. Each version installs in
+// isolation and waits for existing windows to close before retiring old files.
+async function installShell() {
+  const cache = await caches.open(version)
+  await cache.addAll(
+    assets.map(({ url, integrity }) => new Request(url, { integrity, cache: 'reload' })),
+  )
+}
+self.addEventListener('install', (event) => event.waitUntil(installShell()))
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith('bmapp-') && key !== version) await caches.delete(key)
+      await self.clients.claim()
+    })(),
+  ),
+)
+self.addEventListener('message', (event) => {
+  if (event.data === 'verify')
+    event.waitUntil(
+      (async () => {
+        try {
+          const cache = await caches.open(version)
+          const keys = new Set((await cache.keys()).map((key) => new URL(key.url).pathname))
+          if (!assets.every((asset) => keys.has(asset.url))) await installShell()
+          event.ports[0].postMessage(true)
+        } catch {
+          event.ports[0].postMessage(false)
+        }
+      })(),
+    )
+})
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/data/'))
+    return
+  const key = request.mode === 'navigate' ? '/index.html' : url.pathname
+  if (!assets.some((a) => a.url === key)) return
+  event.respondWith(
+    caches.open(version).then(async (cache) => (await cache.match(key)) || fetch(request)),
+  )
+})

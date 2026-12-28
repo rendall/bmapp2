@@ -1,0 +1,455 @@
+<script lang="ts">
+  import { Plus, Minus, LocateFixed, Layers, X, Check } from '@lucide/svelte'
+  import type { City, Entry, Point } from './lib/catalog.ts'
+  import { polar, street, plazaRadius } from './lib/geometry.ts'
+  import { kinds } from './lib/kinds.ts'
+  import Horizon from './Horizon.svelte'
+
+  let {
+    city,
+    pins,
+    selected,
+    hovered,
+    open,
+    highlight,
+    id,
+    entries,
+  }: {
+    city: City
+    pins: Entry[]
+    selected?: Entry
+    hovered: string
+    open: (e: Entry) => void
+    highlight: (id: string) => void
+    id?: string
+    entries: Map<string, Entry>
+  } = $props()
+  let width = $state(0),
+    height = $state(0)
+  let small = $derived(width < 600 || height < 480)
+  let showLabels = $state(true),
+    showPins = $state(true),
+    showLayers = $state(false)
+  let group = $state.raw<Entry[]>([])
+  let outer = $derived(city.radii.at(-1)!)
+  let top = $derived(height * (small ? 0.22 : 0.18) + 12)
+  let bottom = $derived(height - (small ? 65 : 136))
+  let base = $derived(
+    Math.max(
+      0.001,
+      Math.min((width - (small ? 76 : 125)) / (outer * 2), (bottom - top) / (outer * 1.5)),
+    ),
+  )
+  let origin = $derived({ x: width / 2, y: (top + bottom) / 2 - outer * 0.25 * base })
+  type View = { x: number; y: number; zoom: number }
+  const home = { x: 0, y: 0, zoom: 1 }
+  let main = $state({ ...home })
+  let detail = $state({ ...home })
+  let view = $derived(id ? detail : main)
+  let scale = $derived(base * view.zoom)
+  let cx = $derived(origin.x - view.x * scale)
+  let cy = $derived(origin.y - view.y * scale)
+  let frame: HTMLDivElement
+  let temple = $derived(
+    Array.from(entries.values()).find((e) => e.kind === 'art' && e.name === 'The Temple' && e.point),
+  )
+  let spacing = $derived([50, 100, 200, 500, 1000, 2000].filter((n) => n * scale < 100).at(-1) ?? 50)
+  function recenter() {
+    const p = selected?.point
+    if (id) detail = p ? { x: p.x, y: p.y - outer * 0.15, zoom: 2.4 } : { ...home }
+    else main = { ...home }
+  }
+  $effect(() => {
+    if (id) {
+      recenter()
+      showLayers = false
+    }
+    group = []
+  })
+  function update(v: View) {
+    const limit = city.outer
+    v.x = Math.max(-limit, Math.min(limit, v.x))
+    v.y = Math.max(-limit, Math.min(limit, v.y))
+    if (id) detail = v
+    else main = v
+    group = []
+  }
+  function zoom(factor: number, x = origin.x, y = origin.y) {
+    const z = Math.min(12, Math.max(0.55, view.zoom * factor))
+    const delta = 1 / scale - 1 / (base * z)
+    update({ x: view.x + (x - origin.x) * delta, y: view.y + (y - origin.y) * delta, zoom: z })
+  }
+  const pointers = new Map<number, Point>()
+  function down(e: PointerEvent) {
+    if (e.button !== 0) return
+    frame.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    group = []
+    showLayers = false
+  }
+  function move(e: PointerEvent) {
+    const old = pointers.get(e.pointerId)
+    if (!old) return
+    const other = [...pointers.values()].find((p) => p !== old)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (other) {
+      const rect = frame.getBoundingClientRect()
+      const before = Math.hypot(old.x - other.x, old.y - other.y)
+      if (before > 0)
+        zoom(
+          Math.hypot(e.clientX - other.x, e.clientY - other.y) / before,
+          (old.x + other.x) / 2 - rect.x,
+          (old.y + other.y) / 2 - rect.y,
+        )
+    }
+    const divisor = scale * (other ? 2 : 1)
+    update({
+      x: view.x + (old.x - e.clientX) / divisor,
+      y: view.y + (old.y - e.clientY) / divisor,
+      zoom: view.zoom,
+    })
+  }
+  function up(e: PointerEvent) {
+    pointers.delete(e.pointerId)
+  }
+  function keyboard(e: KeyboardEvent) {
+    const arrows: Record<string, number[]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }
+    const dir = arrows[e.key]
+    if (dir)
+      update({ x: view.x + (dir[0] * 50) / scale, y: view.y + (dir[1] * 50) / scale, zoom: view.zoom })
+    else if (e.key === '+' || e.key === '=') zoom(1.35)
+    else if (e.key === '-') zoom(1 / 1.35)
+    else if (e.key === 'Home') recenter()
+    else return
+    e.preventDefault()
+  }
+  function wheel(e: WheelEvent) {
+    e.preventDefault()
+    const rect = frame.getBoundingClientRect()
+    zoom(
+      Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.003),
+      e.clientX - rect.x,
+      e.clientY - rect.y,
+    )
+  }
+  function xy(h: number, r: number) {
+    const { x, y } = polar(h, r)
+    return x + ' ' + y
+  }
+  function arc(r: number, start = 2, end = 10) {
+    return (
+      'M' + xy(start, r) + ' A' + r + ' ' + r + ' 0 ' + (end - start > 6 ? 1 : 0) + ' 1 ' + xy(end, r)
+    )
+  }
+  function ring(i: number, r: number) {
+    if (i === 6 && city.year < 2022)
+      return [
+        [2.5, 3.5],
+        [4, 5],
+        [7, 8],
+        [8.5, 9.5],
+      ]
+        .map(([a, b]) => arc(r, a, b))
+        .join(' ')
+    if (!i && city.year >= 2024) return arc(r, 2, 5.75) + ' ' + arc(r, 6.23, 10)
+    return arc(r)
+  }
+  const hours = Array.from({ length: 17 }, (_, i) => i / 2 + 2)
+  const quarters = Array.from({ length: 16 }, (_, i) => i / 2 + 2.25)
+  let clusters = $derived.by(() => {
+    const groups: { x: number; y: number; items: Entry[] }[] = []
+    for (const entry of pins) {
+      if (!entry.point) continue
+      const x = cx + entry.point.x * scale,
+        y = cy + entry.point.y * scale
+      const near = groups.find((g) => Math.hypot(x - g.x, y - g.y) < (small ? 28 : 36))
+      if (near) near.items.push(entry)
+      else groups.push({ x, y, items: [entry] })
+    }
+    return groups
+  })
+  let nearMan = $derived(
+    showPins &&
+      clusters.some((c) => Math.abs(c.x - cx) < (small ? 36 : 50) && c.y > cy + 8 && c.y < cy + 80),
+  )
+  let overlaps = $derived(group.length > 0 && group.every((e) => pins.includes(e)))
+</script>
+
+<div class="cartography" bind:clientWidth={width} bind:clientHeight={height}>
+  <div class="sky" style:opacity={Math.max(0, 1 - (view.zoom - 1) * 3)}><Horizon /></div>
+  <svg class="contours" aria-hidden="true" viewBox="0 0 1000 800" preserveAspectRatio="none">
+    {#each [0, 1] as side}
+      <g transform={side ? 'translate(1000 30) scale(-1 1)' : ''}>
+        {#each Array(12) as _, i}
+          <path
+            transform={'translate(' + -i * 10 + ',' + i * 4 + ')'}
+            d={side
+              ? 'M-10 180 Q130 200 138 260 T88 352 Q75 396 95 450 T22 608 T145 710 L372 880'
+              : 'M-40 115 Q20 148 67 156 T149 260 Q99 291 115 358 T72 483 Q5 521 48 597 T131 670 Q210 677 224 735 T400 859'}
+          />
+        {/each}
+      </g>
+    {/each}
+  </svg>
+  <div class="texture"></div>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (keyboard-operable interactive map) -->
+  <div
+    class="frame"
+    role="application"
+    aria-label="City map. Arrow keys pan, plus and minus zoom, Home resets."
+    tabindex="0"
+    bind:this={frame}
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointercancel={up}
+    onlostpointercapture={up}
+    onkeydown={keyboard}
+    onwheel={wheel}
+    ondblclick={(e) => zoom(1.6, e.offsetX, e.offsetY)}
+  >
+    <svg width="100%" height="100%" class="streets" aria-hidden="true">
+      <g transform={'translate(' + cx + ' ' + cy + ') scale(' + scale + ')'}>
+        <path
+          class="fence"
+          style:opacity={view.zoom < 1 || view.y < 0 ? 0.65 : 0.26}
+          d={'M' + Array.from({ length: 5 }, (_, i) => xy(i * 2.4, city.outer)).join(' L') + 'Z'}
+        />
+        <path
+          class="blocks"
+          d={arc(outer) + ' L' + xy(10, 2500) + ' A2500 2500 0 1 0 ' + xy(2, 2500) + 'Z'}
+        />
+        <g class="roads" stroke-width={Math.max(1 / scale, 21)}>
+          {#each city.radii as r, i}
+            <path
+              d={ring(i, r)}
+              class={{ major: i === 0 || i === city.radii.length - 1 }}
+              stroke-width={i === 0 || i === city.radii.length - 1 ? Math.max(2 / scale, 42) : undefined}
+            />
+          {/each}
+          {#each hours as h}
+            <path
+              d={'M' +
+                xy(h, 2500) +
+                ' L' +
+                xy(
+                  h,
+                  h === 6
+                    ? city.outer * Math.cos(Math.PI / 5)
+                    : h === 5.5 || h === 6.5
+                      ? city.year === 2017
+                        ? outer + 750
+                        : 6330
+                      : outer,
+                )}
+              stroke-width={h % 1 === 0 ? Math.max(1.55 / scale, 32) : undefined}
+            />
+          {/each}
+          {#each quarters as h}
+            <path d={'M' + xy(h, city.quarter) + ' L' + xy(h, outer)} />
+          {/each}
+          <path d={'M' + xy(5, outer) + ' L' + xy(4.8, city.outer)} />
+          <path
+            class="promenade"
+            d={'M-2500 0H2500M0 -' + (city.year === 2017 ? 3180 : 2500) + 'V2500'}
+          />
+          {#each city.plazas as [hour, radius]}
+            {const p = $derived(polar(hour, radius))}
+            <circle cx={p.x} cy={p.y} r={plazaRadius(city, radius)} />
+          {/each}
+          {#if city.rod}
+            <circle cx="0" cy={city.center} r={city.rod} fill="#edd4ae" />
+          {/if}
+          <circle cx="0" cy={city.center} r={city.year <= 2018 ? 330 : 320} />
+          <circle cx="0" cy={city.center} r="104" fill="#a16b46" />
+          <circle r="280" />
+        </g>
+        {#if showLabels}
+          <g class="labels" font-size={(small ? 11 : 14) / scale}>
+            {#each hours as h}
+              {const pos = $derived(polar(h, outer + (small ? 16 : 24) / scale))}
+              {#if !small || h % 1 === 0 || view.zoom > 1.3}
+                <text x={pos.x} y={pos.y} class={{ half: h % 1 !== 0 }}>
+                  {Math.floor(h)}:{h % 1 === 0 ? '00' : '30'}
+                </text>
+              {/if}
+            {/each}
+            {#each [2, 10] as h}
+              <g
+                transform={'rotate(' + (h === 2 ? -30 : 30) + ')'}
+                font-size={(small ? 10 : 12) / scale}
+              >
+                {#each city.radii as r, i}
+                  {#if i > 0 && (240 * scale > 12 || i % 2 === 1)}
+                    <text x={h === 2 ? r : -r} y={-11 / scale} class="letter">{street(i)}</text>
+                  {/if}
+                {/each}
+              </g>
+            {/each}
+            {#if scale > 0.037}
+              {#each [3.9, 8.1] as h}
+                {const p = $derived(polar(h, 2500 - 11 / scale))}
+                <text
+                  x={p.x}
+                  y={p.y}
+                  class="esplanade"
+                  font-size={Math.min(11, 175 * scale) / scale}
+                  transform={'rotate(' + (h * 30 - 180) + ' ' + p.x + ' ' + p.y + ')'}
+                >
+                  ESPLANADE
+                </text>
+              {/each}
+            {/if}
+            {#if view.zoom > 1.75 && scale > 0.044}
+              {#each [3.3, 4.8, 7.2, 8.7] as h}
+                {#each city.radii.slice(1) as r, i}
+                  {const p = $derived(polar(h, r))}
+                  <text
+                    x={p.x}
+                    y={p.y}
+                    font-size={12 / scale}
+                    class="letter"
+                    transform={'rotate(' + (h * 30 - 180) + ' ' + p.x + ' ' + p.y + ')'}
+                  >
+                    {(i + 1) % 2 || scale > 0.09 ? city.names[i + 1] : street(i + 1)}
+                  </text>
+                {/each}
+              {/each}
+              {#each quarters as h}
+                {const p = $derived(polar(h, outer + 20 / scale))}
+                <text x={p.x} y={p.y} class="half">{Math.floor(h)}:{h % 1 === 0.25 ? '15' : '45'}</text>
+              {/each}
+            {/if}
+          </g>
+        {/if}
+      </g>
+    </svg>
+  </div>
+  {#if showLabels}
+    <div class="landmark man" style:left={cx + 'px'} style:top={cy + 'px'}>
+      <img src="/mark.svg" alt="" width={small ? 23 : 34} />{#if !nearMan}The Man{/if}
+    </div>
+    {#if temple?.point}
+      <button
+        class="landmark temple"
+        style:left={cx + temple.point.x * scale + 'px'}
+        style:top={cy + temple.point.y * scale + 'px'}
+        onclick={() => open(temple!)}
+      >
+        <svg width={small ? 21 : 28} viewBox="0 0 30 23" fill="currentColor">
+          <path
+            d="M1 22v-2h28v2zm3-3v-6h3v6zm6 0v-6h3v6zm7 0v-6h3v6zm6 0v-6h3v6zM1 12l8-5h12l8 5zM6 6l9-5 9 5Z"
+          />
+        </svg>The Temple
+      </button>
+    {/if}
+    <span class="landmark center" style:left={cx + 'px'} style:top={cy + city.center * scale + 'px'}>
+      Center Camp
+    </span>
+  {/if}
+  {#if showPins || id}
+    {#each clusters as cluster (cluster.items[0].id)}
+      {const first = $derived(cluster.items[0])}
+      {const Icon = $derived(kinds[first.kind].icon)}
+      {const multi = $derived(cluster.items.length > 1)}
+      <button
+        class={['pin', first.kind, { hot: cluster.items.some((e) => e.id === hovered) }]}
+        aria-label={multi ? cluster.items.length + ' nearby results' : 'Map: ' + first.name}
+        style:left={cluster.x + 'px'}
+        style:top={cluster.y + 'px'}
+        title={cluster.items.map((e) => e.name).join(' · ')}
+        onpointerenter={() => highlight(first.id)}
+        onpointerleave={() => highlight('')}
+        onclick={() => {
+          if (multi) group = cluster.items
+          else if (!id) open(first)
+          else zoom(1.35, cluster.x, cluster.y)
+        }}
+      >
+        <span>
+          {#if multi}<b>{cluster.items.length}</b>{:else}<Icon
+              size={small ? 15 : 19}
+              strokeWidth={2.25}
+            />{/if}
+        </span>
+      </button>
+    {/each}
+  {/if}
+  <div class="compass" aria-hidden="true">
+    <span>N</span>
+    <svg viewBox="0 0 44 44" width="100%">
+      <circle cx="22" cy="22" r="15" stroke="currentColor" fill="#fff4dd" fill-opacity=".72" />
+      <path d="M22 0L28 22L22 44L16 22Z" fill="#39342d" />
+      <path d="M22 0L28 22H16Z" fill="#e2572b" /><path
+        d="M22 0L22 44L16 22Z"
+        fill="#fff7e2"
+        fill-opacity=".4"
+      />
+    </svg>
+  </div>
+  <div class="maptools">
+    <button
+      class="map-button"
+      aria-label="Map layers"
+      title="Map layers"
+      aria-expanded={showLayers}
+      onclick={() => (showLayers = !showLayers)}
+    >
+      <Layers size={20} />
+    </button>
+    {#if showLayers}
+      <div class="layers">
+        <button onclick={() => (showLabels = !showLabels)} aria-pressed={showLabels}>
+          Labels {#if showLabels}<Check size={16} />{/if}
+        </button>
+        <button onclick={() => (showPins = !showPins)} aria-pressed={showPins}>
+          Result pins {#if showPins}<Check size={16} />{/if}
+        </button>
+      </div>
+    {/if}
+    <div class="zooms">
+      <button
+        class="map-button"
+        aria-label="Zoom in"
+        disabled={view.zoom >= 12}
+        onclick={() => zoom(1.4)}
+      >
+        <Plus size={21} />
+      </button>
+      <button
+        class="map-button"
+        aria-label="Zoom out"
+        disabled={view.zoom <= 0.55}
+        onclick={() => zoom(1 / 1.4)}
+      >
+        <Minus size={21} />
+      </button>
+    </div>
+    <button class="map-button" aria-label="Reset map" title="Reset map" onclick={recenter}>
+      <LocateFixed size={21} />
+    </button>
+  </div>
+  <span class="scale" style:width={spacing * scale + 'px'}>{spacing.toLocaleString('en-US')} ft</span>
+  {#if overlaps}
+    <div class="cluster">
+      <button class="icon" aria-label="Close nearby results" onclick={() => (group = [])}>
+        <X size={18} />
+      </button>
+      <h3>Nearby results</h3>
+      {#each group as entry}<button
+          class="link-row"
+          onclick={() => {
+            group = []
+            open(entry)
+          }}
+        >
+          {entry.name}
+        </button>{/each}
+    </div>
+  {/if}
+</div>

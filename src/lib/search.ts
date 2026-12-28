@@ -28,7 +28,7 @@ function discover(entries: Entry[]) {
   const rank = (e: Entry) =>
     !e.point
       ? 2
-      : e.name.length > 30 ||
+      : e.name.length > 28 ||
           !e.description ||
           e.name.toUpperCase() === e.name ||
           (e.times && !e.times.length)
