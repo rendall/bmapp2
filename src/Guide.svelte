@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
+  import { onMount, tick, untrack, type Snippet } from 'svelte'
   import {
     Search,
+    Check,
     SlidersHorizontal,
     MapPin,
     Bookmark,
@@ -39,6 +41,7 @@
 
   let {
     catalog,
+    header,
     controlsHidden = $bindable(),
     saved,
     save,
@@ -50,6 +53,7 @@
     close,
   }: {
     catalog: Catalog
+    header: Snippet<[toolbar?: Snippet]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
     save: (entry: Entry, slot?: Slot) => void
@@ -96,6 +100,16 @@
   let focus = $state('')
   let layout = $state<'split' | 'map' | 'list'>('split')
   let minimal = $derived(controlsHidden && layout === 'split' && !id && !itinerary)
+  // The same tools live in the header or sidebar, never both.
+  const landscape = new MediaQuery(
+    '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
+  )
+  const compact = $derived(landscape.current && !id && !itinerary && layout !== 'map')
+  let editing = $state(false)
+  let searchButton = $state<HTMLButtonElement>()
+  $effect(() => {
+    if (!compact || minimal) editing = false
+  })
   let hovered = $state('')
   let listSize = $state(0)
   $effect(() => {
@@ -217,6 +231,18 @@
   function setTime(at: number | null) {
     change({ at, kind: at === null ? 'all' : 'event' })
   }
+  function showSearch() {
+    controlsHidden = false
+    if (layout === 'map') layout = 'split'
+    editing = landscape.current
+    void tick().then(() => input.focus())
+  }
+  function finishSearch() {
+    if (editing) {
+      editing = false
+      void tick().then(() => searchButton?.focus({ preventScroll: true }))
+    } else input.blur()
+  }
   function key(e: KeyboardEvent) {
     if (
       e.key === '/' &&
@@ -226,12 +252,11 @@
       !document.querySelector('dialog[open]')
     ) {
       e.preventDefault()
-      controlsHidden = false
-      if (layout === 'map') layout = 'split'
-      void tick().then(() => input.focus())
+      showSearch()
     }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
-      if (id) back()
+      if (editing) finishSearch()
+      else if (id) back()
       else controlsHidden = false
     }
   }
@@ -242,119 +267,168 @@
 </script>
 
 <svelte:window onkeydown={key} />
+{#snippet grip()}
+  <div class="grip">
+    <button
+      aria-label={layout === 'list' ? 'Show map' : 'Expand list'}
+      title={layout === 'list' ? 'Show map' : 'Expand list'}
+      onpointerdown={gripStart}
+      onpointerup={gripEnd}
+      onclick={expandList}
+    >
+      <span></span>
+      {#if layout === 'list'}<Minimize2 size={17} />{:else}<PanelRightClose size={18} />{/if}
+    </button>
+  </div>
+{/snippet}
+{#snippet tools()}
+  <div class="tools">
+    {#if compact && !editing}
+      <button
+        class={['open-search', { on: !!filters.text }]}
+        aria-label="Search"
+        title={filters.text ? 'Search · ' + filters.text : 'Search'}
+        bind:this={searchButton}
+        onclick={showSearch}
+      >
+        <Search size={18} />{#if filters.text}<span>{filters.text}</span>{/if}
+      </button>
+    {/if}
+    <div
+      class="searchbox"
+      onfocusout={(e) => {
+        if (editing && !e.currentTarget.contains(e.relatedTarget as Node | null)) editing = false
+      }}
+    >
+      <label>
+        <Search size={21} /><input
+          aria-label="Search events, camps, art"
+          placeholder="Search events, camps, art…"
+          type="search"
+          enterkeyhint="search"
+          bind:this={input}
+          value={filters.text}
+          oninput={(e) => change({ text: e.currentTarget.value })}
+          onkeydown={(e) => {
+            if (e.key === 'Enter' && !e.isComposing) {
+              e.preventDefault()
+              finishSearch()
+            }
+          }}
+        />
+      </label>
+      {#if filters.text}<button
+          class="icon"
+          aria-label="Clear search"
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={() => {
+            change({ text: '' })
+            input.focus()
+          }}
+        >
+          <X size={18} />
+        </button>{:else}<kbd>/</kbd>{/if}
+      {#if editing}
+        <button
+          class="done-search"
+          aria-label="Done searching"
+          title="Done searching"
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={finishSearch}
+        >
+          <Check size={19} />
+        </button>
+      {/if}
+      <button
+        class={['filter-toggle icon', { on: experience }]}
+        aria-label="Experience Filters"
+        title={experience ? summary : 'Experience Filters'}
+        onclick={() => filterDialog.show()}
+      >
+        <SlidersHorizontal size={20} />
+      </button>
+    </div>
+    <div class="chips">
+      <button aria-pressed={filters.kind === 'all'} onclick={() => category('all')}>All</button>
+      {#each Object.entries(kinds) as [kind, config]}
+        {const Icon = $derived(config.icon)}
+        <button
+          class={kind}
+          title={config.name}
+          aria-label={config.name}
+          aria-pressed={filters.kind === kind}
+          onclick={() => category(kind as Entry['kind'])}
+        >
+          <Icon size={17} /><span>{config.name}</span>
+        </button>
+      {/each}
+    </div>
+    {#if filters.at !== null || experience}
+      <div class="applied">
+        {#if filters.at !== null}<button onclick={() => setTime(null)}>
+            {weekday(filters.at)}
+            {clock(filters.at)}
+            <X size={14} />
+          </button>{/if}
+        {#if experience}
+          <button
+            class="clear-experience"
+            aria-label="Clear experience filters"
+            title={summary}
+            onclick={() => change({ categories: [], audience: 'all' })}
+          >
+            <span>{filters.kind === 'art' ? 'Paused for art · ' : ''}{summary}</span>
+            <X size={14} />
+          </button>
+        {/if}
+      </div>
+    {/if}
+  </div>
+  <div class="result-head">
+    <h2 aria-live="polite">
+      {searching && !results.length
+        ? 'Searching…'
+        : results.length.toLocaleString('en-US') + ' ' + (results.length === 1 ? 'result' : 'results')}
+    </h2>
+    <label class="sorting" title="Sort results">
+      <ArrowDownWideNarrow size={16} /><span>
+        {filters.sort === 'discover'
+          ? filters.text
+            ? 'Relevance'
+            : filters.at !== null
+              ? 'Start time'
+              : 'Discover'
+          : filters.sort === 'name'
+            ? 'Name'
+            : 'Start time'}
+      </span><ChevronDown size={14} />
+      <select
+        aria-label="Sort results"
+        value={filters.sort}
+        onchange={(e) => change({ sort: e.currentTarget.value as Filters['sort'] })}
+      >
+        <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option value="name">
+          Name
+        </option><option value="time">Start time</option>
+      </select>
+    </label>
+  </div>
+{/snippet}
+{#snippet toolbar()}
+  <div class={['browse', { editing }]}>
+    {@render tools()}
+    {@render grip()}
+  </div>
+{/snippet}
+
+{@render header(compact ? toolbar : undefined)}
 <main
   class={['guide', { mapOnly: layout === 'map', listOnly: layout === 'list', detail: !!id, minimal }]}
 >
   <section class="sidebar" aria-label={itinerary ? 'Saved items' : 'Explore'}>
-    <div class="grip">
-      <button
-        aria-label={layout === 'list' ? 'Show map' : 'Expand list'}
-        title={layout === 'list' ? 'Show map' : 'Expand list'}
-        onpointerdown={gripStart}
-        onpointerup={gripEnd}
-        onclick={expandList}
-      >
-        <span></span>
-        {#if layout === 'list'}<Minimize2 size={17} />{:else}<PanelRightClose size={18} />{/if}
-      </button>
-    </div>
+    {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
-      <div class="tools">
-        <div class="searchbox">
-          <label>
-            <Search size={21} /><input
-              aria-label="Search events, camps, art"
-              placeholder="Search events, camps, art…"
-              type="search"
-              bind:this={input}
-              value={filters.text}
-              oninput={(e) => change({ text: e.currentTarget.value })}
-              onkeydown={(e) => {
-                if (e.key === 'Enter') input.blur()
-              }}
-            />
-          </label>
-          {#if filters.text}<button
-              class="icon"
-              aria-label="Clear search"
-              onclick={() => change({ text: '' })}
-            >
-              <X size={18} />
-            </button>{:else}<kbd>/</kbd>{/if}
-          <button
-            class={['filter-toggle icon', { on: experience }]}
-            aria-label="Experience Filters"
-            title="Experience Filters"
-            onclick={() => filterDialog.show()}
-          >
-            <SlidersHorizontal size={20} />
-          </button>
-        </div>
-        <div class="chips">
-          <button aria-pressed={filters.kind === 'all'} onclick={() => category('all')}>All</button>
-          {#each Object.entries(kinds) as [kind, config]}
-            {const Icon = $derived(config.icon)}
-            <button
-              class={kind}
-              aria-pressed={filters.kind === kind}
-              onclick={() => category(kind as Entry['kind'])}
-            >
-              <Icon size={17} />{config.name}
-            </button>
-          {/each}
-        </div>
-        {#if filters.at !== null || experience}
-          <div class="applied">
-            {#if filters.at !== null}<button onclick={() => setTime(null)}>
-                {weekday(filters.at)}
-                {clock(filters.at)}
-                <X size={14} />
-              </button>{/if}
-            {#if experience}
-              <button
-                class="clear-experience"
-                aria-label="Clear experience filters"
-                title={summary}
-                onclick={() => change({ categories: [], audience: 'all' })}
-              >
-                <span>{filters.kind === 'art' ? 'Paused for art · ' : ''}{summary}</span>
-                <X size={14} />
-              </button>
-            {/if}
-          </div>
-        {/if}
-      </div>
-      <div class="result-head">
-        <h2 aria-live="polite">
-          {searching && !results.length
-            ? 'Searching…'
-            : results.length.toLocaleString('en-US') +
-              ' ' +
-              (results.length === 1 ? 'result' : 'results')}
-        </h2>
-        <label class="sorting">
-          <ArrowDownWideNarrow size={16} />{filters.sort === 'discover'
-            ? filters.text
-              ? 'Relevance'
-              : filters.at !== null
-                ? 'Start time'
-                : 'Discover'
-            : filters.sort === 'name'
-              ? 'Name'
-              : 'Start time'}<ChevronDown size={14} />
-          <select
-            aria-label="Sort results"
-            value={filters.sort}
-            onchange={(e) => change({ sort: e.currentTarget.value as Filters['sort'] })}
-          >
-            <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option
-              value="name"
-            >
-              Name
-            </option><option value="time">Start time</option>
-          </select>
-        </label>
-      </div>
+      {#if !landscape.current}{@render tools()}{/if}
       <div
         class="results"
         role="list"
@@ -495,6 +569,7 @@
   <section class="map" aria-label="Black Rock City map">
     <CityMap
       city={catalog.city}
+      timeSlider={compact && minimal && filters.at !== null}
       {pins}
       {selected}
       {hovered}
@@ -507,6 +582,7 @@
         firstDay={catalog.firstDay}
         lastDay={catalog.lastDay}
         at={filters.at}
+        quick={compact && minimal}
         change={setTime}
       />{/if}
   </section>

@@ -6,21 +6,28 @@
     lastDay,
     at,
     change,
-  }: { firstDay: number; lastDay: number; at: number | null; change: (n: number | null) => void } =
-    $props()
+    quick = false,
+  }: {
+    firstDay: number
+    lastDay: number
+    at: number | null
+    quick?: boolean
+    change: (n: number | null) => void
+  } = $props()
   let days = $derived(
     Array.from({ length: Math.round((lastDay - firstDay) / day) + 1 }, (_, i) => firstDay + i * day),
   )
   let show = $state(false)
   let index = $derived(at === null ? -1 : Math.floor((at - firstDay) / day))
   let time = $derived(at === null ? day / 2 : at - days[index])
+  const scrubbing = $derived(quick && at !== null && !show)
   function choose(d: number) {
     show = true
     change(d + time)
   }
 </script>
 
-<div class={['timebar', { expanded: show }]}>
+<div class={['timebar', { expanded: show, scrubbing, timed: at !== null }]}>
   <div class="dates">
     <button
       class="when"
@@ -49,7 +56,7 @@
         <X size={18} />
       </button>{/if}
   </div>
-  {#if show}
+  {#if show || scrubbing}
     <div class="time-options">
       <div>
         <Clock3 size={16} /><strong>

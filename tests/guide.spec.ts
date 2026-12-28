@@ -337,6 +337,7 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     ]) {
       await page.setViewportSize({ width, height })
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      if (width > height && height <= 520) await button('Search').tap()
       await expect(search(page)).toBeInViewport()
     }
   } finally {

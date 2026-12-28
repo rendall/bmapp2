@@ -10,8 +10,10 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
     await expect(page.getByText('6,195 results')).toBeVisible()
-    await expect(page.locator('.result').nth(3)).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.result').nth(5)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.topbar')).toHaveCSS('height', '38px')
+    await button('Save Opening Night').tap()
+    await expect(button('Saved 1')).toBeVisible()
     const toggle = page.locator('.topbar .toggle-controls')
     for (const [width, height] of [
       [807, 382],
@@ -26,6 +28,24 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
       await page.setViewportSize({ width, height })
       await expect(button('Expand map')).toBeVisible()
       await expect(button('Map layers')).toBeVisible()
+      await expect(button('Search')).toBeVisible()
+      await expect(button('Art')).toBeVisible()
+      await expect(page.getByRole('list', { name: 'Results' })).toHaveCSS('height', height - 38 + 'px')
+      const fits = await page.locator('.topbar').evaluate((header) => {
+        const row = header.getBoundingClientRect()
+        const buttons = [...header.querySelectorAll('button,select')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width)
+          .sort((a, b) => a.left - b.left)
+        return buttons.every(
+          (r, i) =>
+            r.left >= (buttons[i - 1]?.right ?? row.left) &&
+            r.right <= row.right &&
+            r.top >= row.top &&
+            r.bottom <= row.bottom,
+        )
+      })
+      expect(fits, 'Single header at ' + width).toBe(true)
       // A second tap at the same coordinates should always restore the controls.
       await expect(toggle).toHaveAccessibleName('Hide controls')
       const before = (await toggle.boundingBox())!
@@ -87,7 +107,80 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     await button('Show controls').tap()
     await expect(page.getByLabel('Sort results')).toHaveValue('name')
     await expect(button('Events')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('.applied')).toContainText('Tue')
+    await expect(button('Explore by time')).toContainText('Aug 26')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('landscape search expands in place and retains the query across categories and rotation', async ({
+  page,
+}) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const search = page.getByRole('searchbox')
+  try {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.goto(site.origin + '/#/explore/2025')
+    await page.locator('.status.ready').waitFor()
+    await expect(search).toBeHidden()
+    await button('Search').tap()
+    await expect(search).toBeFocused()
+    await search.fill('yoga')
+    await expect(page.getByText('231 results')).toBeVisible()
+    await expect(page.locator('.results')).toHaveCSS('height', '282px')
+    await button('Done searching').tap()
+    await expect(search).toBeHidden()
+    await button('Camps').tap()
+    await expect(button('Camps')).toHaveAttribute('aria-pressed', 'true')
+    await button('Art').tap()
+    await expect(button('Art')).toHaveAttribute('aria-pressed', 'true')
+    await button('All').tap()
+    await button('Hide controls').tap()
+    await page.keyboard.press('/')
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('yoga')
+    await search.press('Enter')
+    await expect(button('Search')).toBeVisible()
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(search).toHaveValue('yoga')
+    await page.setViewportSize({ width: 807, height: 382 })
+    await button('Search').tap()
+    await button('Clear search').tap()
+    await expect(search).toBeFocused()
+    await search.press('Escape')
+    await expect(search).toBeHidden()
+    await expect(page.getByText('6,195 results')).toBeVisible()
+  } finally {
+    await site.stop()
+  }
+})
+
+test('time remains adjustable offline with the header hidden', async ({ page, context }) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const slider = page.getByRole('slider', { name: 'Playa time' })
+  try {
+    await page.goto(site.origin + '/#/explore/2025')
+    await page.locator('.status.ready').waitFor()
+    await context.setOffline(true)
+    await button('Hide controls').tap()
+    await button('Explore by time').tap()
+    await button('Tuesday, Aug 26').tap()
+    await button('Collapse time controls').tap()
+    await expect(slider).toBeInViewport({ ratio: 1 })
+    await button('15 minutes later').tap()
+    await expect(slider).toHaveAttribute('aria-valuetext', '12:15 PM')
+    await page.setViewportSize({ width: 500, height: 312 })
+    await expect(slider).toBeInViewport({ ratio: 1 })
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveAttribute('aria-valuetext', '12:30 PM')
+    await button('Show controls').tap()
+    await expect(button('Events')).toHaveAttribute('aria-pressed', 'true')
+    await button('Explore by time').tap()
+    await expect(slider).toHaveAttribute('aria-valuetext', '12:30 PM')
+    await button('All week').tap()
+    await expect(button('All')).toHaveAttribute('aria-pressed', 'true')
   } finally {
     await site.stop()
   }
