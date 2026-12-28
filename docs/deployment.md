@@ -6,9 +6,17 @@ After deployment, check [offline startup and updates](../CHECKLIST.md#physical-p
 
 ## Link previews
 
-The Open Graph tags in [index.html](../index.html) offer a [wide map screenshot](../public/share/bmapp.jpg) first and a [square version](../public/share/bmapp-square.jpg) second. The Twitter Card uses the wide image. Chat apps choose which image to show and may crop it. All guides share these previews because the part of the link after `#` stays in the browser. Neither image is part of the offline install.
+The Open Graph tags in [index.html](../index.html) offer a [wide map screenshot](../public/share/bmapp.jpg) first and a [square version](../public/share/bmapp-square.jpg) second. The Twitter Card uses the wide image. The homepage and links copied from the address bar share these previews because the part after `#` stays in the browser. Neither image is part of the offline install.
 
 To refresh the screenshots, run `npm run build` and then `npm run share-card` with Chromium available. The script opens the local 2025 map, switches off result pins and keeps the BMApp wordmark in the frame. It hides the Center Camp label in both captures and the zoom controls in the square one. Commit both JPEGs. If the production domain changes, update the absolute URLs in `index.html` and [the preview test](../tests/share.spec.ts).
+
+### Individual listings
+
+The Share button creates a link like `/share/2025/a2IVI000000yWeZ2AU` for Temple of the Deep. One [Netlify Function](../netlify/functions/share.mts) builds the HTML on request from the guide and photo index bundled by [netlify.toml](../netlify.toml). Deploy the function alongside `dist/`. The local Vite development and preview servers run the same handler. A plain static server needs an equivalent route.
+
+The response includes the listing title, year and description before any JavaScript runs. Camps and art with an approved photo URL offer that photo first in Open Graph and Twitter Cards. The wide map is a second Open Graph image and the main image for events and listings without photos. Messaging apps decide which image to fetch, crop and cache. The function never downloads the photos.
+
+Browsers open the matching guide entry automatically. With JavaScript disabled, the page offers a direct link. An installed service worker routes shared links straight to the guide so they also work offline for downloaded years.
 
 ## Feedback on Netlify
 

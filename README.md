@@ -22,6 +22,10 @@ Tap the year to choose from nine guides covering 2015–2019 and 2022–2025. Do
 
 Looking for a camp from back home? Try searching for **Helsinki** under **Camps** in the 2019 guide to find Steam of Life.
 
+## Sharing a listing
+
+Open a camp, artwork or event and tap [**Share** beside the close button](docs/share-entry.png). Choose an app or copy the link. It opens the same listing in the same year, even offline if the recipient already has that guide installed. A recurring event link includes the full schedule. Your saved plans and searches stay private.
+
 ## Privacy
 
 BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
@@ -29,6 +33,8 @@ BMApp does not upload, share nor even covet your data and never will for all ete
 **Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in [About BMApp](docs/about.png). You can change this setting offline. Your browser remembers it across visits and guide years.
 
 With photos on, the image host receives your IP address and the address of the photo you view. All 2025 photos come from `burningman.widen.net`. Older guides also use `embed.widencdn.net` and a few other hosts. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
+
+Messaging apps can fetch a camp or artwork photo to preview a shared link even when photos are off in BMApp. Opening the link keeps your own photo setting.
 
 ## Running locally
 

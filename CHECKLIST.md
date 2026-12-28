@@ -15,7 +15,8 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] Verified zero photo index or external image requests by default and after opting out. Tested an offline change followed by reconnection, a second tab revoking access during a lookup or image load, and unavailable preference storage. A local upgrade from `624034a` with Halloween Camp open preserved the bookmark and started with photos off.
 - [ ] Check live thumbnail availability on a deployed build, including the older gallery links upgraded to HTTPS.
 - [x] With JavaScript disabled, the [link preview test](tests/share.spec.ts) read the Open Graph and Twitter Card tags and loaded the 1200 × 630 and 630 × 630 map screenshots from the production build. Verified that the offline installer skips both images.
-- [ ] After deployment, paste the production URL into a chat draft and check the preview once the messaging app refreshes its cache.
+- [x] Checked the packaged share function against all 54,806 listings. The first Open Graph image matched 2,864 artwork and 922 camp photos. The remaining 51,020 listings used the map. The [sharing tests](tests/listing-share.spec.ts) cover preview metadata without JavaScript, the native share sheet, [link copying](docs/share-entry.png), cancellation, manual selection and opening a shared listing offline with photos off.
+- [ ] After deployment, paste the homepage, Halloween Camp, Temple of the Deep and an event into a chat draft. Check which images the messaging app shows and open each link.
 - [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [nine-year camp counts](docs/experience.md).
 - [x] The [offline event tests](tests/event-time.spec.ts) check Wednesday, August 27, 2025 at 2:30 PM Playa time. Without filters, 16 events are starting now, 106 start soon and 475 are already underway. The tests cover keyboard expansion, map pins, rotation, the hidden-header slider, saving the displayed session and all 106 upcoming events moving into Starting now at 3 PM. The [landscape screenshot](docs/event-times.jpg) uses **Exclude mature**.
 - [x] Simulated a 2027 guide while browsing 2017 with 2025 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
@@ -43,7 +44,7 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 33 passed on the production build |
+| `npm run test:e2e` | 36 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |
 
 ## Manual checks

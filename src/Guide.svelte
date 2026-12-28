@@ -688,6 +688,7 @@
     {/if}
     {#if id}
       {#key id}<Details
+          year={catalog.year}
           audience={itinerary ? 'all' : filters.audience}
           entry={selected}
           {photoFor}
