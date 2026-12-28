@@ -4,3 +4,5 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  # Netlify permits writes inside the checkout but restricts its parent.
+  BMAPP_HISTORY = ".cache/bmapp-history"
