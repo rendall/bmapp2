@@ -12,6 +12,7 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] The [portrait tests](tests/portrait.spec.ts) measure the list during a touch drag, then check the selected split after opening linked details, resizing while reading and going back offline. They also cover full-list browsing, scroll position, drag cancellation, mouse and arrow keys, rotation and the map shortcut.
 - [x] Checked the [landscape layout](docs/landscape.jpg) from 500 × 312 through 932 × 430 in Chromium. The [landscape tests](tests/landscape.spec.ts) check that the controls fit in one row, search keeps its query across rotation, and the same tap hides and restores the header. They also cover the [offline time slider and map behind the results](docs/landscape-map.jpg), offline recovery, expanded panes, sorting, detail navigation and scroll position.
 - [x] Counted 2,864 artwork thumbnail links across the nine guides and 922 camp links in 2025. Checked that every guide and `guides.json` retained its original SHA-256 digest. The [photo tests](tests/photos.spec.ts) use simulated image responses for 2015 and 2025, including an offline reload with a favorite, reconnection, broken links and a failed photo index.
+- [x] Verified zero photo index or external image requests by default and after opting out. Tested an offline change followed by reconnection, a second tab revoking access during a lookup or image load, and unavailable preference storage. A local upgrade from `624034a` with Halloween Camp open preserved the bookmark and started with photos off.
 - [ ] Check live thumbnail availability on a deployed build, including the older gallery links upgraded to HTTPS.
 - [x] With JavaScript disabled, the [link preview test](tests/share.spec.ts) read the Open Graph and Twitter Card tags and loaded the 1200 × 630 and 630 × 630 map screenshots from the production build. Verified that the offline installer skips both images.
 - [ ] After deployment, paste the production URL into a chat draft and check the preview once the messaging app refreshes its cache.
@@ -42,7 +43,7 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 30 passed on the production build |
+| `npm run test:e2e` | 33 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |
 
 ## Manual checks
@@ -59,7 +60,7 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 
 ### Photos and search
 
-- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check the images when available. Artwork can have photos in any guide. Only the 2025 guide has camp photos. Go offline and check that saved items, descriptions, addresses and schedules still work.
+- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **About BMApp**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. Only the 2025 guide has camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
 - In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
 - Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
 

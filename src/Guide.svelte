@@ -1,6 +1,6 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity'
-  import { onMount, tick, untrack, type Snippet } from 'svelte'
+  import { getAbortSignal, onMount, tick, untrack, type Snippet } from 'svelte'
   import {
     Search,
     Check,
@@ -41,6 +41,7 @@
 
   let {
     catalog,
+    showPhotos,
     header,
     controlsHidden = $bindable(),
     saved,
@@ -53,6 +54,7 @@
     close,
   }: {
     catalog: Catalog
+    showPhotos: boolean
     header: Snippet<[toolbar?: Snippet]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
@@ -65,7 +67,7 @@
     close: () => void
   } = $props()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
-  const photoFor = untrack(() => photoLookup(catalog.year))
+  const photoFor = $derived(showPhotos ? photoLookup(catalog.year, getAbortSignal()) : undefined)
   const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
   const activities = untrack(() =>
     [

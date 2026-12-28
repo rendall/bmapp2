@@ -20,7 +20,9 @@ Before replacing a catalog, BMApp streams the download, checks the byte count an
 
 ## Online photos
 
-The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. The app requests that index on the first relevant detail view and shares the links in memory for the open guide. Only the displayed entry requests an image. Search, map pins and event details never fetch photos.
+Photos start off for new and existing installations. The **Show photographs when online** switch in **About BMApp** stores an opt-in in local storage for all guide years. Other open tabs follow changes. An absent or unreadable preference leaves photos off.
+
+The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. Only after opt-in, while online, does the first eligible detail view request this index. The guide shares links in memory. Turning photos off cancels a pending lookup, drops the index and removes the current image. Search, map pins and event details never fetch photos.
 
 Images load directly from the archive’s image hosts over HTTPS. Those hosts receive the visitor’s IP address. BMApp omits credentials and the referring page. Both the index and image requests use `no-store`. Neither is included in the offline app, downloaded guides or favorites. The image disappears if the device goes offline. Missing or unreachable images leave the text and controls intact.
 
