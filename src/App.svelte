@@ -20,6 +20,7 @@
   import { PhotoPreference } from './lib/photoPreference.svelte.ts'
   import About from './About.svelte'
   import Guide from './Guide.svelte'
+  import { storeMapLocation } from './lib/mapLocation.ts'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
   import {
     openLibrary,
@@ -313,6 +314,7 @@
     saving++
     try {
       await db.delete('catalogs', year)
+      storeMapLocation(year)
       available = await db.getAllKeys('catalogs')
       confirmDelete = undefined
       error = ''

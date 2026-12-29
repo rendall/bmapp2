@@ -4,6 +4,9 @@
   import { polar, street, plazaRadius } from './lib/geometry.ts'
   import { kinds } from './lib/kinds.ts'
   import Horizon from './Horizon.svelte'
+  import { onDestroy, untrack } from 'svelte'
+  import LocationPrompt from './LocationPrompt.svelte'
+  import { readMapLocation, storeMapLocation } from './lib/mapLocation.ts'
 
   let {
     city,
@@ -58,7 +61,7 @@
   let scale = $derived(base * view.zoom)
   let cx = $derived(origin.x - view.x * scale)
   let cy = $derived(origin.y - view.y * scale)
-  let frame: HTMLDivElement
+  let frame = $state<HTMLDivElement>()
   let temple = $derived(
     city.templeId
       ? entries.get(city.templeId)
@@ -66,11 +69,13 @@
   )
   let spacing = $derived([50, 100, 200, 500, 1000, 2000].filter((n) => n * scale < 100).at(-1) ?? 50)
   function recenter() {
+    interrupt()
     const p = selected?.point
     if (id) detail = p ? { x: p.x, y: p.y - outer * 0.15, zoom: 2.4 } : { ...home }
     else main = { ...home }
   }
   $effect(() => {
+    resetGesture()
     if (id) {
       recenter()
       showLayers = false
@@ -78,7 +83,14 @@
     group = []
   })
   function update(v: View) {
-    const limit = city.outer
+    // A user may mark open playa beyond the edge of the city plan.
+    const limit = marked
+      ? Math.max(
+          city.outer,
+          Math.abs(marked.x),
+          Math.abs(marked.y) + Math.abs(origin.y - height / 2) / scale,
+        )
+      : city.outer
     v.x = Math.max(-limit, Math.min(limit, v.x))
     v.y = Math.max(-limit, Math.min(limit, v.y))
     if (id) detail = v
@@ -86,25 +98,125 @@
     group = []
   }
   function zoom(factor: number, x = origin.x, y = origin.y) {
+    interrupt()
     const z = Math.min(12, Math.max(0.55, view.zoom * factor))
     const delta = 1 / scale - 1 / (base * z)
     update({ x: view.x + (x - origin.x) * delta, y: view.y + (y - origin.y) * delta, zoom: z })
   }
+  // Store points in feet relative to the Golden Spike. Panning, changing the
+  // split and rotating the phone all change the map-to-screen transform.
+  let marked = $state.raw<Point | undefined>(untrack(() => readMapLocation(city.year)))
+  let pending = $state.raw<{ action: 'set' | 'move' | 'remove'; point: Point }>()
+  let pressing = $state.raw<Point>()
+  let hint = $state('')
+  let hintTimer: ReturnType<typeof setTimeout>
+  let pressTimer: ReturnType<typeof setTimeout>
+  let animation = 0
+  let suppressClick = false
+
+  const locationLabel = $derived(marked ? 'Return to your location' : 'Set your location')
+  function screenPoint(p: Point) {
+    return { x: cx + p.x * scale, y: cy + p.y * scale }
+  }
+  function mapPoint(p: Point) {
+    return { x: (p.x - cx) / scale, y: (p.y - cy) / scale }
+  }
+  function message(text: string) {
+    clearTimeout(hintTimer)
+    hint = text
+    if (text) hintTimer = setTimeout(() => (hint = ''), 5400)
+  }
+  function stopPress() {
+    clearTimeout(pressTimer)
+    pressing = undefined
+  }
+  function propose(point: Point) {
+    message('')
+    pending = { action: marked ? 'move' : 'set', point }
+  }
+  function finishLocation(confirmed: boolean) {
+    if (confirmed && pending) {
+      marked = pending.action === 'remove' ? undefined : pending.point
+      if (!storeMapLocation(city.year, marked)) {
+        message('Couldn’t save this change on your device.')
+      }
+    }
+    pending = undefined
+  }
+  function locate() {
+    group = []
+    showLayers = false
+    if (!marked) {
+      message('Press and hold anywhere on the map to set your location.')
+      return
+    }
+    const from = { ...view }
+    const target = {
+      x: marked.x + (origin.x - width / 2) / scale,
+      y: marked.y + (origin.y - height / 2) / scale,
+    }
+    const start = performance.now()
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    function step(t: number) {
+      const progress = reduced ? 1 : Math.max(0, Math.min(1, (t - start) / 280))
+      const eased = 1 - (1 - progress) ** 3
+      update({
+        x: from.x + (target.x - from.x) * eased,
+        y: from.y + (target.y - from.y) * eased,
+        zoom: from.zoom,
+      })
+      if (progress < 1) animation = requestAnimationFrame(step)
+    }
+    cancelAnimationFrame(animation)
+    step(start)
+  }
+  function interrupt() {
+    cancelAnimationFrame(animation)
+    stopPress()
+  }
+  onDestroy(() => {
+    interrupt()
+    clearTimeout(hintTimer)
+  })
+
   const pointers = new Map<number, Point>()
+  function resetGesture() {
+    pointers.clear()
+    interrupt()
+  }
   function down(e: PointerEvent) {
     if (e.button !== 0) return
-    frame.setPointerCapture(e.pointerId)
+    interrupt()
+    const button = (e.target as Element).closest('button')
+    const target = button ?? frame!
+    target.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     group = []
     showLayers = false
+    message('')
+    suppressClick = pointers.size > 1
+    if (suppressClick || !e.isPrimary || button?.classList.contains('my-location')) return
+    const rect = frame!.getBoundingClientRect()
+    const point = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+    pressing = point
+    pressTimer = setTimeout(() => {
+      suppressClick = true
+      pointers.clear()
+      stopPress()
+      propose(mapPoint(point))
+    }, 1000)
   }
   function move(e: PointerEvent) {
     const old = pointers.get(e.pointerId)
     if (!old) return
+    // Tolerate a little finger jitter. A drag or a second finger belongs to the map.
+    if (!suppressClick && Math.hypot(old.x - e.clientX, old.y - e.clientY) < 9) return
+    stopPress()
+    suppressClick = true
     const other = [...pointers.values()].find((p) => p !== old)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (other) {
-      const rect = frame.getBoundingClientRect()
+      const rect = frame!.getBoundingClientRect()
       const before = Math.hypot(old.x - other.x, old.y - other.y)
       if (before > 0)
         zoom(
@@ -121,9 +233,11 @@
     })
   }
   function up(e: PointerEvent) {
-    pointers.delete(e.pointerId)
+    if (pointers.delete(e.pointerId)) stopPress()
   }
   function keyboard(e: KeyboardEvent) {
+    if (e.target !== frame) return
+    interrupt()
     const arrows: Record<string, number[]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -136,12 +250,13 @@
     else if (e.key === '+' || e.key === '=') zoom(1.35)
     else if (e.key === '-') zoom(1 / 1.35)
     else if (e.key === 'Home') recenter()
+    else if (e.key === 'Enter') propose(mapPoint({ x: width / 2, y: height / 2 }))
     else return
     e.preventDefault()
   }
   function wheel(e: WheelEvent) {
     e.preventDefault()
-    const rect = frame.getBoundingClientRect()
+    const rect = frame!.getBoundingClientRect()
     zoom(
       Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.003),
       e.clientX - rect.x,
@@ -205,6 +320,8 @@
   let overlaps = $derived(group.length > 0 && group.every((e) => pins.includes(e)))
 </script>
 
+<svelte:window onblur={resetGesture} onresize={resetGesture} />
+
 <div class="cartography" bind:clientWidth={width} bind:clientHeight={height}>
   <div class="sky" style:opacity={Math.max(0, 1 - (view.zoom - 1) * 3)}><Horizon /></div>
   <svg class="contours" aria-hidden="true" viewBox="0 0 1000 800" preserveAspectRatio="none">
@@ -226,17 +343,26 @@
   <div
     class="frame"
     role="application"
-    aria-label="City map. Arrow keys pan, plus and minus zoom, Home resets."
+    aria-label="City map. Arrow keys pan, plus and minus zoom, Home resets. Press Enter to set your location at the center."
     tabindex="0"
     bind:this={frame}
     onpointerdown={down}
+    oncontextmenu={(e) => e.preventDefault()}
+    onclickcapture={(e) => {
+      if (suppressClick && e.detail) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }}
     onpointermove={move}
     onpointerup={up}
     onpointercancel={up}
     onlostpointercapture={up}
     onkeydown={keyboard}
     onwheel={wheel}
-    ondblclick={(e) => zoom(1.6, e.offsetX, e.offsetY)}
+    ondblclick={(e) => {
+      if (e.target === frame) zoom(1.6, e.offsetX, e.offsetY)
+    }}
   >
     <svg width="100%" height="100%" class="streets" aria-hidden="true">
       <g transform={'translate(' + cx + ' ' + cy + ') scale(' + scale + ')'}>
@@ -372,63 +498,94 @@
         {/if}
       </g>
     </svg>
-  </div>
-  {#if showLabels}
-    <div class="landmark man" style:left={cx + 'px'} style:top={cy + 'px'}>
-      <img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />{#if !nearMan && scale > 0.018}<span
-          aria-hidden="true"
+    {#if showLabels}
+      <div class="landmark man" style:left={cx + 'px'} style:top={cy + 'px'}>
+        <img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />{#if !nearMan && scale > 0.018}<span
+            aria-hidden="true"
+          >
+            The Man
+          </span>{/if}
+      </div>
+      {#if temple?.point && scale > 0.018 && !((showPins || id) && pins.includes(temple))}
+        <button
+          class="landmark temple"
+          style:left={cx + temple.point.x * scale + 'px'}
+          style:top={cy + temple.point.y * scale + 'px'}
+          onclick={() => open(temple!)}
         >
-          The Man
-        </span>{/if}
-    </div>
-    {#if temple?.point && scale > 0.018 && !((showPins || id) && pins.includes(temple))}
-      <button
-        class="landmark temple"
-        style:left={cx + temple.point.x * scale + 'px'}
-        style:top={cy + temple.point.y * scale + 'px'}
-        onclick={() => open(temple!)}
-      >
-        <svg width={small ? 21 : 28} viewBox="0 0 30 23" fill="currentColor">
-          <path
-            d="M1 22v-2h28v2zm3-3v-6h3v6zm6 0v-6h3v6zm7 0v-6h3v6zm6 0v-6h3v6zM1 12l8-5h12l8 5zM6 6l9-5 9 5Z"
-          />
-        </svg>The Temple
-      </button>
-    {/if}
-    {#if scale > 0.016 && !nearCenter}
-      <span class="landmark center" style:left={cx + 'px'} style:top={centerY + 'px'}>
-        Center Camp
-      </span>
-    {/if}
-  {/if}
-  {#if showPins || id}
-    {#each clusters as cluster (cluster.items[0].id)}
-      {const first = $derived(cluster.items[0])}
-      {const Icon = $derived(kinds[first.kind].icon)}
-      {const multi = $derived(cluster.items.length > 1)}
-      <button
-        class={['pin', first.kind, { hot: cluster.items.some((e) => e.id === hovered) }]}
-        aria-label={multi ? cluster.items.length + ' nearby results' : 'Map: ' + first.name}
-        style:left={cluster.x + 'px'}
-        style:top={cluster.y + 'px'}
-        title={cluster.items.map((e) => e.name).join(' · ')}
-        onpointerenter={() => highlight(first.id)}
-        onpointerleave={() => highlight('')}
-        onclick={() => {
-          if (multi) group = cluster.items
-          else if (!id) open(first)
-          else zoom(1.35, cluster.x, cluster.y)
-        }}
-      >
-        <span>
-          {#if multi}<b>{cluster.items.length}</b>{:else}<Icon
-              size={small ? 15 : 19}
-              strokeWidth={2.25}
-            />{/if}
+          <svg width={small ? 21 : 28} viewBox="0 0 30 23" fill="currentColor">
+            <path
+              d="M1 22v-2h28v2zm3-3v-6h3v6zm6 0v-6h3v6zm7 0v-6h3v6zm6 0v-6h3v6zM1 12l8-5h12l8 5zM6 6l9-5 9 5Z"
+            />
+          </svg>The Temple
+        </button>
+      {/if}
+      {#if scale > 0.016 && !nearCenter}
+        <span class="landmark center" style:left={cx + 'px'} style:top={centerY + 'px'}>
+          Center Camp
         </span>
-      </button>
-    {/each}
+      {/if}
+    {/if}
+    {#if showPins || id}
+      {#each clusters as cluster (cluster.items[0].id)}
+        {const first = $derived(cluster.items[0])}
+        {const Icon = $derived(kinds[first.kind].icon)}
+        {const multi = $derived(cluster.items.length > 1)}
+        <button
+          class={['pin', first.kind, { hot: cluster.items.some((e) => e.id === hovered) }]}
+          aria-label={multi ? cluster.items.length + ' nearby results' : 'Map: ' + first.name}
+          style:left={cluster.x + 'px'}
+          style:top={cluster.y + 'px'}
+          title={cluster.items.map((e) => e.name).join(' · ')}
+          onpointerenter={() => highlight(first.id)}
+          onpointerleave={() => highlight('')}
+          onclick={() => {
+            if (multi) group = cluster.items
+            else if (!id) open(first)
+            else zoom(1.35, cluster.x, cluster.y)
+          }}
+        >
+          <span>
+            {#if multi}<b>{cluster.items.length}</b>{:else}<Icon
+                size={small ? 15 : 19}
+                strokeWidth={2.25}
+              />{/if}
+          </span>
+        </button>
+      {/each}
+    {/if}
+    {#if marked}
+      {const spot = $derived(screenPoint(marked))}
+      <button
+        class="my-location"
+        inert={spot.x < 0 || spot.y < 0 || spot.x > width || spot.y > height}
+        aria-label="Your location"
+        title="Your location"
+        aria-haspopup="dialog"
+        style:left={spot.x + 'px'}
+        style:top={spot.y + 'px'}
+        onclick={() => {
+          if (marked) pending = { action: 'remove', point: marked }
+        }}
+      ></button>
+    {/if}
+  </div>
+  {#if pressing}
+    <span class="hold-ring" style:left={pressing.x + 'px'} style:top={pressing.y + 'px'}>
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56">
+        <circle cx="28" cy="28" r="24" stroke="white" />
+        <circle cx="28" cy="28" r="24" stroke="currentColor" pathLength="1" />
+      </svg>
+    </span>
   {/if}
+  {#if pending && frame}
+    {const spot = $derived(screenPoint(pending.point))}
+    {#if pending.action !== 'remove'}
+      <span class="proposed-location" style:left={spot.x + 'px'} style:top={spot.y + 'px'}></span>
+    {/if}
+    <LocationPrompt {frame} point={spot} action={pending.action} finish={finishLocation} />
+  {/if}
+  {#if hint}<div class="location-hint" role="status">{hint}</div>{/if}
   <div class="compass" aria-hidden="true">
     <span>N</span>
     <svg viewBox="0 0 44 44" width="100%">
@@ -479,7 +636,12 @@
         <Minus size={21} />
       </button>
     </div>
-    <button class="map-button" aria-label="Reset map" title="Reset map" onclick={recenter}>
+    <button
+      class={['map-button', 'locate', { placed: !!marked }]}
+      aria-label={locationLabel}
+      title={locationLabel}
+      onclick={locate}
+    >
       <LocateFixed size={21} />
     </button>
   </div>
@@ -502,3 +664,110 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .frame {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    isolation: isolate;
+  }
+  .frame:focus-visible::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #1565c4;
+    box-shadow: 0 0 0 2px white;
+    transform: translate(-50%, -50%);
+  }
+  .locate.placed {
+    color: #1565c4;
+    border-color: #1565c440;
+  }
+  .locate.placed :global(circle) {
+    fill: currentColor;
+  }
+  .my-location,
+  .proposed-location,
+  .hold-ring {
+    position: absolute;
+    z-index: 3;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .my-location {
+    pointer-events: auto;
+    border-radius: 50%;
+  }
+  .my-location::before,
+  .proposed-location::before {
+    content: '';
+    width: 14px;
+    height: 14px;
+    background: #1475e2;
+    border: 3px solid white;
+    box-shadow:
+      0 1px 5px #00386570,
+      0 0 0 6px #1475e22e;
+    border-radius: 50%;
+  }
+  .hold-ring {
+    width: 56px;
+    height: 56px;
+    color: #1475e2;
+    fill: none;
+    stroke-width: 4;
+    animation: reveal 0.08s 0.18s both;
+  }
+  .hold-ring svg {
+    transform: rotate(-90deg);
+  }
+  .hold-ring circle:last-child {
+    stroke-dasharray: 1;
+    animation: hold 0.82s 0.18s linear both;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes hold {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .location-hint {
+    position: absolute;
+    pointer-events: none;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(310px, max(174px, 100% - 112px));
+    padding: 10px 15px;
+    border-radius: 16px;
+    background: #292821f5;
+    color: var(--paper);
+    font-size: 14px;
+    text-align: center;
+    line-height: 1.35;
+    font-weight: 600;
+    box-shadow: var(--shadow);
+    z-index: 4;
+  }
+</style>

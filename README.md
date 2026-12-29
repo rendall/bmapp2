@@ -22,6 +22,12 @@ In portrait, tap the magnifying glass to search, the clock to pick a time, or th
 
 Time applies to events. Camps and art keep your selected time paused until you return to events. Removing the Events pill keeps the time and includes matching camps and art after the schedule when sorted by start time.
 
+## Marking your location
+
+Press and hold a spot on the map for a second, then tap **Yes**. Tap the crosshair to return to the blue dot at your current zoom. Hold a different spot to move it, or tap the dot to remove it. With a keyboard, focus the map, pan with the arrow keys and press Enter to mark the center.
+
+The dot stays where you put it. BMApp saves one point per guide year on this device, works offline and never requests GPS access. Removing a downloaded guide also clears its point.
+
 ## Finding events by time
 
 During Burn week the guide opens at **Now** in **Playa Time**. A workshop might start “In 3½ hours” or be “Happening now” and end in 45 minutes. The clock follows Black Rock City even offline. Outside that guide’s Burn week, **Default Time** shows calendar dates and local clock times. You can try Playa Time in any guide, with Now fixed at midnight on its opening Sunday.
