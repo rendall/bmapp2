@@ -27,8 +27,13 @@
   const start = $derived(fromNow ? minute : firstDay)
   const selected = $derived(preview === undefined ? at : Math.max(start, preview))
   const following = $derived(fromNow && selected === minute)
+  const exact = $derived(
+    selected === null
+      ? shortDate(firstDay) + ' – ' + shortDate(lastDay)
+      : weekday(selected) + ', ' + shortDate(selected) + ' · ' + clock(selected),
+  )
   const relative = $derived(
-    selected !== null && duringBurn ? relativeTime(selected, minute, firstDay) : '',
+    selected !== null && duringBurn ? relativeTime(selected, minute, firstDay, fromNow) : '',
   )
   // Step zero is the exact current minute. Subsequent stops stay on the
   // clock's quarter hours, even if the user started at, say, 2:17.
@@ -101,12 +106,13 @@
     <div class="time-options">
       <Clock3 size={16} />
       <div class="time-label">
-        <strong>
-          {selected === null
-            ? shortDate(firstDay) + ' – ' + shortDate(lastDay)
-            : weekday(selected) + ', ' + shortDate(selected) + ' · ' + clock(selected)}
-        </strong>
-        {#if relative && !following}<small>{relative}</small>{/if}
+        {#if fromNow && relative}
+          <strong>{relative}</strong>
+          <small>{exact}</small>
+        {:else}
+          <strong>{exact}</strong>
+          {#if relative}<small>{relative}</small>{/if}
+        {/if}
       </div>
       {#if preview !== undefined}
         <small class="time-hint">{fine ? '15-minute steps' : 'Slide up to fine-tune'}</small>
