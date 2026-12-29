@@ -53,7 +53,7 @@ export function inWeek(now: number, firstDay: number, lastDay: number) {
   return now >= firstDay && now < lastDay + day
 }
 
-export function relativeTime(at: number, now: number, firstDay: number) {
+export function relativeTime(at: number, now: number, firstDay: number, fromNow = false) {
   const minutes = Math.round((at - now) / 60000)
   const distance = Math.abs(minutes)
   if (distance === 0) return 'Now'
@@ -74,5 +74,6 @@ export function relativeTime(at: number, now: number, firstDay: number) {
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Tomorrow'
   if (diff === -1) return 'Yesterday'
+  if (fromNow && diff > 1) return 'In ' + diff + ' days'
   return weekday(at) + ', ' + shortDate(at)
 }
