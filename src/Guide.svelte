@@ -117,20 +117,20 @@
   let rowHeight = $state(113)
   let focus = $state('')
   let layout = $state<'split' | 'map' | 'list'>('split')
-  let minimal = $derived(controlsHidden && layout === 'split' && !id && !itinerary)
   // The same tools live in the header or sidebar, never both.
   const landscape = new MediaQuery(
     '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
   )
   const compact = $derived(landscape.current && !id && !itinerary && layout !== 'map')
+  const minimal = $derived(controlsHidden && compact && layout === 'split')
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
+  const mobile = $derived(landscape.current || portrait.current)
   const pausedTime = $derived(filters.kind === 'camp' || filters.kind === 'art')
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
   $effect(() => {
-    if ((!compact && !portrait.current) || minimal || id || itinerary || layout === 'map')
-      editing = false
+    if (!mobile || minimal || id || itinerary || layout === 'map') editing = false
     if (id || itinerary || minimal) picking = false
   })
   let hovered = $state('')
@@ -371,8 +371,8 @@
   function showSearch() {
     controlsHidden = false
     if (layout === 'map') layout = 'split'
-    if (portrait.current) picking = false
-    editing = landscape.current || portrait.current
+    if (mobile) picking = false
+    editing = mobile
     void tick().then(() => input?.focus())
   }
   function finishSearch() {
@@ -520,6 +520,37 @@
     </button>
   </div>
 {/snippet}
+{#snippet searchOrFilters()}
+  {#if editing}
+    <form
+      class="edit-query"
+      onsubmit={(e) => {
+        e.preventDefault()
+        finishSearch()
+      }}
+    >
+      <div class="shared-field">
+        {@render searchInput()}
+        {#if filters.text}
+          <button
+            type="button"
+            aria-label="Clear search"
+            onpointerdown={(e) => e.preventDefault()}
+            onclick={() => {
+              change({ text: '' })
+              input?.focus()
+            }}
+          >
+            <X size={17} />
+          </button>
+        {/if}
+      </div>
+      <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
+    </form>
+  {:else if filtered}
+    <ActiveFilters {filters} {live} {change} {pausedTime} />
+  {/if}
+{/snippet}
 {#snippet portraitTools()}
   <div class="portrait-tools">
     {#if picking}
@@ -539,57 +570,13 @@
         {@render toolButtons()}
         {@render resultSummary()}
       </div>
-      {#if editing}
-        <form
-          class="edit-query"
-          onsubmit={(e) => {
-            e.preventDefault()
-            finishSearch()
-          }}
-        >
-          <div class="shared-field">
-            {@render searchInput()}
-            {#if filters.text}
-              <button
-                type="button"
-                aria-label="Clear search"
-                onpointerdown={(e) => e.preventDefault()}
-                onclick={() => {
-                  change({ text: '' })
-                  input?.focus()
-                }}
-              >
-                <X size={17} />
-              </button>
-            {/if}
-          </div>
-          <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
-        </form>
-      {:else if filtered}
-        <ActiveFilters {filters} {live} {change} {pausedTime} />
-      {/if}
+      {@render searchOrFilters()}
     {/if}
   </div>
 {/snippet}
 {#snippet tools()}
   <div class="tools">
-    {#if compact && !editing}
-      <button
-        class={['open-search', { on: !!filters.text }]}
-        aria-label="Search"
-        title={filters.text ? 'Search · ' + filters.text : 'Search'}
-        bind:this={searchButton}
-        onclick={showSearch}
-      >
-        <Search size={18} />{#if filters.text}<span>{filters.text}</span>{/if}
-      </button>
-    {/if}
-    <div
-      class="searchbox"
-      onfocusout={(e) => {
-        if (editing && !e.currentTarget.contains(e.relatedTarget as Node | null)) editing = false
-      }}
-    >
+    <div class="searchbox">
       <label>
         <Search size={21} />{@render searchInput()}
       </label>
@@ -604,17 +591,6 @@
         >
           <X size={18} />
         </button>{:else}<kbd>/</kbd>{/if}
-      {#if editing}
-        <button
-          class="done-search"
-          aria-label="Done searching"
-          title="Done searching"
-          onpointerdown={(e) => e.preventDefault()}
-          onclick={finishSearch}
-        >
-          <Check size={19} />
-        </button>
-      {/if}
       <button
         class={['filter-toggle icon', { on: experience }]}
         aria-label="Experience Filters"
@@ -719,7 +695,9 @@
 {/snippet}
 {#snippet toolbar()}
   <div class={['browse', { editing }]}>
-    {@render tools()}
+    {@render toolButtons()}
+    {@render searchOrFilters()}
+    {@render resultSummary()}
     {@render grip()}
   </div>
 {/snippet}
@@ -740,7 +718,7 @@
   >
     {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
-      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !landscape.current && !portrait.current}{@render tools()}{/if}
+      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{/if}
       <div
         class={['results', { sticky }]}
         role={grouped ? 'region' : 'list'}
@@ -871,7 +849,8 @@
       open={(e) => openEntry(e)}
       highlight={(v) => (hovered = v)}
     />
-    {#if !id && !itinerary && (!portrait.current || layout === 'map')}<TimeBar
+    <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
+    {#if !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
         bind:show={picking}
         firstDay={catalog.firstDay}
         lastDay={catalog.lastDay}
@@ -899,7 +878,7 @@
 </main>
 
 <ExperienceFilters
-  withKind={portrait.current}
+  withKind={mobile}
   bind:this={filterDialog}
   {filters}
   {activities}

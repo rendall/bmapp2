@@ -8,6 +8,7 @@
   --paper: #fffefa;
   --red: #d34520;
   --shadow: 0 2px 6px #60300910, 0 6px 21px #5d38151c;
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), env(safe-area-max-inset-bottom, 0px));
   --bar: 76px;
   --row: 113px;
   --pad: 26px;
@@ -30,6 +31,8 @@ body {
 }
 #app {
   height: 100%;
+  /* Split only the usable area. Details, Saved and the full map share this boundary. */
+  padding-bottom: var(--safe-bottom);
   display: flex;
   flex-direction: column;
 }
@@ -783,7 +786,7 @@ dialog::backdrop {
 .notice {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(24px + var(--safe-bottom));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -1446,7 +1449,7 @@ dialog::backdrop {
     margin-top: -17px;
     overflow: hidden;
     flex-shrink: 0;
-    padding: 23px 0 env(safe-area-inset-bottom);
+    padding-top: 23px;
   }
   .grip {
     position: absolute;
@@ -1554,9 +1557,6 @@ dialog::backdrop {
     margin: 0;
     height: 100%;
   }
-  .guide.mapOnly {
-    --map-inset: env(safe-area-inset-bottom);
-  }
   .guide.mapOnly .sidebar {
     height: 0;
     padding: 0;
@@ -1640,7 +1640,7 @@ dialog::backdrop {
     display: flex;
   }
   .mapOnly .maptools {
-    bottom: calc(80px + var(--map-inset));
+    bottom: 80px;
   }
   .landmark,
   .center {
@@ -1677,7 +1677,7 @@ dialog::backdrop {
   }
   .show-results {
     right: 16px;
-    bottom: calc(13px + var(--map-inset));
+    bottom: 13px;
     background: var(--text);
     color: white;
     font-size: 13px;
@@ -1703,7 +1703,7 @@ dialog::backdrop {
     bottom: 27px;
   }
   .guide.mapOnly .timebar:not(.expanded) {
-    bottom: calc(14px + var(--map-inset));
+    bottom: 14px;
   }
   .compass {
     position: absolute;
@@ -1736,7 +1736,7 @@ dialog::backdrop {
     font-size: 13px;
   }
   .mapOnly .timebar.expanded {
-    bottom: calc(65px + var(--map-inset));
+    bottom: 65px;
   }
   .guide.listOnly .grip {
     display: flex;
@@ -1806,6 +1806,15 @@ dialog::backdrop {
     padding-top: 3px;
   }
 }
+/* Some installed browsers expose no bottom inset with three-button navigation.
+   Allow an extra scroll at the end without permanently shrinking the list. */
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 900px) {
+  .results::after {
+    content: '';
+    display: block;
+    height: max(0px, 48px - var(--safe-bottom));
+  }
+}
 /* Keep short portrait panes usable without moving the divider. */
 @media (orientation: portrait) and (max-width: 900px) {
   .sidebar {
@@ -1832,6 +1841,11 @@ dialog::backdrop {
     }
     .timebar:not(.expanded) .when :is(span, svg:last-child) {
       display: none;
+    }
+  }
+  @container sheet (height < 400px) {
+    .results {
+      --row: 88px;
     }
   }
   @container sheet (236px <= height < 312px) {

@@ -36,7 +36,7 @@
   let outer = $derived(city.radii.at(-1)!)
   let top = $derived(height * (small ? 0.22 : 0.18) + 12)
   // On short screens the five and seven o'clock labels sit over the controls.
-  let bottom = $derived(height - (height < 360 || (timeSlider && small) ? 79 : small ? 65 : 136))
+  let bottom = $derived(height - (height < 400 || (timeSlider && small) ? 79 : small ? 65 : 136))
   // When the divider leaves a shallow strip, keep the streets legible
   // and let the user pan instead of shrinking the labels onto each other.
   let base = $derived(

@@ -14,14 +14,14 @@
   justify-content: space-between;
   gap: 8px;
 }
-.portrait-tools .icon-set {
+.icon-set {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   position: relative;
   isolation: isolate;
 }
-.portrait-tools .icon-set:before {
+.icon-set:before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -30,14 +30,14 @@
   background: #f6f4ee;
   border: 1px solid #e8e4dc;
 }
-.portrait-tools .icon-set button {
+.icon-set button {
   position: relative;
-  height: 44px;
+  height: var(--tool-height, 44px);
   width: var(--tools);
   padding: 0;
   color: #35332e;
 }
-.portrait-tools .icon-set button + button:after {
+.icon-set button + button:after {
   content: '';
   height: 17px;
   background: #dbd8d0;
@@ -45,13 +45,13 @@
   position: absolute;
   left: 0;
 }
-.portrait-tools .icon-set button svg {
+.icon-set button svg {
   stroke-width: 1.9;
 }
-.portrait-tools .icon-set button:hover:not(.open) {
+.icon-set button:hover:not(.open) {
   color: var(--red);
 }
-.portrait-tools .icon-set .open:before {
+.icon-set .open:before {
   position: absolute;
   content: '';
   inset: 3px 0;
@@ -59,11 +59,11 @@
   border-radius: 12px;
   background: var(--red);
 }
-.portrait-tools .icon-set .open {
+.icon-set .open {
   color: #fff;
 }
-.portrait-tools .icon-set .open:after,
-.portrait-tools .icon-set .open + button:after {
+.icon-set .open:after,
+.icon-set .open + button:after {
   display: none;
 }
 .portrait-main h2 {
@@ -127,13 +127,13 @@
   --wash: #f3f1ec;
   font-weight: 510;
 }
-.portrait-tools .edit-query {
+.edit-query {
   display: flex;
   gap: 8px;
   height: 38px;
   align-items: center;
 }
-.portrait-tools .shared-field {
+.shared-field {
   display: flex;
   align-items: center;
   height: 35px;
@@ -144,7 +144,7 @@
   border-radius: 12px;
   padding-inline: 12px 4px;
 }
-.portrait-tools .shared-field input {
+.shared-field input {
   height: 32px;
   min-width: 0;
   flex: 1;
@@ -153,12 +153,12 @@
   outline: 0;
   font-size: 16px;
 }
-.portrait-tools .shared-field button {
+.shared-field button {
   width: 36px;
   height: 36px;
   color: #625f59;
 }
-.portrait-tools .confirm {
+.confirm {
   width: 39px;
   height: 38px;
   min-height: 38px;
@@ -263,7 +263,7 @@
     font-size: 9px;
   }
 }
-.portrait-tools .edit-query .confirm {
+.edit-query .confirm {
   height: 35px;
   min-height: 35px;
   margin-top: 1px;

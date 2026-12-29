@@ -243,3 +243,51 @@ test('portrait tools keep the query, time and filter pills independent offline',
     await site.stop()
   }
 })
+
+test('the last Helsinki result clears the system bar even when only the maximum inset is reported', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  try {
+    const height = 889
+    const navigation = 48
+    const usable = height - navigation
+    await page.setViewportSize({ width: 411, height })
+    const phone = await context.newCDPSession(page)
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await context.setOffline(true)
+    await page.getByRole('button', { name: 'Search', exact: true }).tap()
+    await page.getByRole('searchbox').fill('Helsinki')
+    await expect(page.getByText('3 results')).toBeVisible()
+    const camp = page.locator('.result.camp').last()
+    await expect(camp).toContainText('Arctic Court')
+    for (const bottom of [navigation, 0]) {
+      await phone.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { top: 36, bottom, bottomMax: navigation },
+      })
+      await expect
+        .poll(() => page.locator('.results').evaluate((el) => el.getBoundingClientRect().bottom))
+        .toBeCloseTo(usable, 0)
+      await expect(camp).toBeInViewport({ ratio: 1 })
+      expect(await camp.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(usable)
+    }
+    const five = page.locator('.labels text').filter({ hasText: /^5:00$/ })
+    await expect
+      .poll(async () => {
+        const label = (await five.boundingBox())!
+        const zoom = (await page.locator('.zooms').boundingBox())!
+        return zoom.y - label.y - label.height
+      })
+      .toBeGreaterThan(0)
+    await camp.locator('.save').tap()
+    await camp.locator('.result-info').tap()
+    await expect(page.locator('.details')).toBeVisible()
+    expect(
+      await page.locator('.details').evaluate((el) => el.getBoundingClientRect().bottom),
+    ).toBeLessThanOrEqual(usable)
+  } finally {
+    await site.stop()
+  }
+})

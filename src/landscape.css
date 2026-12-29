@@ -7,11 +7,7 @@
     --toggle-width: 120px;
   }
   #app {
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  }
-  /* The entire landscape app already sits inside the safe area. */
-  .guide.mapOnly {
-    --map-inset: 0px;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   .topbar {
     container-type: inline-size;
@@ -93,7 +89,7 @@
     padding: 6px 10px;
   }
   .notice {
-    bottom: 8px;
+    bottom: calc(8px + var(--safe-bottom));
     padding: 9px 14px;
     font-size: 13px;
   }
@@ -196,24 +192,45 @@
     margin: 0;
   }
   .browse {
+    --tools: 38px;
+    --tool-height: 36px;
     flex: 1;
     display: flex;
     align-items: center;
-    justify-content: space-evenly;
     min-width: 0;
+    gap: 6px;
   }
-  .browse .tools,
-  .browse .searchbox,
-  .browse .result-head {
-    display: contents;
+  .browse .active-tags,
+  .browse .edit-query {
+    height: var(--tool-height);
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+    padding: 0;
+    margin: 0;
   }
-  .browse:not(.editing) .searchbox :is(label, .icon:not(.filter-toggle)),
-  .browse .chips span,
-  .browse .applied,
-  .browse.editing :is(.filter-toggle, .chips, .sorting, .grip) {
-    display: none;
+  .browse .active-tag {
+    font-size: 12px;
+    padding-inline: 6px;
+    gap: 3px;
   }
-  .browse :is(.grip button, .filter-toggle, .open-search, .done-search, .sorting) {
+  .browse .shared-field,
+  .browse .edit-query .confirm {
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+    border-radius: 10px;
+  }
+  .browse .shared-field {
+    padding-inline: 8px 0;
+  }
+  .browse .shared-field input::placeholder {
+    font-size: 13px;
+  }
+  .browse .edit-query .confirm {
+    width: 34px;
+  }
+  .browse :is(.grip button, .sorting) {
     height: 34px;
     min-width: 34px;
     width: auto;
@@ -225,90 +242,28 @@
     gap: 3px;
     font-size: 12px;
   }
-  .browse .filter-toggle {
-    order: 1;
-  }
-  .browse .sorting {
-    order: 2;
-  }
   .browse h2 {
-    order: 3;
+    margin-left: auto;
     font-size: 12px;
     white-space: nowrap;
-    margin-inline: 5px;
     font-variant-numeric: tabular-nums;
     color: var(--soft);
   }
   .browse .grip {
     position: static;
-    order: 4;
   }
-  .browse button.on,
-  .browse button.done-search {
-    color: var(--red);
-    background: #ffede4;
+  .browse.editing :is(.sorting, .grip) {
+    display: none;
   }
-  .browse .open-search.on {
-    padding-inline: 5px;
-  }
-  .browse .open-search span {
-    max-width: 66px;
-    text-overflow: ellipsis;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .browse .chips {
-    margin: 0;
-    padding: 2px;
-    gap: 1px;
-    border-radius: 12px;
-    background: #f3f1ec;
-  }
-  .browse .chips button {
-    border: 0;
-    min-width: 34px;
-    padding: 0;
-    height: 28px;
-    border-radius: 10px;
-    font-size: 13px;
-  }
-  .browse .chips svg {
-    width: 18px;
-    height: 18px;
-  }
-  .browse .chips button:not([aria-pressed='true']) {
-    background: transparent;
-  }
-  .browse.editing {
-    gap: 6px;
-    margin-inline: 6px;
-  }
-  .browse .searchbox label {
-    gap: 6px;
-    height: 31px;
-    border-radius: 10px;
-    padding-inline: 9px;
-  }
-  .browse .searchbox label:has(+ .icon) {
-    padding-right: 32px;
-  }
-  .browse .searchbox .icon:not(.filter-toggle) {
-    width: 32px;
-    height: 32px;
-    margin-left: -38px;
-  }
-  .browse .searchbox input {
-    text-overflow: ellipsis;
-  }
-  .browse .searchbox input::placeholder {
-    font-size: 13px;
-  }
-  @container (max-width: 1090px) {
-    .browse:has(.open-search.on) h2 {
-      position: absolute;
-      width: 1px;
-      clip-path: inset(50%);
-      overflow: hidden;
+  /* Make room for a combination of pills before making them scroll. */
+  @container (max-width: 1100px) {
+    .topbar:has(.active-tag:nth-child(2)) .status {
+      padding: 0;
+      width: 32px;
+      min-height: 32px;
+    }
+    .topbar:has(.active-tag:nth-child(2)) .status span {
+      display: none;
     }
   }
   @container (max-width: 990px) {
@@ -346,21 +301,28 @@
       display: none;
     }
   }
-  @container (max-width: 590px) {
-    .browse .open-search span {
-      display: none;
-    }
-    .browse:not(.editing) h2 {
+  @container (max-width: 990px) {
+    .browse:has(.active-tag:nth-child(2)) h2 {
       position: absolute;
       width: 1px;
       clip-path: inset(50%);
       overflow: hidden;
     }
+  }
+  @container (max-width: 600px) {
+    .browse:has(.active-tags) h2,
+    .browse.editing h2 {
+      position: absolute;
+      width: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .browse {
+      --tools: 34px;
+      gap: 3px;
+    }
     .browse .sorting,
-    .browse .chips button,
-    .browse .grip button,
-    .browse .filter-toggle,
-    .browse .open-search {
+    .browse .grip button {
       min-width: 31px;
     }
   }
@@ -494,6 +456,9 @@
     width: auto;
     max-width: none;
     z-index: 5;
+  }
+  .guide.listOnly .map .timebar.expanded {
+    visibility: visible;
   }
   .guide:not(.mapOnly) .map .timebar.expanded {
     bottom: 10px;
