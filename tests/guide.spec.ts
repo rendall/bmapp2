@@ -535,6 +535,7 @@ test('an incomplete service worker update cannot evict the previous shell', asyn
     const response = await page.reload()
     expect(response?.fromServiceWorker()).toBe(true)
     await expect(ready(page)).toBeVisible()
+    await discover(page)
     await search(page).fill('Yoga Chill')
     await expect(row(page, yoga)).toBeVisible()
   } finally {
