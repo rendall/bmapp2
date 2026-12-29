@@ -467,38 +467,31 @@
     display: flex;
     align-items: center;
     width: min(386px, 100% - var(--panel) - 20px);
-    padding-right: 3px;
+    padding-right: 10px;
   }
-  .scrubbing .time-options {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    padding: 0;
-    margin: 0;
-  }
-  .scrubbing .time-options > div:first-child {
-    display: none;
-  }
-  .scrubbing .time-row {
-    gap: 0;
-  }
-  .scrubbing .time-row .icon {
-    width: 32px;
-    height: 36px;
-  }
-  .scrubbing .time-row input {
+  .scrubbing .time-track input {
     height: 32px;
   }
-  .guide .map .timebar.expanded {
+  .scrubbing .time-hint {
     position: absolute;
-    inset: auto 10px 10px auto;
-    width: min(440px, max(340px, 100% - var(--panel) - 20px));
-    max-height: calc(100% - 20px);
-    overflow: auto;
+    bottom: calc(100% + 5px);
+    left: 0;
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    pointer-events: none;
+  }
+  /* The map extends under the results. Let the expanded track span both panes. */
+  .guide .map .timebar.expanded {
+    inset: auto max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    width: auto;
+    max-width: none;
     z-index: 5;
   }
-  .guide.mapOnly .timebar.expanded {
-    width: min(440px, 100% - 20px);
+  .guide.mapOnly .map .timebar.expanded {
+    bottom: calc(65px + env(safe-area-inset-bottom));
   }
   .guide:has(.expanded) .layout {
     visibility: hidden;

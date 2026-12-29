@@ -25,6 +25,18 @@ async function select(page: Page, step: number) {
   await results(page).waitFor()
 }
 
+async function touchTrack(page: Page, bounds: { x: number; y: number }) {
+  const touch = await page.context().newCDPSession(page)
+  return async (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) => {
+    const finished = type === 'touchEnd' || type === 'touchCancel'
+    await touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: finished ? [] : [{ x: bounds.x + x, y: bounds.y + y }],
+    })
+    if (finished) await touch.detach()
+  }
+}
+
 // Read the actual top of the viewport, ignoring the virtual list's overscan.
 function first(page: Page) {
   return results(page).evaluate((el) => {
@@ -81,44 +93,140 @@ test('land at the next start, scroll up to the shortest running session and down
   }
 })
 
-test('drag across midnight in both directions with one touch and no day selection', async ({ page }) => {
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 807, height: 382 },
+]) {
+  test('drag across midnight with one touch at ' + viewport.width + 'px', async ({ page }) => {
+    await page.setViewportSize(viewport)
+    const site = await serve()
+    try {
+      await open(page, site.origin)
+      const r = (await slider(page).boundingBox())!
+      expect(r.width).toBeGreaterThan(viewport.width - 60)
+      const scroll = await results(page).evaluate((el) => el.scrollTop)
+      const map = page.locator('.streets>g')
+      const transform = await map.getAttribute('transform')
+      const gesture = await touchTrack(page, r)
+      const mid = r.width / 2
+      await gesture('touchStart', 10, 16)
+      await expect(page.getByText('Slide up to fine-tune')).toBeVisible()
+      await gesture('touchMove', mid, 16)
+      await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Thursday, Sep 3, 12:00 AM')
+      await gesture('touchMove', mid, -27)
+      await expect(page.getByText('15-minute steps')).toBeVisible()
+      for (const [delta, text] of [
+        [-8, 'Wednesday, Sep 2, 11:45 PM'],
+        [8, 'Thursday, Sep 3, 12:15 AM'],
+        [-8, 'Wednesday, Sep 2, 11:45 PM'],
+      ] as const) {
+        await gesture('touchMove', mid + delta, -27)
+        await expect(slider(page)).toHaveAttribute('aria-valuetext', text)
+        await expect(slider(page)).toHaveValue(delta < 0 ? '383' : '385')
+      }
+      expect(await results(page).evaluate((el) => el.scrollTop)).toBe(scroll)
+      expect(await map.getAttribute('transform')).toBe(transform)
+      // End with a stationary finger. Chromium suppresses the next tap if the
+      // rapid synthetic swipe looks like a fling, even on a captured pointer.
+      await page.waitForTimeout(200)
+      await gesture('touchMove', mid - 7, -27)
+      await gesture('touchEnd')
+      await expect(page.locator('.time-hint')).toBeHidden()
+      await expect(button(page, 'All week')).toBeVisible()
+      await expect(page.locator('.time-label')).toContainText('Wed, Sep 2 · 11:45 PM')
+      await expect(page.getByRole('heading', { name: '11:45 PM Wednesday, Sep 2' })).toBeInViewport()
+      await button(page, 'Collapse time controls').tap()
+      await expect(button(page, 'Explore by time')).toBeVisible()
+      await results(page).evaluate((el) => {
+        el.scrollTop += 2 * el.querySelector('.result')!.clientHeight + 36
+      })
+      await expect.poll(() => first(page)).toBe('Midnight Tacos')
+      await expect(page.getByRole('heading', { name: '12:00 AM Thursday, Sep 3' })).toBeInViewport()
+      await button(page, 'Explore by time').tap()
+      await expect(slider(page)).toHaveValue('383')
+      await slider(page).press('Home')
+      await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:00 AM')
+      await slider(page).press('End')
+      await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:45 PM')
+    } finally {
+      await site.stop()
+    }
+  })
+}
+
+test('the compact slider explains fine adjustment only during a touch', async ({ page }) => {
   const site = await serve()
   try {
+    await page.clock.setFixedTime(new Date('2026-09-02T14:30:00-07:00'))
+    await page.setViewportSize({ width: 500, height: 312 })
     await open(page, site.origin)
-    const r = (await slider(page).boundingBox())!
-    const touch = await page.context().newCDPSession(page)
-    async function gesture(type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) {
-      await touch.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x: r.x + x, y: r.y + y }],
-      })
+    await button(page, 'Collapse time controls').tap()
+    await button(page, 'Hide controls').tap()
+    const hint = page.locator('.time-hint')
+    await expect(hint).toBeHidden()
+    for (const end of ['touchCancel', 'touchEnd'] as const) {
+      const bounds = (await slider(page).boundingBox())!
+      const gesture = await touchTrack(page, bounds)
+      await gesture('touchStart', 10, 16)
+      await expect(hint).toHaveText('Slide up to fine-tune')
+      await expect(hint).toBeInViewport({ ratio: 1 })
+      const box = (await hint.boundingBox())!
+      expect(box.y + box.height).toBeLessThan(bounds.y)
+      await gesture('touchMove', 10, -27)
+      await expect(hint).toHaveText('15-minute steps')
+      await gesture('touchMove', 18, -27)
+      await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:45 PM')
+      await gesture(end)
+      await expect(hint).toBeHidden()
+      await expect(slider(page)).toHaveValue(end === 'touchCancel' ? '0' : '1')
     }
-    const mid = r.width / 2
-    await gesture('touchStart', 10, 16)
-    await gesture('touchMove', mid, 16)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Thursday, Sep 3, 12:00 AM')
-    await gesture('touchMove', mid, -27)
-    for (const [delta, text] of [
-      [-8, 'Wednesday, Sep 2, 11:45 PM'],
-      [8, 'Thursday, Sep 3, 12:15 AM'],
-      [-8, 'Wednesday, Sep 2, 11:45 PM'],
-    ] as const) {
-      await gesture('touchMove', mid + delta, -27)
-      await expect(slider(page)).toHaveAttribute('aria-valuetext', text)
-      await expect(slider(page)).toHaveValue(delta < 0 ? '383' : '385')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('the compact time picker combines the date and time, and spans both landscape panes', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-03T09:45:00-07:00'))
+    await open(page, site.origin)
+    await select(page, 8)
+    const picker = page.locator('.timebar.expanded')
+    await expect(picker.locator('strong')).toHaveText('In 2 hours')
+    await expect(picker.locator('.time-label small')).toHaveText('Thu, Sep 3 · 11:45 AM')
+    await expect(picker).not.toContainText(/Black Rock City|Playa time/)
+    await expect(picker.getByRole('button')).toHaveCount(3)
+    for (const [width, height] of [
+      [320, 568],
+      [500, 312],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await expect(picker).toBeInViewport({ ratio: 1 })
+      expect((await picker.boundingBox())!.height).toBeLessThan(100)
+      expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await expect(button(page, 'Collapse time controls')).toBeInViewport({ ratio: 1 })
+      const track = (await slider(page).boundingBox())!
+      expect(track.x).toBeLessThan(32)
+      expect(track.x + track.width).toBeGreaterThan(width - 32)
     }
-    await gesture('touchEnd')
-    await expect(button(page, 'Wed 11:45 PM')).toBeVisible()
-    await expect(page.getByRole('heading', { name: '11:45 PM Wednesday, Sep 2' })).toBeInViewport()
-    await results(page).evaluate((el) => {
-      el.scrollTop += 2 * el.querySelector('.result')!.clientHeight + 36
-    })
-    await expect.poll(() => first(page)).toBe('Midnight Tacos')
-    await expect(page.getByRole('heading', { name: '12:00 AM Thursday, Sep 3' })).toBeInViewport()
-    await slider(page).press('Home')
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:00 AM')
-    await slider(page).press('End')
+    const track = (await slider(page).boundingBox())!
+    await page.touchscreen.tap(track.x + 2, track.y + 16)
+    await expect(slider(page)).toHaveValue('0')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Thursday, Sep 3, 9:45 AM')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await expect(picker.locator('strong')).toHaveText('Now')
+    await expect(picker.locator('.time-label small')).toHaveText('Thu, Sep 3 · 9:45 AM')
+    await page.touchscreen.tap(track.x + track.width - 2, track.y + 16)
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:45 PM')
+    await expect(picker.locator('strong')).toHaveText('In 3 days')
+    await expect(picker.locator('.time-label small')).toHaveText('Sun, Sep 6 · 11:45 PM')
+    await slider(page).press('ArrowLeft')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:30 PM')
+    await button(page, 'All week').tap()
+    await expect(page.getByText('4,928 results')).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -136,12 +244,16 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
   try {
     await page.clock.setFixedTime(new Date('2026-09-02T11:15:00-07:00'))
     await open(page, site.origin)
-    await button(page, 'Now').tap()
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 11:15 AM')
-    await select(page, 3 * 96 + 57)
-    await expect(page.locator('.time-label')).toContainText('In 3 hours')
+    await select(page, 12)
+    await expect(page.locator('.time-label strong')).toHaveText('In 3 hours')
+    await expect(page.locator('.time-label small')).toHaveText('Wed, Sep 2 · 2:15 PM')
     await resume('12:15')
-    await expect(page.locator('.time-label')).toContainText('In 2 hours')
+    await expect(slider(page)).toHaveValue('8')
+    await expect(page.locator('.time-label strong')).toHaveText('In 2 hours')
+    await expect(page.locator('.time-label small')).toHaveText('Wed, Sep 2 · 2:15 PM')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:15 PM')
     await button(page, 'Now').tap()
     await resume('14:15')
@@ -151,6 +263,7 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     })
     await expect.poll(() => first(page)).toBe('EcoMeditation')
     await resume('14:30')
+    await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:30 PM')
     await expect(page.getByText('3,691 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe('EcoMeditation')
@@ -158,6 +271,80 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     const bar = await page.locator('.timebar').boundingBox()
     expect(bar!.y + bar!.height).toBeLessThan((await results(page).boundingBox())!.y)
     await expect.poll(() => first(page)).toBe('EcoMeditation')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('Now starts at the current minute and reserves the entire track for the remaining week', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T14:17:30-07:00'))
+    await open(page, site.origin)
+    const track = slider(page)
+    await expect(track).toHaveValue('0')
+    await expect(track).toHaveAttribute('max', '422')
+    await track.press('ArrowLeft')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:17 PM')
+    const bounds = (await track.boundingBox())!
+    await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + 16)
+    await expect(track).toHaveAttribute('aria-valuetext', 'Friday, Sep 4, 7:00 PM')
+    await track.press('Home')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:17 PM')
+    await track.press('ArrowRight')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:30 PM')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'false')
+    await page.clock.setFixedTime(new Date('2026-09-02T14:38:00-07:00'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(track).toHaveValue('0')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:38 PM')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'All week').tap()
+    await button(page, 'Explore by time').tap()
+    await expect(track).toHaveAttribute('max', '767')
+    await select(page, 1)
+    await expect(track).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:15 AM')
+    await expect(page.locator('.time-label strong')).toHaveText('Sun, Aug 30 · 12:15 AM')
+    await button(page, 'Now').tap()
+    await expect(track).toHaveValue('0')
+    await expect(track).toHaveAttribute('max', '421')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:38 PM')
+    // With an odd number of steps the midpoint is between two stops.
+    // A drag from there must still reach the live edge exactly.
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 16)
+    await page.mouse.down()
+    await page.mouse.move(bounds.x + 10, bounds.y + 16, { steps: 4 })
+    await page.mouse.up()
+    await expect(track).toHaveValue('0')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('an offline guide enters and leaves Burn week on Playa time', async ({ page }) => {
+  const site = await serve()
+  async function wake(date: string) {
+    await page.clock.setFixedTime(new Date(date + '-07:00'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  }
+  try {
+    await page.clock.setFixedTime(new Date('2026-08-29T23:59:00-07:00'))
+    await open(page, site.origin)
+    await expect(button(page, 'Now')).toHaveCount(0)
+    await wake('2026-08-30T00:01:00')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:01 AM')
+    await wake('2026-09-06T23:55:00')
+    await expect(slider(page)).toBeDisabled()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:55 PM')
+    await wake('2026-09-07T00:00:00')
+    await expect(button(page, 'Now')).toHaveCount(0)
+    await expect(slider(page)).toBeEnabled()
+    await expect(slider(page)).toHaveAttribute('max', '767')
+    await expect(page.getByText('4,928 results')).toBeVisible()
   } finally {
     await site.stop()
   }

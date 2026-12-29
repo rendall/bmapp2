@@ -59,7 +59,7 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 - Tap the logo to open [About BMApp](docs/about.png). Check the running build and copy the repository address offline. Reconnect to open [Send feedback](docs/feedback.png). Close About and confirm the search, scroll position and map are unchanged.
 - In [portrait](docs/phone.png), drag the gray handle above the list. Tap it to fill the screen with the list, then tap it again to restore the split. Open an item, resize the split and go back. The new split should persist. With the handle focused, use the up and down arrow keys to resize.
 - Turn the phone sideways for [results beside the map](docs/landscape.jpg). Open search with the magnifying glass and enter a query. Tap the checkmark. The query should remain active when the controls return. Try the calendar, tent and shapes icons for Events, Camps and Art.
-- Tap **Hide controls** for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins. Drag the map on the right to move the streets behind the list. Tap **All week**, choose a day and close the calendar. The slider should stay visible. Tap the date to switch days or reset to **All week**. Tap **Show controls** to restore the header.
+- Tap **Hide controls** for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins. Drag the map on the right to move the streets behind the list. Tap **All week**. Check that the open slider spans both panes. Drag to a time and close the picker. The compact slider should stay visible. Tap the date to reopen the full slider or reset to **All week**. Tap **Show controls** to restore the header.
 - On a keyboard, press `/` to focus search. With the map focused, use arrows to pan, plus and minus to zoom and Home to reset.
 
 ### Photos and search
@@ -80,7 +80,7 @@ Open 2026 with **Start time** selected. Drag the slider to Wednesday, September 
 
 Move the slider to 2:45 PM. The list opens at the 3 PM starts. Scroll up to find **Watts and Harps**. The session of **Connect Deeper Because It Feels Good** that ended at 2:45 PM should be gone. Check that crossing midnight in either direction works without choosing a day.
 
-During the selected year’s Burn week, pick **Now**, scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag the slider to a future time and check that the time stays fixed while its relative label changes.
+During the selected year’s Burn week, open the guide. Check that **Now** is selected at the far left and the slider spans the rest of the week. Scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag to a future time and check that it stays fixed while its relative label changes. Return to the left edge to follow **Now** again. Choose **All week** and reopen the slider to check that you can reach the first day.
 
 **Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
 
@@ -91,7 +91,7 @@ These checks use the [original BMApp snapshot](docs/guides.md#comparing-the-2017
 1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, try **Expand map** and **Show results**.
 2. Open [**Yoga Chill Yes Please.**](docs/details.png) from the list or a pin. Copy its URL. Follow **Yes Please** to **8:00 & E**, open another event there and go back twice. Save **Thursday, Aug 31** only. Going back again should restore the query, list position and map view.
 3. Reopen the copied URL offline in the same browser. With the README’s local preview command, the URL is `http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv`. Under [**Saved**](docs/saved.png), check for Thursday from 10:00 to 11:15 AM. Tuesday should remain unselected.
-4. Return to **Explore**, clear search and switch to **Start time** and drag the slider to **Wednesday, Aug 30 at 2:30 PM**. Check for 3,832 sessions, including 453 in progress or starting at that time. Arrow buttons move in 15-minute steps. Drag or pinch the map.
+4. Return to **Explore**, clear search and switch to **Start time**, then drag the slider to **Wednesday, Aug 30 at 2:30 PM**. Check for 3,832 sessions, including 453 in progress or starting at that time. Keyboard arrow keys move in 15-minute steps. Drag or pinch the map.
 
 ### Physical phone checks
 
