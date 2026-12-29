@@ -101,6 +101,10 @@
   }
 </script>
 
+{#snippet dragHint()}
+  <small class="time-hint">{fine ? '15-minute steps' : 'Slide up to fine-tune'}</small>
+{/snippet}
+
 <div class={['timebar', { expanded: show, scrubbing, timed: selected !== null }]}>
   {#if show}
     <div class="time-options">
@@ -115,7 +119,7 @@
         {/if}
       </div>
       {#if preview !== undefined}
-        <small class="time-hint">{fine ? '15-minute steps' : 'Slide up to fine-tune'}</small>
+        {@render dragHint()}
       {:else}
         {#if duringBurn}
           <button aria-pressed={following} onclick={() => change(minute, true)}>Now</button>
@@ -134,6 +138,9 @@
       </button>
     </div>
   {:else}
+    {#if scrubbing && preview !== undefined}
+      {@render dragHint()}
+    {/if}
     <button class="when" aria-label="Explore by time" onclick={() => (show = true)}>
       <CalendarDays size={21} /><span>
         <b>{selected === null ? 'All week' : following ? 'Now' : shortDate(selected)}</b>

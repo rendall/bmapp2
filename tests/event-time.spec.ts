@@ -25,6 +25,18 @@ async function select(page: Page, step: number) {
   await results(page).waitFor()
 }
 
+async function touchTrack(page: Page, bounds: { x: number; y: number }) {
+  const touch = await page.context().newCDPSession(page)
+  return async (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) => {
+    const finished = type === 'touchEnd' || type === 'touchCancel'
+    await touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: finished ? [] : [{ x: bounds.x + x, y: bounds.y + y }],
+    })
+    if (finished) await touch.detach()
+  }
+}
+
 // Read the actual top of the viewport, ignoring the virtual list's overscan.
 function first(page: Page) {
   return results(page).evaluate((el) => {
@@ -95,13 +107,7 @@ for (const viewport of [
       const scroll = await results(page).evaluate((el) => el.scrollTop)
       const map = page.locator('.streets>g')
       const transform = await map.getAttribute('transform')
-      const touch = await page.context().newCDPSession(page)
-      async function gesture(type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) {
-        await touch.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: type === 'touchEnd' ? [] : [{ x: r.x + x, y: r.y + y }],
-        })
-      }
+      const gesture = await touchTrack(page, r)
       const mid = r.width / 2
       await gesture('touchStart', 10, 16)
       await expect(page.getByText('Slide up to fine-tune')).toBeVisible()
@@ -125,7 +131,8 @@ for (const viewport of [
       await page.waitForTimeout(200)
       await gesture('touchMove', mid - 7, -27)
       await gesture('touchEnd')
-      await touch.detach()
+      await expect(page.locator('.time-hint')).toBeHidden()
+      await expect(button(page, 'All week')).toBeVisible()
       await expect(page.locator('.time-label')).toContainText('Wed, Sep 2 · 11:45 PM')
       await expect(page.getByRole('heading', { name: '11:45 PM Wednesday, Sep 2' })).toBeInViewport()
       await button(page, 'Collapse time controls').tap()
@@ -146,6 +153,38 @@ for (const viewport of [
     }
   })
 }
+
+test('the compact slider explains fine adjustment only during a touch', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T14:30:00-07:00'))
+    await page.setViewportSize({ width: 500, height: 312 })
+    await open(page, site.origin)
+    await button(page, 'Collapse time controls').tap()
+    await button(page, 'Hide controls').tap()
+    const hint = page.locator('.time-hint')
+    await expect(hint).toBeHidden()
+    for (const end of ['touchCancel', 'touchEnd'] as const) {
+      const bounds = (await slider(page).boundingBox())!
+      const gesture = await touchTrack(page, bounds)
+      await gesture('touchStart', 10, 16)
+      await expect(hint).toHaveText('Slide up to fine-tune')
+      await expect(hint).toBeInViewport({ ratio: 1 })
+      const box = (await hint.boundingBox())!
+      expect(box.y + box.height).toBeLessThan(bounds.y)
+      await gesture('touchMove', 10, -27)
+      await expect(hint).toHaveText('15-minute steps')
+      await gesture('touchMove', 18, -27)
+      await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:45 PM')
+      await gesture(end)
+      await expect(hint).toBeHidden()
+      await expect(slider(page)).toHaveValue(end === 'touchCancel' ? '0' : '1')
+    }
+  } finally {
+    await site.stop()
+  }
+})
+
 test('the compact time picker combines the date and time, and spans both landscape panes', async ({
   page,
 }) => {
