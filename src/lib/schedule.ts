@@ -1,15 +1,10 @@
-import { active, clock, day, quarter, shortDate, weekday, type Entry, type Slot } from './catalog.ts'
+import { clock, day, shortDate, weekday, type Entry, type Slot } from './catalog.ts'
 
-export type Section = 'all' | 'now' | 'soon' | 'underway'
-export type SearchSection = { type: Section; ids: string[] }
+// A null start is an ungrouped directory (All week, Name or Discover).
+export type SearchSection = { start: number | null; ids: string[] }
 
-// Schedules are ordered by start. Show an event once, preferring its current
-// session to its next one, even when two sessions are back to back.
 export function sessionAt(entry: Entry, at: number) {
-  return (
-    entry.times?.findLast((t) => active(t, at)) ??
-    entry.times?.find((t) => t.start > at && t.start <= at + 2 * quarter)
-  )
+  return entry.times?.find((t) => t.end > at)
 }
 
 export function recurrence(entry: Entry, slot: Slot) {
@@ -29,34 +24,55 @@ export function recurrence(entry: Entry, slot: Slot) {
   )
 }
 
-type Session = { id: string; slot: Slot; priority: number }
-
+// Group occurrences, not listings. Keep the shortest sessions nearest the
+// landing point whichever way the reader scrolls. A stable sort preserves ties.
 export function byTime(matches: Entry[], at: number): SearchSection[] {
-  const groups: { type: Section; sessions: Session[] }[] = [
-    { type: 'now', sessions: [] },
-    { type: 'soon', sessions: [] },
-    { type: 'underway', sessions: [] },
-  ]
-  const [now, soon, underway] = groups
+  const starts = new Map<number, { id: string; end: number }[]>()
   for (const entry of matches) {
-    const slot = sessionAt(entry, at)
-    if (!slot) continue
-    const group = slot.start > at ? soon : slot.start >= at - quarter ? now : underway
-    // A continuous day or longer is different from a workshop offered daily.
-    const repeats = entry.times?.some((t) => t.start > slot.start)
-    const priority = slot.end - slot.start >= day ? 2 : repeats ? 1 : 0
-    group.sessions.push({ id: entry.id, slot, priority })
+    for (const { start, end } of entry.times ?? []) {
+      if (end <= at) continue
+      let group = starts.get(start)
+      if (!group) {
+        group = []
+        starts.set(start, group)
+      }
+      group.push({ id: entry.id, end })
+    }
   }
-  return groups
-    .filter((group) => group.sessions.length)
-    .map(({ type, sessions }) => {
-      const direction = type === 'soon' ? 1 : -1
-      sessions.sort(
-        (a, b) =>
-          direction * (a.slot.start - b.slot.start) ||
-          a.priority - b.priority ||
-          a.slot.end - b.slot.end,
-      )
-      return { type, ids: sessions.map((s) => s.id) }
+  return [...starts]
+    .sort(([a], [b]) => a - b)
+    .map(([start, group]) => {
+      group.sort((a, b) => (start < at ? b.end - a.end : a.end - b.end))
+      return { start, ids: group.map((s) => s.id) }
     })
+}
+
+// Burn weeks are entirely in Pacific daylight time. Aligned guide midnights
+// keep calendar labels in Black Rock City, regardless of the phone's zone.
+export function inWeek(now: number, firstDay: number, lastDay: number) {
+  return now >= firstDay && now < lastDay + day
+}
+
+export function relativeTime(at: number, now: number, firstDay: number) {
+  const minutes = Math.round((at - now) / 60000)
+  const distance = Math.abs(minutes)
+  if (distance === 0) return 'Now'
+  if (distance <= 360) {
+    const hours = Math.floor(distance / 60)
+    const rest = distance % 60
+    const amount =
+      hours && rest
+        ? hours + ' hr ' + rest + ' min'
+        : hours
+          ? hours + (hours === 1 ? ' hour' : ' hours')
+          : rest + (rest === 1 ? ' minute' : ' minutes')
+    if (minutes < 0) return amount + ' ago'
+    return minutes === 60 ? 'In an hour' : 'In ' + amount
+  }
+  const date = (t: number) => Math.floor((t - firstDay) / day)
+  const diff = date(at) - date(now)
+  if (diff === 0) return 'Today'
+  if (diff === 1) return 'Tomorrow'
+  if (diff === -1) return 'Yesterday'
+  return weekday(at) + ', ' + shortDate(at)
 }

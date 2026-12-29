@@ -20,6 +20,7 @@
     close,
     save,
     at,
+    chosen,
   }: {
     year: number
     audience: Audience
@@ -31,6 +32,7 @@
     back: () => void
     close: () => void
     save: (e: Entry, t?: Slot) => void
+    chosen?: Slot
     at: number | null
   } = $props()
   let pane: HTMLElement
@@ -43,7 +45,7 @@
       .sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity)),
   )
   const program = $derived(entry?.program)
-  const session = $derived(entry && at !== null ? sessionAt(entry, at) : undefined)
+  const session = $derived(chosen ?? (entry && at !== null ? sessionAt(entry, at) : undefined))
   const schedule = $derived(
     audience === 'kids' || audience === 'exclude'
       ? events.filter((e) => categoryOf(e.category) !== 'Mature')
@@ -131,9 +133,6 @@
           <div class={['slot', { matched: t === session }]}>
             <span>
               <strong>{fullDay(t.start)}</strong>{span(t)}
-              {#if t === session && at !== null}
-                <b>{t.start > at ? 'Starting soon' : 'On at your selected time'}</b>
-              {/if}
             </span>
             {@render favorite(entry, t)}
           </div>

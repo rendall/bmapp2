@@ -16,6 +16,14 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 
 The map, schedules, descriptions and itinerary can work offline. Photos and feedback need an internet connection. All times are local to Black Rock City.
 
+## Finding events by time
+
+Open **All week** and drag the slider to a time. You can cross midnight without choosing a day first. For finer control, slide your finger up from the track, then move sideways in 15-minute steps.
+
+With **Start time** selected, the list opens at the next start, including events that start exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. Tap a bookmark to save that particular session.
+
+During Burn week, **Now** follows the clock in Black Rock City, even offline. Drag the slider to pin a time, or choose **All week** to go back to the full guide.
+
 ## Exploring past years
 
 BMApp opens the newest guide on first launch. The 2026 guide includes 1,184 camps, 332 artworks and 3,412 events. Tap the year to choose from ten guides covering 2015–2019 and 2022–2026. Each has its own map and itinerary.

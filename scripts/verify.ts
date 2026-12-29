@@ -27,7 +27,13 @@ assert.deepEqual(
 )
 assert.equal(new Set(expected).size, 453)
 const search = new SearchEngine(entries)
-const results = search.search({ ...initial, at })
+// Include earlier starts and the landing group, ignoring future starts.
+function activeIds(engine: SearchEngine, at: number) {
+  return engine
+    .sections({ ...initial, at })
+    .flatMap((group) => (group.start !== null && group.start <= at ? group.ids : []))
+}
+const results = activeIds(search, at)
 assert.deepEqual(results.sort(), expected)
 console.log(Intl.DateTimeFormat().resolvedOptions().timeZone, counts, results.length, 'active IDs agree')
 const yoga = search.search({ ...initial, text: 'yoga' })
@@ -58,12 +64,10 @@ assert.deepEqual(
 )
 for (const d of [29, 30, 31]) {
   assert.equal(
-    search.search({ ...initial, at: Date.parse('2017-08-' + d + 'T10:00:00-07:00') }).includes(item.id),
+    activeIds(search, Date.parse('2017-08-' + d + 'T10:00:00-07:00')).includes(item.id),
     d !== 30,
   )
-  assert(
-    !search.search({ ...initial, at: Date.parse('2017-08-' + d + 'T11:15:00-07:00') }).includes(item.id),
-  )
+  assert(!activeIds(search, Date.parse('2017-08-' + d + 'T11:15:00-07:00')).includes(item.id))
 }
 const camp = entries.find((e) => e.id === item.venue)!
 assert.equal(camp.name, 'Yes Please')
@@ -98,6 +102,7 @@ function verify2026() {
 
   const at = Date.parse('2026-09-02T14:30:00-07:00')
   const active: string[] = []
+  const remaining: string[] = []
   let occurrences = 0,
     valid = 0,
     campLinks = 0,
@@ -116,11 +121,14 @@ function verify2026() {
     occurrences += event.occurrence_set!.length
     valid += slots.length
     assert.deepEqual(entry.times, slots)
+    for (const slot of slots) if (slot.end > at) remaining.push(event.uid)
     if (slots.some((o) => o.start <= at && at < o.end)) active.push(event.uid)
   }
   assert.deepEqual([occurrences, valid, campLinks, artLinks], [6565, 6563, 3173, 85])
   assert.equal(active.length, 355)
-  assert.deepEqual(new SearchEngine(guide.entries).search({ ...initial, at }).sort(), active.sort())
+  const engine = new SearchEngine(guide.entries)
+  assert.deepEqual(activeIds(engine, at).sort(), active.sort())
+  assert.deepEqual(engine.search({ ...initial, at }).sort(), remaining.sort())
   assert.equal(guide.entries.filter((e) => e.point).length, 4752)
   assert.deepEqual(byId.get('a1XVI00000FMmoX2AT')?.point, { x: 2107, y: 4104 }) // Norms Garage
   const penguins = byId.get('a2IVI000002eFtd2AE')!.point!

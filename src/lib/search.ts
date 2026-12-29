@@ -1,7 +1,7 @@
 import { matchesExperience, type Audience } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
-import { active, type Entry, type Kind } from './catalog.ts'
+import type { Entry, Kind } from './catalog.ts'
 
 export interface Filters {
   text: string
@@ -66,16 +66,15 @@ export class SearchEngine {
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })
   }
-  // The catalog verifier needs only active IDs, independently of disclosure state.
   search(filters: Filters) {
-    return this.sections(filters).flatMap((section) => (section.type === 'soon' ? [] : section.ids))
+    return this.sections(filters).flatMap((section) => section.ids)
   }
   sections({ text, kind, categories, audience, at, sort }: Filters): SearchSection[] {
     const q = fold(text.trim())
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
       matchesExperience(e, audience, categories) &&
-      (at === null || sort === 'time' || e.times?.some((t) => active(t, at)))
+      (at === null || sort === 'time' || e.times?.some((t) => t.end > at))
     const matches: Entry[] = []
     if (q) {
       const exact: Entry[] = [],
@@ -104,6 +103,6 @@ export class SearchEngine {
     if (sort === 'name') matches.sort((a, b) => this.alphabetical.compare(a.name, b.name))
     if (sort === 'time')
       matches.sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity))
-    return matches.length ? [{ type: 'all', ids: matches.map((e) => e.id) }] : []
+    return matches.length ? [{ start: null, ids: matches.map((e) => e.id) }] : []
   }
 }
