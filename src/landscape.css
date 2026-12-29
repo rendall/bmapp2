@@ -477,6 +477,16 @@
   .scrubbing .time-track input {
     height: 32px;
   }
+  .scrubbing .time-hint {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 0;
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    pointer-events: none;
+  }
   /* The map extends under the results. Let the expanded track span both panes. */
   .guide .map .timebar.expanded {
     left: 10px;
