@@ -76,6 +76,10 @@ test('two visits to Disorient keep independent positions around Fire Art Burn Ou
     await page.goForward()
     await expect.poll(() => offset(page)).toBe(369)
     await page.reload()
+    await pane(page).evaluate(async () => {
+      await document.fonts.ready
+      await new Promise(requestAnimationFrame)
+    })
     await expect.poll(() => offset(page)).toBe(369)
     await button(page, 'Close details').tap()
     await expect(pane(page)).toHaveCount(0)
