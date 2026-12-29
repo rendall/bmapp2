@@ -7,7 +7,7 @@ export function sessionAt(entry: Entry, at: number) {
   return entry.times?.find((t) => t.end > at)
 }
 
-export function recurrence(entry: Entry, slot: Slot) {
+export function recurrence(entry: Entry, slot: Slot, sameDay = clock) {
   if (!entry.times || entry.times.length < 2) return ''
   const later = entry.times.filter((t) => t.start > slot.start)
   if (!later.length) return 'Last chance'
@@ -15,7 +15,7 @@ export function recurrence(entry: Entry, slot: Slot) {
   const days = new Map<string, string>()
   for (const t of later) {
     const date = shortDate(t.start)
-    if (!days.has(date)) days.set(date, date === today ? clock(t.start) : weekday(t.start))
+    if (!days.has(date)) days.set(date, date === today ? sameDay(t.start) : weekday(t.start))
   }
   const labels = [...days.values()]
   return (
@@ -51,29 +51,4 @@ export function byTime(matches: Entry[], at: number): SearchSection[] {
 // keep calendar labels in Black Rock City, regardless of the phone's zone.
 export function inWeek(now: number, firstDay: number, lastDay: number) {
   return now >= firstDay && now < lastDay + day
-}
-
-export function relativeTime(at: number, now: number, firstDay: number, fromNow = false) {
-  const minutes = Math.round((at - now) / 60000)
-  const distance = Math.abs(minutes)
-  if (distance === 0) return 'Now'
-  if (distance <= 360) {
-    const hours = Math.floor(distance / 60)
-    const rest = distance % 60
-    const amount =
-      hours && rest
-        ? hours + ' hr ' + rest + ' min'
-        : hours
-          ? hours + (hours === 1 ? ' hour' : ' hours')
-          : rest + (rest === 1 ? ' minute' : ' minutes')
-    if (minutes < 0) return amount + ' ago'
-    return minutes === 60 ? 'In an hour' : 'In ' + amount
-  }
-  const date = (t: number) => Math.floor((t - firstDay) / day)
-  const diff = date(at) - date(now)
-  if (diff === 0) return 'Today'
-  if (diff === 1) return 'Tomorrow'
-  if (diff === -1) return 'Yesterday'
-  if (fromNow && diff > 1) return 'In ' + diff + ' days'
-  return weekday(at) + ', ' + shortDate(at)
 }

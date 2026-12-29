@@ -1,17 +1,21 @@
 <script lang="ts">
   import { Clock3, Search, X } from '@lucide/svelte'
   import { kinds } from './lib/kinds.ts'
-  import { weekday, clock } from './lib/catalog.ts'
+  import type { TimeDisplay } from './lib/time.ts'
   import { audiences } from './lib/experience.ts'
   import type { Filters } from './lib/search.ts'
   let {
     filters,
-    live,
+    time,
+    showPast,
+    removePast,
     change,
     pausedTime,
   }: {
     filters: Filters
-    live: boolean
+    time: TimeDisplay
+    showPast: boolean
+    removePast: () => void
     change: (partial: Partial<Filters>) => void
     pausedTime: boolean
   } = $props()
@@ -53,7 +57,7 @@
       Search,
     )}{/if}
   {#if filters.at !== null}
-    {const stamp = $derived(live ? 'Now' : weekday(filters.at) + ' ' + clock(filters.at))}
+    {const stamp = $derived(time.compact(filters.at))}
     {@render tag(
       stamp + (pausedTime ? ' · Paused' : ''),
       () => change({ at: null }),
@@ -62,6 +66,7 @@
       Clock3,
     )}
   {/if}
+  {#if showPast}{@render tag('Show past events', removePast, 'phrase', 'Show past events')}{/if}
   {#if filters.kind !== 'all'}
     {const conf = $derived(kinds[filters.kind as keyof typeof kinds])}
     {@render tag(conf.name, () => change({ kind: 'all' }), filters.kind, conf.name, conf.icon)}

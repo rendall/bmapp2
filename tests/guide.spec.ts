@@ -656,7 +656,7 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     expect((await page.reload())?.fromServiceWorker()).toBe(true)
     await expect(ready(page)).toBeVisible()
     await button('Explore by time').click()
-    const slider = page.getByRole('slider', { name: 'Playa time' })
+    const slider = page.getByRole('slider', { name: 'Timeline' })
     await slider.fill(String(5 * 96 + 52))
     await expect(slider).toHaveAttribute('aria-valuetext', 'Friday, Sep 4, 1:00 PM')
     await button('Collapse time controls').click()

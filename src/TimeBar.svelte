@@ -1,47 +1,39 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { Check, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
-  import { day, quarter, clock, weekday, shortDate, fullDay } from './lib/catalog.ts'
-  import { relativeTime } from './lib/schedule.ts'
+  import { day, quarter, clock, shortDate } from './lib/catalog.ts'
+  import type { TimeDisplay } from './lib/time.ts'
+  import TimeSwitch from './TimeSwitch.svelte'
   let {
-    firstDay,
+    start,
     lastDay,
     at,
-    minute,
-    fromNow,
+    time,
+    toggleMode,
     duringBurn,
     change,
     quick = false,
     show = $bindable(false),
     controls,
   }: {
-    firstDay: number
+    start: number
     lastDay: number
     at: number | null
-    minute: number
-    fromNow: boolean
+    time: TimeDisplay
+    toggleMode: () => void
     duringBurn: boolean
     show?: boolean
     controls?: Snippet
     quick?: boolean
-    change: (n: number | null, remaining?: boolean) => void
+    change: (n: number) => void
   } = $props()
   const last = $derived(lastDay + day - quarter)
   let preview = $state<number>()
-  const start = $derived(fromNow ? minute : firstDay)
-  const selected = $derived(preview === undefined ? at : Math.max(start, preview))
-  const following = $derived(fromNow && selected === minute)
-  const exact = $derived(
-    selected === null
-      ? shortDate(firstDay) + ' – ' + shortDate(lastDay)
-      : weekday(selected) + ', ' + shortDate(selected) + ' · ' + clock(selected),
-  )
-  const relative = $derived(
-    selected !== null && duringBurn ? relativeTime(selected, minute, firstDay, fromNow) : '',
-  )
+  const value = $derived(Math.max(start, preview ?? at ?? start))
+  const following = $derived(value === time.now)
+  const label = $derived(time.stamp(value))
   // Step zero is the exact current minute. Subsequent stops stay on the
   // clock's quarter hours, even if the user started at, say, 2:17.
-  const value = $derived(selected ?? start)
   const base = $derived(Math.floor(start / quarter) * quarter)
   const steps = $derived((last - base) / quarter)
   const step = $derived(Math.floor((value - base) / quarter))
@@ -98,7 +90,7 @@
   }
   function finish(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) return
-    if (e.type === 'pointerup' && preview !== undefined) change(selected)
+    if (e.type === 'pointerup' && preview !== undefined) change(value)
     drag = undefined
     preview = undefined
     fine = false
@@ -109,38 +101,20 @@
   <small class="time-hint">{fine ? '15-minute steps' : 'Slide up to fine-tune'}</small>
 {/snippet}
 
-<div class={['timebar', { expanded: show, scrubbing, timed: selected !== null }]}>
+<div class={['timebar', { expanded: show, scrubbing, timed: at !== null }]}>
   {#if show}
     <div class="time-options">
       {#if controls}{@render controls()}{:else}<Clock3 size={16} />{/if}
-      <div class="time-label">
-        {#if controls && preview !== undefined}
-          <strong>{exact}</strong>
-          {@render dragHint()}
-        {:else if fromNow && relative}
-          <strong>{relative}</strong>
-          <small>{exact}</small>
-        {:else}
-          <strong>{exact}</strong>
-          {#if relative}<small>{relative}</small>{:else if controls && selected === null}<small>
-              All week
-            </small>{/if}
-        {/if}
-      </div>
       {#if preview !== undefined}
-        {#if !controls}{@render dragHint()}{/if}
+        <div class="time-label">
+          <strong>{label}</strong>
+          {@render dragHint()}
+        </div>
       {:else}
-        {#if duringBurn}
-          <button class="now" aria-pressed={following} onclick={() => change(minute, true)}>Now</button>
+        <TimeSwitch playa={time.playa} toggle={toggleMode} headline={label} />
+        {#if time.playa ? !following : duringBurn}
+          <button class="now" aria-pressed={following} onclick={() => change(time.now)}>Now</button>
         {/if}
-        {#if !controls}<button
-            onclick={() => {
-              change(null)
-              show = false
-            }}
-          >
-            All week
-          </button>{/if}
       {/if}
       <button
         class={controls ? 'confirm' : 'icon'}
@@ -154,12 +128,15 @@
     {#if scrubbing && preview !== undefined}
       {@render dragHint()}
     {/if}
-    <button class="when" aria-label="Explore by time" onclick={() => (show = true)}>
-      <CalendarDays size={21} /><span>
-        <b>{selected === null ? 'All week' : following ? 'Now' : shortDate(selected)}</b>
-        <small>
-          {selected === null ? shortDate(firstDay) + ' – ' + shortDate(lastDay) : clock(selected)}
-        </small>
+    <button
+      class="when"
+      aria-label="Explore by time"
+      aria-describedby="collapsed-time"
+      onclick={() => (show = true)}
+    >
+      <CalendarDays size={21} /><span id="collapsed-time">
+        <b>{time.playa ? label : shortDate(value)}</b>
+        {#if !time.playa}<small>{clock(value)}</small>{/if}
       </span><ChevronDown size={16} />
     </button>
   {/if}
@@ -182,8 +159,8 @@
         max={steps}
         step="1"
         value={step}
-        aria-label="Playa time"
-        aria-valuetext={fullDay(value) + ', ' + clock(value)}
+        aria-label="Timeline"
+        aria-valuetext={time.playa ? label : time.day(value) + ', ' + clock(value)}
         disabled={steps === 0}
         oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
       />
