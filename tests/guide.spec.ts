@@ -494,6 +494,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
       await expect(ready(tab)).toBeVisible()
       await expect(update(tab)).toHaveCount(0)
       await expect(tab.getByRole('button', { name: /Black Rock City 2017/ })).toBeVisible()
+      await tab.getByRole('button', { name: 'BMApp settings' }).click()
       await tab.getByRole('button', { name: 'About BMApp' }).click()
       await expect(tab.getByText('App build bbbbbbbbbbbbbbbb')).toBeVisible()
     }
@@ -524,6 +525,7 @@ test('an incomplete service worker update cannot evict the previous shell', asyn
   try {
     await load(page, site.origin)
     site.state.failure = 'shell'
+    await page.getByRole('button', { name: 'BMApp settings' }).click()
     await page.getByRole('button', { name: 'About BMApp' }).click()
     await page.getByRole('button', { name: 'Check for app updates' }).click()
     await expect(page.getByRole('button', { name: 'Retry app update' })).toBeVisible()
@@ -897,8 +899,10 @@ for (const phone of [false, true]) {
       const about = page.getByRole('dialog', { name: 'About BMApp' })
       const repo = 'https://github.com/rendall/bmapp2'
       async function readAbout() {
-        if (phone) await button('About BMApp').tap()
-        else await button('About BMApp').press('Enter')
+        for (const name of ['BMApp settings', 'About BMApp']) {
+          if (phone) await button(name).tap()
+          else await button(name).press('Enter')
+        }
         await expect(about).toContainText('Created by XO')
         await expect(about).toContainText('open source')
         await expect(about).toContainText('not affiliated')
@@ -993,6 +997,7 @@ test('online feedback works before and after install, preserves a failed submiss
     )
     await page.getByRole('button', { name: 'Search', exact: true }).tap()
     await search(page).fill('food')
+    await page.getByRole('button', { name: 'BMApp settings' }).tap()
     await page.getByRole('button', { name: 'About BMApp' }).tap()
     const opened = context.waitForEvent('page')
     await page.getByRole('link', { name: /Send feedback/ }).tap()

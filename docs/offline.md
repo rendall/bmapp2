@@ -12,7 +12,7 @@ You can switch back to a historical year at any time. BMApp remembers the highes
 
 ## App updates
 
-A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. When a new version is installed, choose [Update BMApp](app-update.png) to restart the open tabs. Each tab finishes any download or save before reloading its current route. You can also check for app updates in **About BMApp**. On the first upgrade from a version without the update button, close all BMApp windows and tabs once and reopen the app.
+A versioned service worker carries the original HTML from the build. It checks the page’s SHA-256 digest and caches it for offline navigation, so comments added by the host cannot break installation. The browser verifies the other app files as it downloads them. An incomplete update leaves the prior version active. When a new version is installed, choose [Update BMApp](app-update.png) to restart the open tabs. Each tab finishes any download or save before reloading its current route. You can also check for app updates under **Settings → About BMApp**. On the first upgrade from a version without the update button, close all BMApp windows and tabs once and reopen the app.
 
 ## Guide integrity and saved plans
 
@@ -20,7 +20,7 @@ Before replacing a catalog, BMApp streams the download, checks the byte count an
 
 ## Online photos
 
-Photos start off for new and existing installations. The **Show photographs when online** switch in **About BMApp** stores an opt-in in local storage for all guide years. Other open tabs follow changes. An absent or unreadable preference leaves photos off.
+Photos start off for new and existing installations. The **Show photographs when online** switch in **Settings** stores an opt-in in local storage for all guide years. Other open tabs follow changes. An absent or unreadable preference leaves photos off.
 
 The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. Only after opt-in, while online, does the first eligible detail view request this index. The guide shares links in memory. Turning photos off cancels a pending lookup, drops the index and removes the current image. Search results and map pins never fetch photos.
 

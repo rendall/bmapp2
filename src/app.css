@@ -562,9 +562,31 @@ nav b {
 .result-info:hover {
   color: inherit;
 }
-.badge {
+.result-symbol {
   width: 46px;
-  height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+}
+.distance {
+  color: #235e98;
+  font-weight: 720;
+  white-space: nowrap;
+}
+.result-symbol .distance {
+  font-size: 12px;
+  line-height: 1.15;
+}
+.place .distance::before {
+  content: '·';
+  color: var(--soft);
+  margin: 0 0.4em;
+}
+.badge {
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 15px;
   background: var(--wash);
   color: var(--ink);
@@ -879,7 +901,7 @@ dialog::backdrop {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
 }
-.link-row span,
+.link-row > span:not(.distance),
 .slot span {
   flex: 1;
   display: grid;
@@ -1584,9 +1606,10 @@ dialog::backdrop {
   .copy {
     gap: 3px;
   }
-  .badge {
-    height: 40px;
+  .result-symbol {
     width: 40px;
+  }
+  .badge {
     border-radius: 13px;
   }
   .result-info {

@@ -20,6 +20,8 @@
   import { AppUpdates } from './lib/updates.svelte.ts'
   import { PhotoPreference } from './lib/photoPreference.svelte.ts'
   import About from './About.svelte'
+  import Settings from './Settings.svelte'
+  import { readUnits, unitsKey, type Units } from './lib/distance.ts'
   import Guide from './Guide.svelte'
   import { storeMapLocation } from './lib/mapLocation.ts'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
@@ -47,6 +49,16 @@
   let selected = $state(shipped[0].year)
   const updates = new AppUpdates()
   const photos = new PhotoPreference()
+  let settings: Settings
+  let units = $state<Units>(readUnits())
+  function selectUnits(value: Units) {
+    units = value
+    try {
+      localStorage.setItem(unitsKey, value)
+    } catch {
+      /* Retain the preference in this session. */
+    }
+  }
   const timeKey = 'bmapp.timeMode'
   let timeMode = $state<'playa' | 'default' | null>(null)
   try {
@@ -389,7 +401,10 @@
 <svelte:window
   onpopstate={routeChanged}
   onpagehide={() => visit?.flush()}
-  onstorage={() => photos.refresh()}
+  onstorage={(event) => {
+    photos.refresh()
+    if (!event.key || event.key === unitsKey) units = readUnits()
+  }}
   onpageshow={() => photos.refresh()}
   ononline={() => {
     photos.refresh()
@@ -404,13 +419,13 @@
     else void resume()
   }}
 />
-{#snippet header(toolbar?: Snippet)}
+{#snippet header(toolbar?: Snippet, playa = timeMode === 'playa')}
   <header class="topbar">
     <button
       class="brand"
-      onclick={() => about.show()}
-      aria-label="About BMApp"
-      title="About BMApp"
+      onclick={() => settings.show()}
+      aria-label="BMApp settings"
+      title="Settings and About BMApp"
       aria-haspopup="dialog"
     >
       <img src="/mark.svg" alt="" />BMApp
@@ -499,10 +514,20 @@
       </button>
     {/if}
   {/if}
+  <Settings
+    bind:this={settings}
+    {units}
+    {selectUnits}
+    {playa}
+    {selectTimeMode}
+    {photos}
+    about={() => about.show()}
+  />
 {/snippet}
 {#if data}
   {#key data}
     <Guide
+      {units}
       {timeMode}
       {selectTimeMode}
       {header}
@@ -678,4 +703,4 @@
   </div>
 </dialog>
 
-<About bind:this={about} {updates} {connected} {photos} />
+<About bind:this={about} {updates} {connected} />

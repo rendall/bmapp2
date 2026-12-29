@@ -9,13 +9,13 @@ const photos = (year: number) => JSON.parse(readFileSync('dist/data/photos/' + y
 const image = readFileSync('dist/icon-192.png')
 
 async function setPhotos(page: Page, enabled: boolean) {
-  await page.getByRole('button', { name: 'About BMApp' }).click()
+  await page.getByRole('button', { name: 'BMApp settings' }).click()
   const toggle = page.getByRole('switch', { name: 'Show photographs when online', exact: true })
   await expect(toggle).toHaveAttribute('aria-checked', String(!enabled))
   await toggle.press('Space')
   await expect(toggle).toHaveAttribute('aria-checked', String(enabled))
   if (!enabled) await expect(page.locator('.details img')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Close About' }).click()
+  await page.getByRole('button', { name: 'Close settings' }).click()
 }
 
 test('photos require an explicit choice on new and returning visits, including after offline changes', async ({
@@ -337,7 +337,7 @@ test('opting out in another tab stops a pending lookup and discards a late image
     await setPhotos(settings, false)
     await expect(picture).toHaveCount(0)
     await images[0].fulfill({ contentType: 'image/png', body: image })
-    await page.getByRole('button', { name: 'About BMApp' }).click()
+    await page.getByRole('button', { name: 'BMApp settings' }).click()
     await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
     await expect(picture).toHaveCount(0)
     expect(images).toHaveLength(1)
@@ -366,11 +366,11 @@ test('unavailable preference storage keeps photos off without blocking the guide
   try {
     await page.goto(site.origin + '/#/explore/2025/' + halloween)
     await expect(page.getByRole('heading', { name: 'Halloween Camp' })).toBeVisible()
-    await page.getByRole('button', { name: 'About BMApp' }).click()
+    await page.getByRole('button', { name: 'BMApp settings' }).click()
     await page.getByRole('switch').click()
     await expect(page.getByRole('alert')).toContainText('Photos are off')
     await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
-    await page.getByRole('button', { name: 'Close About' }).click()
+    await page.getByRole('button', { name: 'Close settings' }).click()
     await page.locator('.details').getByRole('button', { name: 'Save Halloween Camp' }).click()
     await expect(
       page.locator('.details').getByRole('button', { name: 'Unsave Halloween Camp' }),

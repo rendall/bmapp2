@@ -50,9 +50,12 @@
   import TimeBar from './TimeBar.svelte'
   import TimeSwitch from './TimeSwitch.svelte'
   import { timeDisplay } from './lib/time.ts'
+  import { readMapLocation } from './lib/mapLocation.ts'
+  import { distanceLabel, type Units } from './lib/distance.ts'
 
   let {
     catalog,
+    units,
     timeMode,
     selectTimeMode,
     showPhotos,
@@ -69,10 +72,11 @@
     close,
   }: {
     catalog: Catalog
+    units: Units
     timeMode: 'playa' | 'default' | null
     selectTimeMode: (playa: boolean) => void
     showPhotos: boolean
-    header: Snippet<[toolbar?: Snippet]>
+    header: Snippet<[toolbar: Snippet | undefined, playa: boolean]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
     save: (entry: Entry, slot?: Slot) => void
@@ -85,6 +89,7 @@
     close: () => void
   } = $props()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
+  let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
   const photoFor = $derived(showPhotos ? photoLookup(catalog.year, getAbortSignal()) : undefined)
   const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
   const activities = untrack(() =>
@@ -727,6 +732,17 @@
     {@render resultSummary()}
   </div>
 {/snippet}
+{#snippet distance(entry: Entry)}
+  {const label = $derived(distanceLabel(marked, entry.point, units))}
+  {#if label}
+    <span class="distance" title="Straight-line distance from your blue dot">
+      <span class="sr-only">Distance from your marked location </span>{label}
+    </span>
+  {/if}
+{/snippet}
+{#snippet address(entry: Entry)}
+  <span class="place">{entry.address || 'Location not listed'}{@render distance(entry)}</span>
+{/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
   {const slot = $derived(slotFor(entry, start))}
   {const hint = $derived(
@@ -762,7 +778,10 @@
       onfocus={() => (hovered = entry.id)}
       onblur={() => (hovered = '')}
     >
-      <span class="badge"><Icon size={22} /></span>
+      <span class="result-symbol">
+        <span class="badge"><Icon size={22} /></span>
+        {@render distance(entry)}
+      </span>
       <span class="copy">
         <span class="event-line">
           <span class="eyebrow">
@@ -802,7 +821,7 @@
   </div>
 {/snippet}
 
-{@render header(compact ? toolbar : undefined)}
+{@render header(compact ? toolbar : undefined, time.playa)}
 <main
   bind:this={guide}
   class={[
@@ -931,7 +950,7 @@
                       : span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
                       · Ended{/if}
                   </b>{:else}<b>{e.category}</b>{/if}
-                <strong>{e.name}</strong>{e.address || 'Location not listed'}
+                <strong>{e.name}</strong>{@render address(e)}
                 {#if !entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end))}<small>
                     Saved before a schedule change
                   </small>{/if}
@@ -951,6 +970,7 @@
     {#if id && visit}
       {#key visit}<Details
           {visit}
+          {address}
           year={catalog.year}
           {time}
           {toggleMode}
@@ -970,6 +990,9 @@
   <section class="map" aria-label="Black Rock City map">
     <CityMap
       city={catalog.city}
+      bind:marked
+      {units}
+      {distance}
       timeSlider={compact && minimal && filters.at !== null}
       {pins}
       {selected}
