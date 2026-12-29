@@ -43,7 +43,9 @@
   // The track spans hundreds of quarter-hours on a phone. Without lifting
   // a finger, drag above the track to move one quarter-hour per 8 pixels.
   let input = $state<HTMLInputElement>()
-  let drag: { id: number; x: number; y: number; origin: number; scale: number } | undefined
+  let drag:
+    | { id: number; x: number; y: number; origin: number; left: number; right: number; scale: number }
+    | undefined
   let fine = $state(false)
   function begin(e: PointerEvent & { currentTarget: HTMLSpanElement }) {
     if (!e.isPrimary || e.button !== 0 || drag || !input || !steps) return
@@ -54,7 +56,7 @@
     const width = Math.max(1, bounds.width - 20)
     const x = e.clientX - bounds.left - 10
     const index =
-      at !== null && Math.abs(x - (width * step) / steps) < 10
+      at !== null && x > 0 && x < width && Math.abs(x - (width * step) / steps) < 10
         ? step
         : Math.round(Math.max(0, Math.min(1, x / width)) * steps)
     // Keep the gesture anchored to the same clock time across minute ticks.
@@ -63,6 +65,8 @@
       x: e.clientX,
       y: e.clientY,
       origin: base + index * quarter,
+      left: bounds.left + 10,
+      right: bounds.right - 10,
       scale: steps / width,
     }
     preview = timeAt(index)
@@ -74,8 +78,14 @@
       drag.x = e.clientX
       drag.origin = base + step * quarter
     }
-    const delta = Math.round((e.clientX - drag.x) * (fine ? 1 / 8 : drag.scale))
-    preview = Math.max(start, Math.min(last, drag.origin + delta * quarter))
+    // Rounding the initial hit and the movement separately can miss the edge
+    // by a quarter hour. Always reach Now when dragged all the way back.
+    if (!fine && e.clientX <= drag.left) preview = start
+    else if (!fine && e.clientX >= drag.right) preview = last
+    else {
+      const delta = Math.round((e.clientX - drag.x) * (fine ? 1 / 8 : drag.scale))
+      preview = Math.max(start, Math.min(last, drag.origin + delta * quarter))
+    }
   }
   function finish(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) return
