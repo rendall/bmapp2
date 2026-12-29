@@ -120,11 +120,16 @@ for (const viewport of [
       }
       expect(await results(page).evaluate((el) => el.scrollTop)).toBe(scroll)
       expect(await map.getAttribute('transform')).toBe(transform)
+      // End with a stationary finger. Chromium suppresses the next tap if the
+      // rapid synthetic swipe looks like a fling, even on a captured pointer.
+      await page.waitForTimeout(200)
+      await gesture('touchMove', mid - 7, -27)
       await gesture('touchEnd')
       await touch.detach()
       await expect(page.locator('.time-label')).toContainText('Wed, Sep 2 · 11:45 PM')
-      await button(page, 'Collapse time controls').tap()
       await expect(page.getByRole('heading', { name: '11:45 PM Wednesday, Sep 2' })).toBeInViewport()
+      await button(page, 'Collapse time controls').tap()
+      await expect(button(page, 'Explore by time')).toBeVisible()
       await results(page).evaluate((el) => {
         el.scrollTop += 2 * el.querySelector('.result')!.clientHeight + 36
       })
