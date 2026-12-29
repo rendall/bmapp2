@@ -11,23 +11,7 @@ ${selector} {
   position: fixed;
   inset: 0;
   background:
-    url("data:image/svg+xml;base64,${mark}") center calc(50% - 18px) / 80px 80px no-repeat,
+    url("data:image/svg+xml;base64,${mark}") center / 80px 80px no-repeat,
     linear-gradient(#ffe6bc, #f9eed6) #ffe6bc;
-}
-@media (prefers-reduced-motion: no-preference) {
-  ${selector}::after {
-    content: "";
-    position: absolute;
-    top: calc(50% + 45px);
-    left: calc(50% - 11px);
-    box-sizing: border-box;
-    width: 22px;
-    height: 22px;
-    border: 2px solid #d3452033;
-    border-top-color: #d34520;
-    border-radius: 50%;
-    animation: open-guide 900ms linear infinite;
-  }
-}
-@keyframes open-guide { to { transform: rotate(1turn) } }`
+}`
 }
