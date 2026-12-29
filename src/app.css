@@ -562,22 +562,10 @@ nav b {
 .result-info:hover {
   color: inherit;
 }
-.result-symbol {
-  width: 46px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: none;
-  gap: 4px;
-}
 .distance {
   color: #235e98;
   font-weight: 720;
   white-space: nowrap;
-}
-.result-symbol .distance {
-  font-size: 12px;
-  line-height: 1.15;
 }
 .place .distance::before {
   content: '·';
@@ -585,7 +573,7 @@ nav b {
   margin: 0 0.4em;
 }
 .badge {
-  width: 100%;
+  width: 46px;
   aspect-ratio: 1;
   border-radius: 15px;
   background: var(--wash);
@@ -655,14 +643,30 @@ nav b {
   font-weight: 530;
   letter-spacing: -0.005em;
 }
-.metadata span {
-  display: block;
+.metadata:has(.distance) {
+  flex-direction: column;
+  align-items: stretch;
+  line-height: 1.2;
+  gap: 1px;
+}
+.metadata:has(.distance) i {
+  display: none;
+}
+.metadata .place {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.metadata .occurrence,
+.metadata .street {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.metadata span:not(:last-child) {
-  flex-shrink: 0;
+.metadata .occurrence,
+.metadata .distance {
+  flex: none;
 }
 .metadata svg {
   vertical-align: -2px;
@@ -1606,10 +1610,8 @@ dialog::backdrop {
   .copy {
     gap: 3px;
   }
-  .result-symbol {
-    width: 40px;
-  }
   .badge {
+    width: 40px;
     border-radius: 13px;
   }
   .result-info {
@@ -1920,7 +1922,7 @@ dialog::backdrop {
     }
   }
   @container sheet (height < 400px) {
-    .results {
+    .results:not(.distances) {
       --row: 88px;
     }
   }

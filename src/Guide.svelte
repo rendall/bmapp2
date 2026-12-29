@@ -740,8 +740,11 @@
     </span>
   {/if}
 {/snippet}
-{#snippet address(entry: Entry)}
-  <span class="place">{entry.address || 'Location not listed'}{@render distance(entry)}</span>
+{#snippet address(entry: Entry, pin = false)}
+  <span class="place">
+    {#if pin}<MapPin />{/if}
+    <span class="street">{entry.address || 'Location not listed'}</span>{@render distance(entry)}
+  </span>
 {/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
   {const slot = $derived(slotFor(entry, start))}
@@ -778,10 +781,7 @@
       onfocus={() => (hovered = entry.id)}
       onblur={() => (hovered = '')}
     >
-      <span class="result-symbol">
-        <span class="badge"><Icon size={22} /></span>
-        {@render distance(entry)}
-      </span>
+      <span class="badge"><Icon size={22} /></span>
       <span class="copy">
         <span class="event-line">
           <span class="eyebrow">
@@ -799,7 +799,7 @@
                   {time.state(slot)}
                 </span>{/if}
             </span><i></i>{/if}
-          <span><MapPin />{entry.address || 'Location not listed'}</span>
+          {@render address(entry, true)}
         </span>
       </span>
     </button>
@@ -839,7 +839,7 @@
     <div class="explorer" hidden={itinerary} inert={!!id}>
       {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{/if}
       <div
-        class={['results', { sticky }]}
+        class={['results', { sticky, distances: marked && !pausedTime }]}
         role={grouped ? 'region' : 'list'}
         style:--heading-height={headingHeight + 'px'}
         aria-label="Results"

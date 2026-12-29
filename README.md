@@ -30,7 +30,7 @@ Press and hold a spot on the map for a second, then tap **Yes**. Tap the crossha
 
 The dot stays where you put it. BMApp saves one point per guide year on this device, works offline and never requests GPS access. Removing a downloaded guide also clears its point.
 
-Once you mark a spot, the blue numbers under the icons in Explore show approximate straight-line distances from your dot. You’ll also see them beside addresses in details and Saved. Moving the dot updates the distances immediately and keeps the same result order. Unmapped places have no distance.
+Once you mark a spot, blue numbers beside addresses in Explore, details and Saved show approximate straight-line distances from your dot. Moving the dot updates the distances immediately and keeps the same result order. Unmapped places have no distance.
 
 ## Settings
 

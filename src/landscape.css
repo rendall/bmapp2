@@ -327,7 +327,11 @@
     }
   }
 
+  .results.distances {
+    --row: 76px;
+  }
   .badge {
+    width: 32px;
     border-radius: 10px;
   }
   .badge svg {
@@ -338,13 +342,6 @@
   }
   .result-info {
     gap: 9px;
-  }
-  .result-symbol {
-    width: 32px;
-    gap: 2px;
-  }
-  .result-symbol .distance {
-    font-size: 11px;
   }
   .copy {
     gap: 2px;

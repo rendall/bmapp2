@@ -5,6 +5,57 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const units = (page: Page, name: string) => page.getByRole('radio', { name: new RegExp(name) })
 
+test('only a measured distance moves the address below the time', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T14:30:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const row = page.locator('.result-info').filter({ hasText: 'Watts and Harps' }).first()
+    const time = row.locator('.occurrence')
+    const street = row.locator('.street')
+    const distance = row.locator('.distance')
+    await expect(time).toContainText('Ends in 30 minutes')
+    await expect(street).toHaveText('Esplanade & 4:00')
+    const inline = async () => {
+      await expect(distance).toHaveCount(0)
+      const t = (await time.boundingBox())!
+      const s = (await street.boundingBox())!
+      expect(s.x).toBeGreaterThan(t.x + t.width)
+      expect(Math.abs(s.y - t.y)).toBeLessThan(2)
+    }
+    await inline()
+    await page.locator('.frame').press('Enter')
+    await button(page, 'Yes').tap()
+    for (const [width, height] of [
+      [390, 844],
+      [320, 640],
+      [844, 390],
+      [500, 312],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await expect(distance).toBeVisible()
+      const t = (await time.boundingBox())!
+      const s = (await street.boundingBox())!
+      const d = (await distance.boundingBox())!
+      expect(s.y).toBeGreaterThanOrEqual(t.y + t.height)
+      expect(d.x).toBeGreaterThanOrEqual(s.x + s.width)
+      expect(Math.abs(d.y - s.y)).toBeLessThan(2)
+      expect(
+        await row.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true)
+    }
+    await button(page, 'Your location').tap()
+    await button(page, 'Remove').tap()
+    await inline()
+  } finally {
+    await site.stop()
+  }
+})
+
 test('changing units and moving the dot update distances offline without changing the list', async ({
   page,
 }) => {
@@ -18,6 +69,8 @@ test('changing units and moving the dot update distances offline without changin
     await expect(row).toBeVisible()
     const ids = () => page.locator('.result-info').evaluateAll((rows) => rows.map((row) => row.id))
     const original = await ids()
+    const summary = page.locator('.portrait-tools h2')
+    const total = await summary.innerText()
     const first = row.locator('.distance')
     await expect(first).toHaveCount(0)
     const mark = async () => {
@@ -40,7 +93,10 @@ test('changing units and moving the dot update distances offline without changin
     const metric = await first.innerText()
     await mark()
     await expect.poll(() => first.innerText()).not.toBe(metric)
-    expect(await ids()).toEqual(original)
+    // Taller rows can leave fewer items in the virtual list's offscreen buffer.
+    const rendered = await ids()
+    expect(rendered).toEqual(original.slice(0, rendered.length))
+    await expect(summary).toHaveText(total)
     await expect(page.getByLabel('Sort results')).toHaveValue('time')
     await page.reload()
     await expect(page.locator('.result-info').first().locator('.distance')).toContainText(/ (km|m)$/)
