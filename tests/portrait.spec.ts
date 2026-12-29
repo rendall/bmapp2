@@ -140,3 +140,57 @@ test('drag cancellation, mouse, keys, rotation and the map shortcut respect the 
     await site.stop()
   }
 })
+
+test('the same tap or Results restores the split and reading position offline', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const list = page.locator('.results[aria-busy=false]')
+  const position = () => list.evaluate((el) => el.scrollTop)
+  try {
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await context.setOffline(true)
+    const phone = await context.newCDPSession(page)
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } })
+    await drag(page, 0.75)
+    for (const pickerOpen of [false, true]) {
+      if (pickerOpen) {
+        await button('Explore by time').tap()
+        await page.getByRole('slider').fill(String(4 * 96 + 47))
+        await expect(page.locator('.time-label')).toContainText('Thu, Sep 3 · 11:45 AM')
+      }
+      await list.evaluate((el) => {
+        el.scrollTop += el.querySelector('.result')!.clientHeight * 9
+      })
+      const before = await position()
+      expect(before).toBeGreaterThan(0)
+      const bounds = (await button('Expand map').boundingBox())!
+      const tapCorner = () =>
+        page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+      for (const shortcut of [false, true]) {
+        await tapCorner()
+        await expect(button('Minimize map')).toBeVisible()
+        expect(await button('Minimize map').boundingBox()).toEqual(bounds)
+        await expect(button('Show results')).toBeInViewport({ ratio: 1 })
+        if (pickerOpen) {
+          const picker = (await page.locator('.timebar').boundingBox())!
+          const results = (await button('Show results').boundingBox())!
+          expect(picker.y + picker.height).toBeLessThan(results.y)
+        }
+        await expect(list).toBeHidden()
+        if (shortcut) await button('Show results').tap()
+        else await tapCorner()
+        await expect(button('Expand map')).toBeVisible()
+        await expect(button('Show results')).toHaveCount(0)
+        await expect.poll(() => share(page)).toBeCloseTo(0.75, 2)
+        await expect.poll(position).toBe(before)
+        if (pickerOpen) await expect(page.getByRole('slider')).toHaveValue(String(4 * 96 + 47))
+      }
+    }
+  } finally {
+    await site.stop()
+  }
+})

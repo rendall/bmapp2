@@ -88,7 +88,7 @@ During the selected year’s Burn week, pick **Now**, scroll ahead and return to
 
 These checks use the [original BMApp snapshot](docs/guides.md#comparing-the-2017-editions). Open the 2017 guide, wait for **Offline ready** and start in **Explore** with **All**, **All week**, no experience filters and the **Discover** sort.
 
-1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, try **Expand map** and **Show results**.
+1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, set a custom split and tap **Expand map**. Tap the inward arrows in the same spot to return. Repeat using **Results** at the bottom right. Both should restore the split and list position, even with the time picker open.
 2. Open [**Yoga Chill Yes Please.**](docs/details.png) from the list or a pin. Copy its URL. Follow **Yes Please** to **8:00 & E**, open another event there and go back twice. Save **Thursday, Aug 31** only. Going back again should restore the query, list position and map view.
 3. Reopen the copied URL offline in the same browser. With the README’s local preview command, the URL is `http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv`. Under [**Saved**](docs/saved.png), check for Thursday from 10:00 to 11:15 AM. Tuesday should remain unselected.
 4. Return to **Explore**, clear search and switch to **Start time**, then drag the slider to **Wednesday, Aug 30 at 2:30 PM**. Check for 3,832 sessions, including 453 in progress or starting at that time. Keyboard arrow keys move in 15-minute steps. Drag or pinch the map.

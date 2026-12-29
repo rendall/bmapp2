@@ -319,7 +319,8 @@ nav b {
 .grip,
 .grip svg,
 .toggle-controls,
-.layout {
+.layout,
+.show-results {
   display: none;
 }
 .tools {
@@ -1553,6 +1554,9 @@ dialog::backdrop {
     margin: 0;
     height: 100%;
   }
+  .guide.mapOnly {
+    --map-inset: env(safe-area-inset-bottom);
+  }
   .guide.mapOnly .sidebar {
     height: 0;
     padding: 0;
@@ -1636,7 +1640,7 @@ dialog::backdrop {
     display: flex;
   }
   .mapOnly .maptools {
-    bottom: 80px;
+    bottom: calc(80px + var(--map-inset));
   }
   .landmark,
   .center {
@@ -1654,34 +1658,31 @@ dialog::backdrop {
     height: 29px;
     border-width: 2px;
   }
-  .layout {
+  .layout,
+  .show-results {
     display: inline-flex;
     position: absolute;
-    background: var(--text);
-    color: white;
-    right: 16px;
-    bottom: calc(19px + env(safe-area-inset-bottom));
     box-shadow: var(--shadow);
     z-index: 4;
-    font-size: 13px;
-    border-radius: 25px;
-    padding: 11px 17px;
   }
-  .layout:not(.mapOnly .layout) {
+  .layout {
     top: 10px;
     left: 12px;
-    right: auto;
-    bottom: auto;
     width: 36px;
     height: 36px;
-    padding: 0;
     border-radius: 11px;
     background: var(--paper);
     color: var(--text);
     border: 1px solid #6f512a21;
   }
-  .layout:hover {
+  .show-results {
+    right: 16px;
+    bottom: calc(13px + var(--map-inset));
+    background: var(--text);
     color: white;
+    font-size: 13px;
+    border-radius: 25px;
+    padding: 11px 17px;
   }
   .guide.listOnly .layout {
     display: none;
@@ -1702,13 +1703,10 @@ dialog::backdrop {
     bottom: 27px;
   }
   .guide.mapOnly .timebar:not(.expanded) {
-    bottom: 14px;
+    bottom: calc(14px + var(--map-inset));
   }
   .compass {
     position: absolute;
-  }
-  .mapOnly .layout {
-    bottom: 13px;
   }
   .timebar {
     bottom: 30px;
@@ -1737,11 +1735,8 @@ dialog::backdrop {
   .time-options {
     font-size: 13px;
   }
-  .mapOnly .timebar {
-    bottom: 12px;
-  }
   .mapOnly .timebar.expanded {
-    bottom: 65px;
+    bottom: calc(65px + var(--map-inset));
   }
   .guide.listOnly .grip {
     display: flex;

@@ -9,6 +9,10 @@
   #app {
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
+  /* The entire landscape app already sits inside the safe area. */
+  .guide.mapOnly {
+    --map-inset: 0px;
+  }
   .topbar {
     container-type: inline-size;
     gap: 12px;
@@ -135,7 +139,8 @@
   .guide:not(.mapOnly) .sky {
     width: calc(100% + 2 * var(--panel));
   }
-  .layout:not(.mapOnly .layout) {
+  /* Keep the same tap target when the map expands behind the results pane. */
+  .layout {
     left: calc(var(--panel) + 10px);
   }
   .grip {
@@ -474,17 +479,14 @@
   }
   /* The map extends under the results. Let the expanded track span both panes. */
   .guide .map .timebar.expanded {
-    inset: auto max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
-      max(10px, env(safe-area-inset-left));
+    left: 10px;
+    right: 10px;
     width: auto;
     max-width: none;
     z-index: 5;
   }
-  .guide.mapOnly .map .timebar.expanded {
-    bottom: calc(65px + env(safe-area-inset-bottom));
-  }
-  .guide:has(.expanded) .layout {
-    visibility: hidden;
+  .guide:not(.mapOnly) .map .timebar.expanded {
+    bottom: 10px;
   }
 
   .minimal :is(.grip, .layout, .maptools, .compass) {
