@@ -32,6 +32,8 @@ BMApp does not upload, share nor even covet your data and never will for all ete
 
 **Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in [About BMApp](docs/about.png). You can change this setting offline. Your browser remembers it across visits and guide years.
 
+When an event has a linked camp or artwork with a photo, you’ll see a thumbnail beside the venue name. Expand the details panel to see the larger photo under the event title, labeled **Host camp** or **Artwork**.
+
 With photos on, the image host receives your IP address and the address of the photo you view. All 2025 photos come from `burningman.widen.net`. Older guides also use `embed.widencdn.net` and a few other hosts. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
 
 Messaging apps can fetch a camp or artwork photo to preview a shared link even when photos are off in BMApp. Opening the link keeps your own photo setting.

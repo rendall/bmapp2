@@ -12,6 +12,7 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] The [portrait tests](tests/portrait.spec.ts) measure the list during a touch drag, then check the selected split after opening linked details, resizing while reading and going back offline. They also cover full-list browsing, scroll position, drag cancellation, mouse and arrow keys, rotation and the map shortcut.
 - [x] Checked the [landscape layout](docs/landscape.jpg) from 500 × 312 through 932 × 430 in Chromium. The [landscape tests](tests/landscape.spec.ts) check that the controls fit in one row, search keeps its query across rotation, and the same tap hides and restores the header. They also cover the [offline time slider and map behind the results](docs/landscape-map.jpg), offline recovery, expanded panes, sorting, detail navigation and scroll position.
 - [x] Counted 2,864 artwork thumbnail links across the nine guides and 922 camp links in 2025. Checked that every guide and `guides.json` retained its original SHA-256 digest. The [photo tests](tests/photos.spec.ts) use simulated image responses for 2015 and 2025, including an offline reload with a favorite, reconnection, broken links and a failed photo index.
+- [x] Verified that event details reuse a linked venue photo across expansion, collapse and rotation. Tested the venue button, offline fallback, missing photos, a free-text address and a 2017 event at The Pier.
 - [x] Verified zero photo index or external image requests by default and after opting out. Tested an offline change followed by reconnection, a second tab revoking access during a lookup or image load, and unavailable preference storage. A local upgrade from `624034a` with Halloween Camp open preserved the bookmark and started with photos off.
 - [ ] Check live thumbnail availability on a deployed build, including the older gallery links upgraded to HTTPS.
 - [x] With JavaScript disabled, the [link preview test](tests/share.spec.ts) read the Open Graph and Twitter Card tags and loaded the 1200 × 630 and 630 × 630 map screenshots from the production build. Verified that the offline installer skips both images.
@@ -44,7 +45,7 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | `npm run build` | 9 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 36 passed on the production build |
+| `npm run test:e2e` | 37 passed on the production build |
 | `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |
 
 ## Manual checks

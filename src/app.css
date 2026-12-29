@@ -866,8 +866,7 @@ dialog::backdrop {
   color: #464540;
   margin-top: 23px;
 }
-h1 + .description,
-h1 + img + .description {
+.detail-intro .description {
   margin: 0 0 12px;
 }
 .link-row,
@@ -900,12 +899,62 @@ h1 + img + .description {
 .link-row:hover strong {
   color: var(--red);
 }
-.detail-body > .link-row:first-of-type {
+.detail-intro .link-row {
   background: #f4f2ec;
   padding: 14px;
   border: 0;
   border-radius: 14px;
   margin-top: 18px;
+}
+.detail-intro figure {
+  display: none;
+  margin: 12px 0;
+}
+.detail-intro figure:has(img:not([hidden])) {
+  display: block;
+}
+.detail-intro figure img:not([hidden]) {
+  margin: 0 auto;
+}
+.detail-intro figcaption {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--soft);
+}
+/* Keep one loaded image when the panel changes size. In split view the
+   photo sits on the venue button and taps pass through to the button. */
+.guide:not(.listOnly) .detail-intro:has(figure img:not([hidden])) {
+  --thumbnail: clamp(54px, 18vw, 74px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  .description {
+    margin: 0;
+  }
+  figure,
+  .link-row {
+    grid-area: 3 / 1;
+    margin: 18px 0 0;
+  }
+  figure {
+    z-index: 1;
+    pointer-events: none;
+    place-self: center start;
+    margin-left: 9px;
+  }
+  figure img {
+    width: var(--thumbnail);
+    height: 53px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+  .link-row {
+    padding: 9px 12px 9px calc(9px + var(--thumbnail) + 12px);
+    min-height: 71px;
+  }
+  figcaption,
+  .link-row svg:first-child {
+    display: none;
+  }
 }
 .details small {
   margin-left: auto;
