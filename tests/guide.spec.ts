@@ -8,7 +8,8 @@ const executablePath =
 const yoga = 'Yoga Chill Yes Please.'
 const ready = (p: Page) => p.getByRole('button', { name: /Offline ready/ })
 const search = (p: Page) => p.getByRole('searchbox')
-const list = (p: Page) => p.getByRole('list', { name: 'Results' })
+const list = (p: Page) =>
+  p.getByRole('list', { name: 'Results' }).or(p.getByRole('region', { name: 'Results' }))
 const row = (p: Page, title: string) => list(p).getByText(title, { exact: true })
 const mapView = (p: Page) => p.locator('.streets>g').getAttribute('transform')
 const discover = (p: Page) => p.getByLabel('Sort results').selectOption('discover')
@@ -112,7 +113,7 @@ test('install with host-modified HTML and relaunch offline at a direct link', as
     await expect(page.getByRole('button', { name: /Unsave Thursday/ })).toBeVisible()
     const root = await page.goto(site.origin + '/?offline-check')
     expect(root?.fromServiceWorker()).toBe(true)
-    await expect(page.getByText('4,979 results')).toBeVisible()
+    await expect(page.getByText('8,103 results')).toBeVisible()
     expect(errors).toEqual([])
   } finally {
     await context.close()
@@ -125,7 +126,7 @@ test('reject a corrupt app file and retry without losing the guide or saved item
   try {
     site.state.failure = 'corrupt-icon'
     await page.goto(site.origin + '/#/explore/2017')
-    await expect(page.getByText('4,979 results')).toBeVisible()
+    await expect(page.getByText('8,103 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
     await page.getByRole('button', { name: /Check setup/ }).click()
@@ -201,7 +202,7 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
     await ready(page).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Download 2026' }).click()
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
     expect(await rings.getAttribute('d')).not.toBe(old)
     await page.getByRole('button', { name: /^Saved/ }).click()
     await expect(page.getByText('No saved items yet')).toBeVisible()
@@ -211,7 +212,7 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await page.getByRole('button', { name: 'Remove 2017' }).click()
     await page.getByRole('button', { name: 'Remove guide' }).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
-    await expect(page.getByText('4,979 results')).toBeVisible()
+    await expect(page.getByText('8,103 results')).toBeVisible()
     await discover(page)
     await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
     expect(await rings.getAttribute('d')).toBe(old)
@@ -219,11 +220,11 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await context.setOffline(true)
     await ready(page).click()
     await page.getByRole('button', { name: 'Open', exact: true }).click()
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
     await expect(rings).not.toHaveAttribute('d', old!)
     await ready(page).click()
     await page.getByRole('button', { name: 'Open', exact: true }).click()
-    await expect(page.getByText('4,979 results')).toBeVisible()
+    await expect(page.getByText('8,103 results')).toBeVisible()
     await discover(page)
     await expect(page.getByRole('button', { name: 'Unsave Picklebackers' })).toBeVisible()
     await expect(rings).toHaveAttribute('d', old!)
@@ -451,7 +452,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
     await page.goto(site.origin)
     await ready(page).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
-    await expect(page.getByText('4,979 results')).toBeVisible()
+    await expect(page.getByText('8,103 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
     await page.getByRole('button', { name: /^Saved/ }).click()
@@ -535,6 +536,7 @@ test('an incomplete service worker update cannot evict the previous shell', asyn
     const response = await page.reload()
     expect(response?.fromServiceWorker()).toBe(true)
     await expect(ready(page)).toBeVisible()
+    await discover(page)
     await search(page).fill('Yoga Chill')
     await expect(row(page, yoga)).toBeVisible()
   } finally {
@@ -574,7 +576,7 @@ test('experience choices follow the view, with independent event and camp eviden
     await press('Back')
     await press('Clear search')
     await press('Events')
-    await expect(page.getByText('39 results')).toBeVisible()
+    await expect(page.getByText('74 sessions')).toBeVisible()
     await press('Art')
     await expect(page.getByText('341 results')).toBeVisible()
     await press('Camps')
@@ -601,22 +603,18 @@ test('first launch uses the newest year and chronological results, with Discover
     await page.goto(site.origin)
     await expect(ready(page)).toBeVisible()
     await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
     await expect(page.getByLabel('Sort results')).toHaveValue('time')
     const guide = JSON.parse(readFileSync('dist/data/2026.json', 'utf8'))
-    const starts = new Map<string, number>(
-      guide.entries.map((e: { id: string; times?: { start: number }[] }) => [
-        e.id,
-        e.times?.[0]?.start ?? Infinity,
-      ]),
+    const starts: number[] = guide.entries.flatMap(
+      (e: { times?: { start: number }[] }) => e.times?.map((t) => t.start) ?? [],
     )
-    const first = await list(page)
+    const first = await page
+      .getByRole('region', { name: 'Results' })
       .locator('.result-info')
-      .evaluateAll((nodes) => nodes.map((n) => n.id.slice(4)))
+      .evaluateAll((nodes) => nodes.map((n) => Number(n.id.split('-').at(-1))))
     expect(first.length).toBeGreaterThan(1)
-    expect(first.map((id) => starts.get(id))).toEqual(
-      [...starts.values()].sort((a, b) => a - b).slice(0, first.length),
-    )
+    expect(first).toEqual(starts.sort((a, b) => a - b).slice(0, first.length))
     await discover(page)
     await expect(list(page).locator('.camp').first()).toBeVisible()
     await search(page).fill('food')
@@ -645,7 +643,7 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await expect(button('Unsave Disorient')).toBeVisible()
     await page.goto(site.origin + '/?returning')
     await expect(button('Black Rock City 2026, manage years')).toBeVisible()
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
     expect(site.state.count).toBe(2)
     await expect(page.locator('.streets rect')).toHaveCount(43)
     await expect(page.locator('.roads circle[r="100"]')).toHaveCount(11)
@@ -843,7 +841,7 @@ test('old deferred offers are not successful downloads and shared links stay on 
     await expect(ready(page)).toBeVisible()
     expect(site.state.count).toBe(1)
     await page.goto(site.origin)
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
     await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
     expect(site.state.count).toBe(2)
   } finally {

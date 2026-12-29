@@ -36,7 +36,7 @@ function activeIds(engine: SearchEngine, at: number) {
 const results = activeIds(search, at)
 assert.deepEqual(results.sort(), expected)
 console.log(Intl.DateTimeFormat().resolvedOptions().timeZone, counts, results.length, 'active IDs agree')
-const yoga = search.search({ ...initial, text: 'yoga' })
+const yoga = search.search({ ...initial, sort: 'discover', text: 'yoga' })
 const original = [...raw.events, ...raw.arts!, ...raw.camps].filter((row) =>
   [row.title, row.name, row.description, row.artist, row.hometown].some((v) =>
     v?.toLowerCase().includes('yoga'),
@@ -127,6 +127,17 @@ function verify2026() {
   assert.deepEqual([occurrences, valid, campLinks, artLinks], [6565, 6563, 3173, 85])
   assert.equal(active.length, 355)
   const engine = new SearchEngine(guide.entries)
+  const kids = { ...initial, kind: 'event', audience: 'kids' } as const
+  const whole = engine.search(kids)
+  assert.deepEqual(whole, engine.search({ ...kids, at: guide.firstDay }))
+  assert.equal(whole.length, 105)
+  assert.equal(new Set(whole).size, 31)
+  const thursday = engine.search({ ...kids, at: Date.parse('2026-09-03T12:45:00-07:00') })
+  assert.equal(thursday.length, 42)
+  assert.equal(new Set(thursday).size, 19)
+  for (const sort of ['name', 'discover'] as const)
+    assert.equal(engine.search({ ...kids, sort }).length, 31)
+  console.log('2026 Kid-friendly sessions verified, 105 at opening and 42 from Thursday 12:45 PM')
   assert.deepEqual(activeIds(engine, at).sort(), active.sort())
   assert.deepEqual(engine.search({ ...initial, kind: 'event', at }).sort(), remaining.sort())
   assert.equal(guide.entries.filter((e) => e.point).length, 4752)

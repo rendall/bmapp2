@@ -57,7 +57,7 @@ test('the portrait split follows the finger and survives reading several items o
     await context.setOffline(true)
     await drag(page, 0.75)
     await expect.poll(() => share(page)).toBeCloseTo(0.75, 2)
-    await page.locator('.result-info').first().tap()
+    await page.locator('.result-info').filter({ hasText: 'Opening Night' }).tap()
     await expect(details.getByRole('heading', { name: 'Opening Night' })).toBeVisible()
     await expect(details.locator('h1 + .description')).toContainText('A welcome home human glowstick')
     await expect.poll(() => share(page)).toBeCloseTo(0.75, 2)
@@ -74,7 +74,7 @@ test('the portrait split follows the finger and survives reading several items o
 
     await drag(page, 1)
     await expect(button('Show map')).toBeVisible()
-    const list = page.getByRole('list', { name: 'Results' })
+    const list = page.getByRole('region', { name: 'Results' })
     await list.evaluate((el) => (el.scrollTop = 13 * el.querySelector('.result')!.clientHeight))
     const scrollTop = await list.evaluate((el) => el.scrollTop)
     for (const pos of [14, 15]) {
@@ -236,7 +236,7 @@ test('portrait tools keep the query, time and filter pills independent offline',
     await expect(pills).toHaveText(['Fri 9:45 AM'])
     await button('Remove time Fri 9:45 AM').tap()
     await expect(pills).toHaveCount(0)
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
     expect(await top()).toBe(empty)
     expect(empty).toBeLessThan(editing)
   } finally {
