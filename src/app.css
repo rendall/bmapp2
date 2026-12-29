@@ -515,25 +515,11 @@ nav b {
   font-size: 13px;
   font-weight: 750;
 }
-.group-heading span {
-  padding: 1px 6px;
-  border-radius: 12px;
-  font-size: 11px;
-  background: #ffffffcf;
-}
-.group-heading.soon {
-  width: 100%;
-  color: #116656;
-  background: #e3f3ec;
-}
 .group-heading small {
   margin-left: auto;
   color: inherit;
   font-size: 12px;
   font-weight: 600;
-}
-.group-heading[aria-expanded='true'] svg {
-  transform: rotate(180deg);
 }
 .measure {
   visibility: hidden;
@@ -966,9 +952,6 @@ dialog::backdrop {
 .slot.matched {
   color: var(--red);
 }
-.slot.matched b {
-  font-size: 12px;
-}
 .plan-row {
   display: flex;
   align-items: center;
@@ -1281,6 +1264,9 @@ dialog::backdrop {
   display: grid;
   gap: 3px;
 }
+.timebar.expanded .when span {
+  min-width: 108px;
+}
 .when b {
   font-weight: 760;
   font-size: 15px;
@@ -1337,15 +1323,38 @@ dialog::backdrop {
   gap: 7px;
   font-size: 14px;
 }
+.time-label {
+  display: grid;
+  gap: 1px;
+  margin-right: auto;
+  white-space: nowrap;
+}
+.time-label small {
+  color: var(--soft);
+  font-size: 11px;
+}
+.time-options button[aria-pressed='true'] {
+  background: #ffede5;
+  border-radius: 9px;
+}
 .time-options button:not(.icon) {
-  margin-left: auto;
+  white-space: nowrap;
   color: var(--red);
   padding: 6px;
 }
-.time-row input {
+.time-track {
+  touch-action: none;
+  user-select: none;
   min-width: 0;
   flex: 1;
   cursor: pointer;
+}
+.time-track input {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  pointer-events: none;
 }
 .hide-time {
   display: none;
@@ -1736,7 +1745,7 @@ dialog::backdrop {
   .man {
     transform: translate(-50%, -55%);
   }
-  .timebar:not(.expanded) .when small {
+  .timebar:not(.expanded, .timed) .when small {
     display: none;
   }
   .timebar:not(.expanded) .when {
@@ -1874,11 +1883,6 @@ dialog::backdrop {
   .result-head {
     padding-top: 3px;
   }
-  .map:not(.mapOnly .map) .timebar.expanded {
-    position: fixed;
-    bottom: 10px;
-    z-index: 6;
-  }
 }
 /* Keep short portrait panes usable without moving the divider. */
 @media (orientation: portrait) and (max-width: 900px) {
@@ -1908,6 +1912,29 @@ dialog::backdrop {
       inset: 10px 12px auto auto;
     }
     .timebar:not(.expanded) .when :is(span, svg:last-child) {
+      display: none;
+    }
+  }
+  @container sheet (236px <= height < 312px) {
+    .tools:has(.applied) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 6px;
+      padding-block: 4px;
+    }
+    .tools:has(.applied) .searchbox {
+      grid-column: 1 / -1;
+    }
+    .tools:has(.applied) .chips,
+    .tools:has(.applied) .applied {
+      margin: 0;
+      align-items: center;
+    }
+    .tools:has(.applied) .chips button {
+      min-width: 32px;
+      padding: 0;
+    }
+    .tools:has(.applied) .chips span {
       display: none;
     }
   }

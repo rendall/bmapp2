@@ -21,7 +21,7 @@ The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-gui
 - [x] Checked the share function locally against all 59,734 listings. Each listing had exactly one Open Graph image matching its Twitter Card. The previews used 3,189 artwork photos, 1,678 camp photos and 54,867 maps. The [sharing tests](tests/listing-share.spec.ts) cover Disorient and other previews without JavaScript, the native share sheet, [link copying](docs/share-entry.png), cancellation, manual selection and opening a shared listing offline with photos off.
 - [ ] After deployment, paste the homepage, Halloween Camp, Temple of the Deep and an event into a chat draft. Check which images the messaging app shows and open each link.
 - [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [camp counts for all ten years](docs/experience.md).
-- [x] The [offline event tests](tests/event-time.spec.ts) check Wednesday, August 27, 2025 at 2:30 PM Playa time. Without filters, 16 events are starting now, 106 start soon and 475 are already underway. The tests cover keyboard expansion, map pins, rotation, the hidden-header slider, saving the displayed session and all 106 upcoming events moving into Starting now at 3 PM. The [landscape screenshot](docs/event-times.jpg) uses **Exclude mature**.
+- [x] The [offline event tests](tests/event-time.spec.ts) cover the week-long slider, crossing midnight in one touch, the order in both scroll directions, map pins, rotation, and saving Thursday’s session from a Wednesday search. They simulate a phone set to Helsinki time while following the live Playa clock and while browsing a historical year.
 - [x] Simulated a 2027 guide while browsing 2017 with 2026 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
 - [x] Served a second build with a different HTML page, module URL, integrity manifest and cache in a persistent Chromium profile. Verified the [update action](docs/app-update.png) before and after refresh, one reload per tab, completion of an in-progress download, the new build ID in About, the saved route, a favorite and offline relaunch with the server stopped. Retried a failed app update without losing offline access.
 - [x] Tested the [feedback form](docs/feedback.png) with a local HTTP endpoint before and after service worker installation. Checked keyboard navigation, required message, URL encoding, both empty and filled `city` values, retries after connection and server failures, and return to the original search. Chromium autofill with a synthetic email and city left the hidden field empty on desktop and emulated mobile.
@@ -74,9 +74,13 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 2. Go offline and reload. Select Friday, September 4 at 1 PM. Search for **pedal-powered drinks** and open the event pin. Confirm Norms Garage at F & 5:15. Save only Friday and check **Saved** after reopening.
 3. Switch to a downloaded older guide and back. Check that Friday’s session appears only in 2026 and the earlier itinerary stays intact.
 
-### 2025 event times
+### Exploring the schedule
 
-With **Start time** selected, try Wednesday, August 27, 2025 at 2:30 PM. **Starting now** shows events that began between 2:15 and 2:30, newest first. Expand [Starting soon](docs/event-times.jpg) to see the next 30 minutes without moving the slider. Older events still in progress appear under **Already underway**. The map follows the visible rows.
+Open 2026 with **Start time** selected. Drag the slider to Wednesday, September 2 at 2:15 PM. Slide up from the track to fine-tune the time in 15-minute increments. Check that **Cameltopia Hump Day Party** is first. Scroll up one row for **Connect Deeper Because It Feels Good**. Scroll down again through Cameltopia to **Watts and Harps** at 2:30 PM. The map follows the visible rows.
+
+Move the slider to 2:45 PM. The list opens at the 3 PM starts. Scroll up to find **Watts and Harps**. The session of **Connect Deeper Because It Feels Good** that ended at 2:45 PM should be gone. Check that crossing midnight in either direction works without choosing a day.
+
+During the selected year’s Burn week, pick **Now**, scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag the slider to a future time and check that the time stays fixed while its relative label changes.
 
 **Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
 
@@ -87,7 +91,7 @@ These checks use the [original BMApp snapshot](docs/guides.md#comparing-the-2017
 1. Search for **yoga**. Scroll the list to change the pins. Tap a numbered pin to choose between nearby results. On a phone, try **Expand map** and **Show results**.
 2. Open [**Yoga Chill Yes Please.**](docs/details.png) from the list or a pin. Copy its URL. Follow **Yes Please** to **8:00 & E**, open another event there and go back twice. Save **Thursday, Aug 31** only. Going back again should restore the query, list position and map view.
 3. Reopen the copied URL offline in the same browser. With the README’s local preview command, the URL is `http://127.0.0.1:4173/#/explore/2017/5GNNQucEHnrYmUqXtFTv`. Under [**Saved**](docs/saved.png), check for Thursday from 10:00 to 11:15 AM. Tuesday should remain unselected.
-4. Return to **Explore**, clear search and choose **All week → Wed 30**. Set the slider to **2:30 PM** and check for 453 results. Arrow buttons move in 15-minute steps. Drag or pinch the map.
+4. Return to **Explore**, clear search and switch to **Start time** and drag the slider to **Wednesday, Aug 30 at 2:30 PM**. Check for 3,832 sessions, including 453 in progress or starting at that time. Arrow buttons move in 15-minute steps. Drag or pinch the map.
 
 ### Physical phone checks
 

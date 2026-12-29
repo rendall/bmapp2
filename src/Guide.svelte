@@ -19,7 +19,14 @@
     SearchX,
   } from '@lucide/svelte'
   import { initial, type Filters, type Response } from './lib/search.ts'
-  import { recurrence, sessionAt, type Section } from './lib/schedule.ts'
+  import { inWeek, recurrence, sessionAt, type SearchSection } from './lib/schedule.ts'
+  import {
+    landing,
+    layoutGroups,
+    readingPosition,
+    restorePosition,
+    windowGroups,
+  } from './lib/timeline.ts'
   import { kinds } from './lib/kinds.ts'
   import {
     bookmarkId,
@@ -79,19 +86,13 @@
       ),
     ].sort(),
   )
-  const titles: Record<Section, string> = {
-    all: 'Results',
-    now: 'Starting now',
-    soon: 'Starting soon',
-    underway: 'Already underway',
-  }
-  let results = $state.raw<{ type: Section; entries: Entry[] }[]>([])
+  let results = $state.raw<SearchSection[]>([])
   let resultTime = $state<number | null>(null)
-  let showSoon = $state(false)
-  const grouped = $derived(results.length > 0 && results[0].type !== 'all')
-  const resultCount = $derived(
-    results.reduce((n, group) => (group.type === 'soon' ? n : n + group.entries.length), 0),
-  )
+  const grouped = $derived(results[0]?.start != null)
+  const resultCount = $derived(results.reduce((n, group) => n + group.ids.length, 0))
+  let live = $state(false)
+  let now = $state(Date.now())
+  const duringBurn = $derived(inWeek(now, catalog.firstDay, catalog.lastDay))
   let filters = $state<Filters>({ ...initial })
   let worker: Worker
   let searching = $state(true)
@@ -126,53 +127,49 @@
   })
   let hovered = $state('')
   let listSize = $state(0)
-  $effect(() => {
-    // Hidden views have no measured height. Keep the last list window for the map.
-    if (height) listSize = height
-    // Keep the first visible entry in place when rotation changes the row height.
-    if (measuredRow && measuredRow !== rowHeight) {
-      // Only the rows resize. A sticky heading scrolls away after its rows.
-      const headers = untrack(() =>
-        sections.reduce((sum, section) => {
-          const start = section.top + (sticky ? section.items.length * rowHeight : 0)
-          return sum + Math.max(0, Math.min(headingHeight, scroll - start))
-        }, 0),
-      )
-      const position = (untrack(() => scroll) - headers) / rowHeight
-      rowHeight = measuredRow
-      void tick().then(() => (scroller.scrollTop = headers + position * rowHeight))
-    }
-  })
   const headingHeight = $derived(grouped ? 36 : 0)
   const sticky = $derived(grouped && listSize >= rowHeight + headingHeight)
-  const sections = $derived.by(() => {
-    let top = 0
-    return results.map(({ type, entries }) => {
-      const items = type === 'soon' && !showSoon ? [] : entries
-      const section = { type, top, count: entries.length, items }
-      top += headingHeight + items.length * rowHeight
-      return section
-    })
+  const sections = $derived(layoutGroups(results, rowHeight, headingHeight))
+  const target = $derived(landing(sections, resultTime, listSize))
+  // Space below a short final group lets its heading reach the top, even
+  // when hundreds of earlier sessions are still running.
+  const extent = $derived(Math.max(sections.at(-1)?.bottom ?? 0, target + listSize))
+  const windows = $derived(windowGroups(sections, scroll, listSize, rowHeight, headingHeight, sticky))
+  const visible = $derived.by(() => {
+    const rows = new Map<Entry, Slot | undefined>()
+    for (const group of windows) {
+      for (const id of group.ids.slice(group.first, group.end)) {
+        const entry = entries.get(id)!
+        if (!rows.has(entry)) rows.set(entry, slotFor(entry, group.start))
+      }
+    }
+    return rows
   })
-  // Sticky headings occupy the top of each section while scrolling. Only
-  // rows in view drive the map, even though we render a few extra for scrolling.
-  const windows = $derived(
-    sections.map(({ type, top, count, items }) => {
-      const offset = scroll - top - headingHeight
-      const first = Math.floor((offset + (sticky ? headingHeight : 0)) / rowHeight)
-      const start = Math.min(items.length, Math.max(0, first))
-      const end = Math.max(0, Math.ceil((offset + listSize) / rowHeight))
-      return { type, title: titles[type], top, count, items, start, end, from: Math.max(0, start - 5) }
-    }),
-  )
-  const visible = $derived(windows.flatMap((g) => g.items.slice(g.start, g.end)))
-  function toggleSoon(top: number) {
-    // Keep the first upcoming row in reach even if the button was at the bottom.
-    const reveal = !showSoon && top + headingHeight + rowHeight > scroll + listSize
-    if (reveal || (showSoon && scroll > top)) void tick().then(() => (scroller.scrollTop = top))
-    hovered = ''
-    showSoon = !showSoon
+  function slotFor(entry: Entry, start: number | null) {
+    if (start !== null) return entry.times?.find((s) => s.start === start)
+    return resultTime === null ? entry.times?.[0] : sessionAt(entry, resultTime)
   }
+  function positionList(y: number) {
+    scroll = Math.max(0, Math.min(y, extent - listSize))
+    void tick().then(() => {
+      if (scroller?.clientHeight) scroller.scrollTop = scroll
+    })
+  }
+  $effect(() => {
+    // The full-map view and Saved hide the list. Retain the last window.
+    if (height) listSize = height
+    if (measuredRow && measuredRow !== rowHeight) {
+      untrack(() => {
+        const position = readingPosition(sections, scroll, rowHeight)
+        rowHeight = measuredRow
+        positionList(restorePosition(sections, position, rowHeight) ?? target)
+      })
+    } else if (height) {
+      untrack(() => {
+        if (scroller.scrollTop !== scroll) positionList(scroll)
+      })
+    }
+  })
   let plans = $derived(
     [...saved.values()].sort((a, b) => (a.slot?.start ?? Infinity) - (b.slot?.start ?? Infinity)),
   )
@@ -186,7 +183,7 @@
         : []
       : itinerary
         ? Array.from(new Map(plans.map((f) => [f.entry.id, f.entry])).values())
-        : visible,
+        : [...visible.keys()],
   )
   let filtered = $derived(
     filters.text !== '' || experience || filters.kind !== 'all' || filters.at !== null,
@@ -198,15 +195,14 @@
     worker = new Worker(new URL('./lib/search.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
       if (data.request !== request) return
-      results = data.sections.map(({ type, ids }) => ({
-        type,
-        entries: ids.map((id) => entries.get(id)!),
-      }))
+      const position =
+        preserveScroll && Math.abs(scroll - target) > 1
+          ? readingPosition(sections, scroll, rowHeight)
+          : undefined
+      results = data.sections
       resultTime = data.at
-      showSoon = false
       searching = false
-      scroller.scrollTop = 0
-      scroll = 0
+      positionList(restorePosition(sections, position, rowHeight) ?? target)
       hovered = ''
     }
     worker.onerror = () => {
@@ -216,7 +212,9 @@
     worker.postMessage({ entries: catalog.entries })
     query()
   }
-  function query() {
+  let preserveScroll = false
+  function query(keepPosition = false) {
+    preserveScroll = keepPosition
     searching = true
     request++
     clearTimeout(searchTimer)
@@ -224,10 +222,29 @@
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
     else run()
   }
+  // Refresh at minute boundaries and immediately after waking from sleep.
+  let minuteTimer: ReturnType<typeof setTimeout>
+  function refreshClock() {
+    clearTimeout(minuteTimer)
+    now = Date.now()
+    if (live) {
+      if (!duringBurn) setTime(null)
+      else {
+        const minute = Math.floor(now / 60000) * 60000
+        if (filters.at !== minute) {
+          filters.at = minute
+          query(true)
+        }
+      }
+    }
+    minuteTimer = setTimeout(refreshClock, 60000 - (now % 60000))
+  }
   onMount(() => {
     init()
+    refreshClock()
     return () => {
       clearTimeout(searchTimer)
+      clearTimeout(minuteTimer)
       worker.terminate()
     }
   })
@@ -305,11 +322,20 @@
     }
   })
   function change(partial: Partial<Filters>) {
+    if (partial.at === null) live = false
     Object.assign(filters, partial)
     query()
   }
-  function openEntry(e: Entry) {
-    if (!id) focus = e.id
+  let opened = $state.raw<{ id: string; slot?: Slot }>()
+  function rowId(entry: Entry, start: number | null) {
+    return entry.id + (start === null ? '' : '-' + start)
+  }
+  function openEntry(e: Entry, slot?: Slot) {
+    if (!id) {
+      const match = slot ?? visible.get(e)
+      opened = { id: e.id, slot: match }
+      focus = rowId(e, grouped ? (match?.start ?? null) : null)
+    }
     open(e)
   }
   function category(kind: Filters['kind']) {
@@ -318,7 +344,8 @@
       at: kind === 'camp' || kind === 'art' || kind === 'all' ? null : filters.at,
     })
   }
-  function setTime(at: number | null) {
+  function setTime(at: number | null, follow = false) {
+    live = follow
     change({ at, kind: at === null ? 'all' : 'event' })
   }
   function showSearch() {
@@ -352,7 +379,12 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
+<svelte:window onkeydown={key} onpageshow={refreshClock} />
+<svelte:document
+  onvisibilitychange={() => {
+    if (!document.hidden) refreshClock()
+  }}
+/>
 {#snippet grip()}
   <div class="grip">
     <button
@@ -461,7 +493,7 @@
     {#if filters.at !== null || experience}
       <div class="applied">
         {#if filters.at !== null}<button onclick={() => setTime(null)}>
-            {weekday(filters.at)}
+            {live ? 'Now ·' : weekday(filters.at)}
             {clock(filters.at)}
             <X size={14} />
           </button>{/if}
@@ -485,7 +517,13 @@
         ? 'Searching…'
         : resultCount.toLocaleString('en-US') +
           ' ' +
-          (grouped ? 'active' : resultCount === 1 ? 'result' : 'results')}
+          (grouped
+            ? resultCount === 1
+              ? 'session'
+              : 'sessions'
+            : resultCount === 1
+              ? 'result'
+              : 'results')}
     </h2>
     <label class="sorting" title="Sort results">
       <ArrowDownWideNarrow size={16} /><span>
@@ -509,8 +547,8 @@
     </label>
   </div>
 {/snippet}
-{#snippet resultRow(entry: Entry, position: number, count: number)}
-  {const slot = $derived(resultTime === null ? entry.times?.[0] : sessionAt(entry, resultTime))}
+{#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
+  {const slot = $derived(slotFor(entry, start))}
   {const hint = $derived(slot && resultTime !== null ? recurrence(entry, slot) : '')}
   {const choose = $derived(resultTime === null && (entry.times?.length ?? 0) > 1)}
   {const Icon = $derived(kinds[entry.kind].icon)}
@@ -529,8 +567,8 @@
   >
     <button
       class="result-info"
-      id={'row-' + entry.id}
-      onclick={() => openEntry(entry)}
+      id={'row-' + rowId(entry, start)}
+      onclick={() => openEntry(entry, slot)}
       onfocus={() => (hovered = entry.id)}
       onblur={() => (hovered = '')}
     >
@@ -546,7 +584,9 @@
         </span>
         <strong>{entry.name}</strong>
         <span class="metadata">
-          {#if slot}<span><Clock3 />{weekday(slot.start)} {clock(slot.start)}</span><i></i>{/if}
+          {#if slot}<span>
+              <Clock3 />{grouped ? span(slot) : weekday(slot.start) + ' ' + clock(slot.start)}
+            </span><i></i>{/if}
           <span><MapPin />{entry.address || 'Location not listed'}</span>
         </span>
       </span>
@@ -609,40 +649,35 @@
               </button>{/if}
           </div>
         {:else}
-          {#each windows as group (group.type)}
-            <div>
-              {#if group.type === 'soon'}
-                <button
-                  class="group-heading soon"
-                  aria-label={group.title +
-                    ', ' +
-                    group.count +
-                    (group.count === 1 ? ' event' : ' events') +
-                    ' in the next 30 minutes'}
-                  aria-expanded={showSoon}
-                  onclick={() => toggleSoon(group.top)}
+          <div style:height={extent + 'px'} style:padding-top={(windows[0]?.top ?? 0) + 'px'}>
+            {#each windows as group (group.start)}
+              <div>
+                {#if group.start !== null}
+                  <h3 class="group-heading">
+                    {clock(group.start)}<small>{fullDay(group.start)}</small>
+                  </h3>
+                {/if}
+                <div
+                  role={grouped ? 'list' : undefined}
+                  aria-label={group.start !== null
+                    ? fullDay(group.start) + ' ' + clock(group.start)
+                    : undefined}
+                  style:height={group.ids.length * rowHeight + 'px'}
                 >
-                  {group.title} <span>{group.count}</span> <small>Next 30 min</small><ChevronDown
-                    size={16}
-                  />
-                </button>
-              {:else if grouped}
-                <h3 class="group-heading">{group.title} <span>{group.count}</span></h3>
-              {/if}
-              <div
-                hidden={!group.items.length}
-                role={grouped ? 'list' : undefined}
-                aria-label={grouped ? group.title : undefined}
-                style:height={group.items.length * rowHeight + 'px'}
-              >
-                <div style:transform={'translateY(' + group.from * rowHeight + 'px)'}>
-                  {#each group.items.slice(group.from, group.end + 5) as entry, i (entry.id)}
-                    {@render resultRow(entry, group.from + i + 1, group.count)}
-                  {/each}
+                  <div style:transform={'translateY(' + group.from * rowHeight + 'px)'}>
+                    {#each group.ids.slice(group.from, group.to) as entryId, i (entryId)}
+                      {@render resultRow(
+                        entries.get(entryId)!,
+                        group.start,
+                        group.from + i + 1,
+                        group.ids.length,
+                      )}
+                    {/each}
+                  </div>
                 </div>
               </div>
-            </div>
-          {/each}
+            {/each}
+          </div>
         {/if}
       </div>
     </div>
@@ -699,6 +734,7 @@
           {close}
           {save}
           at={itinerary ? null : resultTime}
+          chosen={!itinerary && resultTime !== null && opened?.id === id ? opened.slot : undefined}
         />{/key}
     {/if}
   </section>
@@ -711,13 +747,16 @@
       {hovered}
       {id}
       {entries}
-      open={openEntry}
+      open={(e) => openEntry(e)}
       highlight={(v) => (hovered = v)}
     />
     {#if !id && !itinerary}<TimeBar
         firstDay={catalog.firstDay}
         lastDay={catalog.lastDay}
         at={filters.at}
+        {now}
+        {live}
+        {duringBurn}
         quick={compact && minimal}
         change={setTime}
       />{/if}
