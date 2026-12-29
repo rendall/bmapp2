@@ -3,13 +3,17 @@
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
-  import { fullDay, span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
+  import { span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
+  import TimeSwitch from './TimeSwitch.svelte'
+  import type { TimeDisplay } from './lib/time.ts'
   import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
   import { categoryOf, type Audience } from './lib/experience.ts'
   import { kinds } from './lib/kinds.ts'
   let {
     year,
+    time,
+    toggleMode,
     audience,
     entry,
     photoFor,
@@ -23,12 +27,14 @@
     chosen,
   }: {
     year: number
+    time: TimeDisplay
+    toggleMode: () => void
     audience: Audience
     entry?: Entry
     photoFor?: (entry: Entry) => Promise<string | undefined>
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
-    open: (e: Entry) => void
+    open: (e: Entry, t?: Slot) => void
     back: () => void
     close: () => void
     save: (e: Entry, t?: Slot) => void
@@ -62,7 +68,7 @@
   <button
     class={['outline', { booked: checked }]}
     aria-pressed={checked}
-    aria-label={(checked ? 'Unsave ' : 'Save ') + (t ? fullDay(t.start) + ' ' + span(t) : e.name)}
+    aria-label={(checked ? 'Unsave ' : 'Save ') + (t ? time.summary(t) : e.name)}
     onclick={() => save(e, t)}
   >
     <Bookmark size={17} fill={checked ? 'currentColor' : 'none'} />{checked ? 'Saved' : 'Save'}
@@ -128,11 +134,18 @@
           No verified map position for this address.
         </p>{/if}
       {#if entry.times?.length}
-        <h3><CalendarDays size={18} /> Schedule <small>Playa time</small></h3>
+        <h3>
+          <CalendarDays size={18} /> Schedule <TimeSwitch playa={time.playa} toggle={toggleMode} />
+        </h3>
         {#each entry.times as t}
-          <div class={['slot', { matched: t === session }]}>
+          <div class={['slot', { matched: t.start === session?.start, past: time.ended(t) }]}>
             <span>
-              <strong>{fullDay(t.start)}</strong>{span(t)}
+              {#if time.playa}
+                <strong>{time.start(t)}</strong>{time.end(t)}
+              {:else}
+                <strong>{time.day(t.start)}</strong>{span(t)}{#if time.ended(t)}
+                  · Ended{/if}
+              {/if}
             </span>
             {@render favorite(entry, t)}
           </div>
@@ -144,20 +157,30 @@
       {#if entry.note}<p class="fine">{entry.note}</p>{/if}
       {#if entry.kind === 'art'}{@render description()}{/if}
       {#if events.length}
-        <h3><Clock3 size={18} />Events here ({schedule.length})</h3>
+        <h3>
+          <Clock3 size={18} />Events here ({schedule.length}) <TimeSwitch
+            playa={time.playa}
+            toggle={toggleMode}
+          />
+        </h3>
         {#if schedule.length < events.length}
           <p class="fine">Mature events are hidden by your experience filter.</p>
         {/if}
         {#each schedule as event}
-          <button class="link-row" onclick={() => open(event)}>
-            <span>
-              <strong>{event.name}</strong>
-              {#if event.times?.length}{fullDay(event.times[0].start)} · {span(
-                  event.times[0],
-                )}{:else}Schedule unavailable{/if}
-            </span>
-            <ChevronRight size={17} />
-          </button>
+          <div class="venue-event">
+            <button class="link-row" onclick={() => open(event)}>
+              <strong>{event.name}</strong><ChevronRight size={17} />
+            </button>
+            {#each event.times ?? [] as slot}
+              <button
+                class={['venue-time', { past: time.ended(slot) }]}
+                onclick={() => open(event, slot)}
+              >
+                {time.summary(slot)}{#if !time.playa && time.ended(slot)}
+                  · Ended{/if}
+              </button>
+            {:else}<p class="fine">Schedule unavailable</p>{/each}
+          </div>
         {/each}
       {/if}
     </div>

@@ -24,13 +24,15 @@ Time applies to events. Camps and art keep your selected time paused until you r
 
 ## Finding events by time
 
-During Burn week, the current guide opens on **Now**. The left edge of the slider follows the clock in Black Rock City, even offline. The rest of the track covers the time left in the week.
+During Burn week the guide opens at **Now** in **Playa Time**. A workshop might start “In 3½ hours” or be “Happening now” and end in 45 minutes. The clock follows Black Rock City even offline. Outside that guide’s Burn week, **Default Time** shows calendar dates and local clock times. You can try Playa Time in any guide, with Now fixed at midnight on its opening Sunday.
 
-Drag right to pin a future time. You can cross midnight without choosing a day first. For finer control, slide your finger up from the track, then move sideways in 15-minute steps. Drag back to the left edge or tap **Now** to follow the clock again. If the clock catches up to your pin, the guide resumes following it automatically.
+Tap **Playa Time** or **Default Time** beside the slider, in a schedule or in Saved to switch how times read throughout the app. BMApp remembers your choice on this device across guides. Moving the slider changes where you land in the list. A countdown always measures from Now.
 
-Remove the time pill in portrait, or choose **All week** on the map, to browse from the beginning of the week. This is the default outside Burn week and for past years.
+Drag right to browse across midnight and through the rest of the week. For finer control, slide your finger up from the track, then move sideways in 15-minute steps. Tap **Now** to follow the clock again.
 
-With **Start time** selected, the list opens at the next start, including events that start exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. Tap a bookmark to save that particular session.
+To browse the whole schedule, check **Show past events** in Filters and drag all the way left. Otherwise the slider starts at Now. Finished sessions appear in gray. Event, camp and art schedules and Saved always include past sessions.
+
+With **Start time** selected, each session has its own row and bookmark. The list opens at the next start, including sessions starting exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. **Name** and **Discover** list each matching event once.
 
 ## Exploring past years
 

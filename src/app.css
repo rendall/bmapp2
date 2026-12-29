@@ -950,8 +950,59 @@ dialog::backdrop {
     display: none;
   }
 }
-.details small {
+.itinerary-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--soft);
+  font-size: 14px;
+}
+.details h3 .mode-switch {
   margin-left: auto;
+}
+.venue-event {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+.venue-event .link-row {
+  border: 0;
+  padding: 10px 0 6px;
+}
+.venue-time {
+  display: block;
+  min-height: 38px;
+  width: 100%;
+  text-align: left;
+  color: #54514c;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 6px 0;
+}
+.venue-time:hover {
+  text-decoration: underline;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.result.underway:not(.past) .occurrence {
+  color: #096f64;
+  font-weight: 700;
+}
+.result.past .copy :is(strong, .metadata, .eyebrow),
+.slot.past,
+.slot.past strong,
+.venue-time.past,
+.plan-row.past .link-row :is(strong, b) {
+  color: #706f6b;
+}
+.result.past :is(.badge, .repeat) {
+  background: #f0efec;
+  color: #66645f;
 }
 .slot.matched {
   color: var(--red);

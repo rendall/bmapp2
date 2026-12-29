@@ -30,9 +30,10 @@
   import { kinds } from './lib/kinds.ts'
   import {
     bookmarkId,
+    active,
+    day,
     weekday,
     clock,
-    fullDay,
     span,
     type Entry,
     type Slot,
@@ -46,9 +47,13 @@
   import { photoLookup } from './lib/photos.ts'
   import Details from './Details.svelte'
   import TimeBar from './TimeBar.svelte'
+  import TimeSwitch from './TimeSwitch.svelte'
+  import { timeDisplay } from './lib/time.ts'
 
   let {
     catalog,
+    timeMode,
+    selectTimeMode,
     showPhotos,
     header,
     controlsHidden = $bindable(),
@@ -62,6 +67,8 @@
     close,
   }: {
     catalog: Catalog
+    timeMode: 'playa' | 'default' | null
+    selectTimeMode: (playa: boolean) => void
     showPhotos: boolean
     header: Snippet<[toolbar?: Snippet]>
     controlsHidden: boolean
@@ -91,12 +98,20 @@
   let resultTime = $state<number | null>(null)
   const grouped = $derived(results[0]?.start != null)
   const resultCount = $derived(results.reduce((n, group) => n + group.ids.length, 0))
+  // The earliest published session in some older guides is on Monday.
+  const opening = $derived(
+    weekday(catalog.firstDay) === 'Mon' ? catalog.firstDay - day : catalog.firstDay,
+  )
   let minute = $state(Math.floor(Date.now() / 60000) * 60000)
-  const duringBurn = $derived(inWeek(minute, catalog.firstDay, catalog.lastDay))
-  // A future pin can still belong to the remaining-week slider.
-  let fromNow = $state(untrack(() => duringBurn))
+  const duringBurn = $derived(inWeek(minute, opening, catalog.lastDay))
+  const now = $derived(duringBurn ? minute : opening)
+  const time = $derived(timeDisplay(now, timeMode === null ? duringBurn : timeMode === 'playa'))
+  const toggleMode = () => selectTimeMode(!time.playa)
+  let showPast = $state(false)
+  const leftEdge = $derived(showPast ? opening : now)
   let filters = $state<Filters>({ ...initial })
-  const live = $derived(fromNow && filters.at === minute)
+  const live = $derived(filters.at === now)
+  const selectedTime = $derived(filters.at ?? leftEdge)
   let worker: Worker
   let searching = $state(true)
   let broken = $state(false)
@@ -155,7 +170,9 @@
   })
   function slotFor(entry: Entry, start: number | null) {
     if (start !== null) return entry.times?.find((s) => s.start === start)
-    return resultTime === null ? entry.times?.[0] : sessionAt(entry, resultTime)
+    return resultTime === null
+      ? (sessionAt(entry, now) ?? entry.times?.[0])
+      : sessionAt(entry, resultTime)
   }
   function positionList(y: number) {
     scroll = Math.max(0, Math.min(y, extent - listSize))
@@ -194,7 +211,7 @@
         : [...visible.keys()],
   )
   let filtered = $derived(
-    filters.text !== '' || experience || filters.kind !== 'all' || filters.at !== null,
+    filters.text !== '' || experience || filters.kind !== 'all' || filters.at !== null || showPast,
   )
 
   function init() {
@@ -230,7 +247,7 @@
     const run = () =>
       worker.postMessage({
         ...$state.snapshot(filters),
-        at: pausedTime ? null : (filters.at ?? (filters.sort === 'time' ? catalog.firstDay : null)),
+        at: pausedTime ? null : filters.sort === 'time' ? selectedTime : filters.at,
         request,
       })
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
@@ -240,24 +257,24 @@
   let minuteTimer: ReturnType<typeof setTimeout>
   function refreshClock() {
     clearTimeout(minuteTimer)
-    const now = Date.now()
+    const timestamp = Date.now()
     const wasDuringBurn = duringBurn
+    const previous = selectedTime
     const wasLive = live
-    minute = Math.floor(now / 60000) * 60000
+    minute = Math.floor(timestamp / 60000) * 60000
     if (!wasDuringBurn && duringBurn && !filtered) {
-      // The guide was already open when Burn week started.
-      setTime(minute, true)
-    } else if (fromNow) {
-      if (!duringBurn) setTime(null)
-      else if (filters.at !== minute && (wasLive || filters.at === null || filters.at < minute)) {
-        filters.at = minute
-        query(true)
-      }
+      setTime(minute)
+    } else if (wasDuringBurn && !duringBurn) {
+      // Reset the automatic live view, keeping a deliberate selection of places.
+      change({ at: null, kind: wasLive && filters.kind === 'event' ? 'all' : filters.kind })
+    } else if (duringBurn) {
+      if (wasLive || (filters.at !== null && filters.at < leftEdge)) filters.at = minute
+      if (previous !== selectedTime && !pausedTime) query(true)
     }
-    minuteTimer = setTimeout(refreshClock, 60000 - (now % 60000))
+    minuteTimer = setTimeout(refreshClock, 60000 - (timestamp % 60000))
   }
   onMount(() => {
-    if (fromNow) {
+    if (duringBurn) {
       filters.kind = 'event'
       filters.at = minute
     }
@@ -343,34 +360,55 @@
     }
   })
   function change(partial: Partial<Filters>) {
-    if (partial.at === null) fromNow = false
     Object.assign(filters, partial)
     query()
+  }
+  function setPast(past: boolean) {
+    if (past === showPast) return
+    // Keep the instant when expanding the range. Clamp it only when
+    // shrinking the range makes the old position inaccessible.
+    const previous = selectedTime
+    showPast = past
+    if (previous < leftEdge) filters.at = now
+    else if (previous !== leftEdge) filters.at = previous
+  }
+  function applyFilters(partial: Partial<Filters>, past: boolean) {
+    const previous = selectedTime
+    setPast(past)
+    const keepPosition =
+      previous === selectedTime &&
+      (partial.kind ?? filters.kind) === filters.kind &&
+      filters.audience === partial.audience &&
+      filters.categories.length === partial.categories?.length &&
+      filters.categories.every((activity, i) => activity === partial.categories?.[i])
+    Object.assign(filters, partial)
+    query(keepPosition)
+  }
+  function removePast() {
+    const previous = selectedTime
+    setPast(false)
+    query(previous === selectedTime)
   }
   let opened = $state.raw<{ id: string; slot?: Slot }>()
   function rowId(entry: Entry, start: number | null) {
     return entry.id + (start === null ? '' : '-' + start)
   }
   function openEntry(e: Entry, slot?: Slot) {
+    const match = slot ?? (!id && !itinerary ? visible.get(e) : undefined)
+    opened = { id: e.id, slot: match }
     if (!id) {
-      const match = slot ?? visible.get(e)
-      opened = { id: e.id, slot: match }
       focus = rowId(e, grouped ? (match?.start ?? null) : null)
     }
     open(e)
   }
   function category(kind: Filters['kind']) {
-    change({
-      kind,
-      at: kind === 'camp' || kind === 'art' || kind === 'all' ? null : filters.at,
-    })
+    change({ kind })
   }
-  function setTime(at: number | null, remaining = fromNow) {
-    fromNow = remaining
+  function setTime(at: number) {
     // A first time selection opens Events. If the reader subsequently
     // removes the Events pill, keep All while they adjust the time.
     const mixed = filters.kind === 'all' && filters.at !== null
-    change({ at, kind: at === null || mixed ? 'all' : 'event' })
+    change({ at, kind: mixed ? 'all' : 'event' })
   }
   function showSearch() {
     controlsHidden = false
@@ -552,18 +590,18 @@
       <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
     </form>
   {:else if filtered}
-    <ActiveFilters {filters} {live} {change} {pausedTime} />
+    <ActiveFilters {filters} {time} {change} {pausedTime} {showPast} {removePast} />
   {/if}
 {/snippet}
 {#snippet portraitTools()}
   <div class="portrait-tools">
     {#if picking}
       <TimeBar
-        firstDay={catalog.firstDay}
+        start={leftEdge}
         lastDay={catalog.lastDay}
         at={filters.at}
-        {minute}
-        {fromNow}
+        {time}
+        {toggleMode}
         {duringBurn}
         change={setTime}
         bind:show={picking}
@@ -619,11 +657,13 @@
         </button>
       {/each}
     </div>
-    {#if filters.at !== null || experience}
+    {#if filters.at !== null || experience || showPast}
       <div class="applied">
-        {#if filters.at !== null}<button onclick={() => setTime(null)}>
-            {live ? 'Now ·' : weekday(filters.at)}
-            {clock(filters.at)}
+        {#if showPast}<button onclick={removePast} aria-label="Remove Show past events">
+            Show past events <X size={14} />
+          </button>{/if}
+        {#if filters.at !== null}<button onclick={() => change({ at: null })}>
+            {time.compact(filters.at)}
             <X size={14} />
           </button>{/if}
         {#if experience}
@@ -646,7 +686,9 @@
 {/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
   {const slot = $derived(slotFor(entry, start))}
-  {const hint = $derived(slot && resultTime !== null ? recurrence(entry, slot) : '')}
+  {const hint = $derived(
+    slot && resultTime !== null ? recurrence(entry, slot, time.playa ? time.when : clock) : '',
+  )}
   {const choose = $derived(resultTime === null && (entry.times?.length ?? 0) > 1)}
   {const Icon = $derived(kinds[entry.kind].icon)}
   {const booked = $derived(
@@ -655,7 +697,15 @@
       : saved.has(bookmarkId(entry.id, slot?.start)),
   )}
   <div
-    class={['result', entry.kind, { highlight: hovered === entry.id }]}
+    class={[
+      'result',
+      entry.kind,
+      {
+        highlight: hovered === entry.id,
+        past: slot && time.ended(slot),
+        underway: slot && resultTime !== null && active(slot, resultTime),
+      },
+    ]}
     role="listitem"
     aria-posinset={position}
     aria-setsize={count}
@@ -681,8 +731,11 @@
         </span>
         <strong>{entry.name}</strong>
         <span class="metadata">
-          {#if slot}<span>
-              <Clock3 />{grouped ? span(slot) : weekday(slot.start) + ' ' + clock(slot.start)}
+          {#if slot}<span class="occurrence">
+              <Clock3 />{time.row(slot, grouped)}
+              {#if time.state(slot) && !(time.playa && time.ended(slot))}<span class="sr-only">
+                  {time.state(slot)}
+                </span>{/if}
             </span><i></i>{/if}
           <span><MapPin />{entry.address || 'Location not listed'}</span>
         </span>
@@ -743,7 +796,13 @@
             <SearchX />
             <h2>No matches</h2>
             <p>Try a different search or time.</p>
-            {#if filtered}<button class="outline" onclick={() => change(initial)}>
+            {#if filtered}<button
+                class="outline"
+                onclick={() => {
+                  showPast = false
+                  change(initial)
+                }}
+              >
                 Clear all filters
               </button>{/if}
           </div>
@@ -753,7 +812,11 @@
               <div>
                 {#if group.start !== null}
                   <h3 class="group-heading">
-                    {clock(group.start)}<small>{fullDay(group.start)}</small>
+                    {#if time.playa}
+                      {time.when(group.start)}
+                    {:else}
+                      {clock(group.start)}<small>{time.day(group.start)}</small>
+                    {/if}
                   </h3>
                 {:else if grouped}
                   <h3 class="group-heading">Places &amp; unscheduled</h3>
@@ -761,7 +824,7 @@
                 <div
                   role={grouped ? 'list' : undefined}
                   aria-label={group.start !== null
-                    ? fullDay(group.start) + ' ' + clock(group.start)
+                    ? time.full(group.start)
                     : grouped
                       ? 'Camps & art'
                       : undefined}
@@ -787,7 +850,9 @@
     {#if itinerary}
       <section class="itinerary" inert={!!id}>
         <h1>My itinerary</h1>
-        <p>{catalog.year} · Black Rock City local time</p>
+        <div class="itinerary-mode">
+          {catalog.year} · Black Rock City <TimeSwitch playa={time.playa} toggle={toggleMode} />
+        </div>
         {#if !plans.length}
           <div class="empty">
             <Bookmark />
@@ -798,15 +863,24 @@
         {/if}
         {#each plans as plan, i (plan.key)}
           {const e = $derived(entries.get(plan.entry.id) ?? plan.entry)}
-          {const heading = $derived(plan.slot ? fullDay(plan.slot.start) : 'Places & unscheduled')}
+          {const heading = $derived(plan.slot ? time.day(plan.slot.start) : 'Places & unscheduled')}
           {const previous = $derived(plans[i - 1]?.slot)}
-          {#if i === 0 || heading !== (previous ? fullDay(previous.start) : 'Places & unscheduled')}<h3>
+          {#if i === 0 || heading !== (previous ? time.day(previous.start) : 'Places & unscheduled')}<h3>
               <CalendarDays size={17} />{heading}
             </h3>{/if}
-          <div class="plan-row {e.kind}">
-            <button class="link-row" id={'row-' + e.id + '-' + i} onclick={() => openEntry(e)}>
+          <div class={['plan-row', e.kind, { past: plan.slot && time.ended(plan.slot) }]}>
+            <button
+              class="link-row"
+              id={'row-' + e.id + '-' + i}
+              onclick={() => openEntry(e, plan.slot)}
+            >
               <span>
-                {#if plan.slot}<b>{span(plan.slot)}</b>{:else}<b>{e.category}</b>{/if}
+                {#if plan.slot}<b>
+                    {time.playa
+                      ? time.summary(plan.slot)
+                      : span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
+                      · Ended{/if}
+                  </b>{:else}<b>{e.category}</b>{/if}
                 <strong>{e.name}</strong>{e.address || 'Location not listed'}
                 {#if !entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end))}<small>
                     Saved before a schedule change
@@ -827,6 +901,8 @@
     {#if id}
       {#key id}<Details
           year={catalog.year}
+          {time}
+          {toggleMode}
           audience={itinerary ? 'all' : filters.audience}
           entry={selected}
           {photoFor}
@@ -837,7 +913,7 @@
           {close}
           {save}
           at={itinerary ? null : resultTime}
-          chosen={!itinerary && resultTime !== null && opened?.id === id ? opened.slot : undefined}
+          chosen={opened?.id === id ? opened.slot : undefined}
         />{/key}
     {/if}
   </section>
@@ -856,11 +932,11 @@
     <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
     {#if !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
         bind:show={picking}
-        firstDay={catalog.firstDay}
+        start={leftEdge}
         lastDay={catalog.lastDay}
         at={filters.at}
-        {minute}
-        {fromNow}
+        {time}
+        {toggleMode}
         {duringBurn}
         quick={compact && minimal}
         change={setTime}
@@ -887,5 +963,6 @@
   {filters}
   {activities}
   {hasProfiles}
-  apply={change}
+  {showPast}
+  apply={applyFilters}
 />

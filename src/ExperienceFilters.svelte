@@ -7,21 +7,28 @@
   let {
     filters,
     withKind = false,
+    showPast,
     activities,
     apply,
     hasProfiles,
   }: {
     filters: Filters
     withKind?: boolean
+    showPast: boolean
     activities: string[]
-    apply: (next: Pick<Filters, 'categories' | 'audience'> & Partial<Pick<Filters, 'kind'>>) => void
+    apply: (
+      next: Pick<Filters, 'categories' | 'audience'> & Partial<Pick<Filters, 'kind'>>,
+      past: boolean,
+    ) => void
     hasProfiles: boolean
   } = $props()
   let type = $state<Filters['kind']>('all')
   let dialog: HTMLDialogElement
+  let past = $state(false)
   let choices = $state<string[]>([])
   let audience = $state<Audience>('all')
   export function show() {
+    past = showPast
     type = filters.kind
     choices = [...filters.categories]
     audience = filters.audience
@@ -30,10 +37,13 @@
     if (area) area.scrollTop = 0
   }
   function finish(clear = false) {
-    apply({
-      ...(withKind ? { kind: clear ? 'all' : type } : {}),
-      ...(clear ? { categories: [], audience: 'all' } : { categories: choices, audience }),
-    })
+    apply(
+      {
+        ...(withKind ? { kind: clear ? 'all' : type } : {}),
+        ...(clear ? { categories: [], audience: 'all' } : { categories: choices, audience }),
+      },
+      !clear && past,
+    )
     dialog.close()
   }
 </script>
@@ -69,6 +79,8 @@
     {:else}
       <p>Filter events and camps by their listed activities. Art stays visible.</p>
     {/if}
+    <label class="show-past"><input type="checkbox" bind:checked={past} />Show past events</label>
+    {#if past}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
     {#if !hasProfiles}
       <p class="failure">Update this year in Offline guides to include camp matches.</p>
     {/if}
@@ -115,6 +127,15 @@
 </dialog>
 
 <style>
+  .show-past {
+    font-weight: 650;
+    margin-bottom: 10px;
+  }
+  .past-hint {
+    margin: -8px 0 16px 25px;
+    color: var(--soft);
+    font-size: 13px;
+  }
   .listing-options .chips {
     display: flex;
     gap: 5px;

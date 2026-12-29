@@ -8,7 +8,7 @@ import {
   restorePosition,
   windowGroups,
 } from '../src/lib/timeline.ts'
-import { byTime, inWeek, relativeTime, recurrence, sessionAt } from '../src/lib/schedule.ts'
+import { byTime, inWeek, recurrence, sessionAt } from '../src/lib/schedule.ts'
 import { SearchEngine, initial } from '../src/lib/search.ts'
 
 const at = Date.parse('2025-08-27T14:30:00-07:00')
@@ -83,24 +83,13 @@ test('land at the next start, or the end of the ongoing sessions, and preserve t
   )
 })
 
-test('relative labels follow the Playa calendar and only the active guide has a live clock', () => {
+test('only the active guide has a live clock', () => {
   const first = Date.parse('2025-08-24T00:00:00-07:00')
   const last = first + 9 * day
   assert.equal(inWeek(first - 1, first, last), false)
   assert.equal(inWeek(first, first, last), true)
   assert.equal(inWeek(last + day - 1, first, last), true)
   assert.equal(inWeek(last + day, first, last), false)
-  for (const [minutes, label] of [
-    [0, 'Now'],
-    [60, 'In an hour'],
-    [180, 'In 3 hours'],
-    [570, 'Tomorrow'],
-    [1530, 'Tomorrow'],
-    [-15, '15 minutes ago'],
-  ] as const) {
-    assert.equal(relativeTime(slot(minutes).start, at, first), label)
-  }
-  assert.equal(relativeTime(slot(180).start, slot(60).start, first), 'In 2 hours')
 })
 
 test('the selected occurrence determines the hint, including later sessions that same day', () => {

@@ -45,6 +45,22 @@
   let selected = $state(shipped[0].year)
   const updates = new AppUpdates()
   const photos = new PhotoPreference()
+  const timeKey = 'bmapp.timeMode'
+  let timeMode = $state<'playa' | 'default' | null>(null)
+  try {
+    const preference = localStorage.getItem(timeKey)
+    if (preference === 'playa' || preference === 'default') timeMode = preference
+  } catch {
+    /* The guide also works without persistent preferences. */
+  }
+  function selectTimeMode(playa: boolean) {
+    timeMode = playa ? 'playa' : 'default'
+    try {
+      localStorage.setItem(timeKey, timeMode)
+    } catch {
+      /* Retain the preference in this session. */
+    }
+  }
   let saving = $state(0)
   let handled = $state(0)
   let linkedThrough = $state(0)
@@ -453,6 +469,8 @@
 {#if data}
   {#key data}
     <Guide
+      {timeMode}
+      {selectTimeMode}
       {header}
       showPhotos={photos.enabled && connected}
       catalog={data}

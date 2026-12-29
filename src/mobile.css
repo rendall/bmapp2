@@ -158,7 +158,8 @@
   height: 36px;
   color: #625f59;
 }
-.confirm {
+.confirm,
+.time-options .confirm {
   width: 39px;
   height: 38px;
   min-height: 38px;
@@ -201,12 +202,6 @@
 }
 .portrait-tools .time-options:has(.now) {
   gap: 2px;
-}
-.portrait-tools .time-options:has(.now) .time-label {
-  font-size: 12px;
-}
-.portrait-tools .time-options:has(.now) .time-label small {
-  font-size: 10px;
 }
 @media (max-width: 380px) {
   .portrait-main .sorting,

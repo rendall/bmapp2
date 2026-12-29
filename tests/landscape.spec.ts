@@ -109,7 +109,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     await expect(page.getByRole('searchbox')).toBeHidden()
     await button('Show results').tap()
     await button('Explore by time').tap()
-    await page.getByRole('slider', { name: 'Playa time' }).fill(String(2 * 96 + 48))
+    await page.getByRole('slider', { name: 'Timeline' }).fill(String(2 * 96 + 48))
     await button('Collapse time controls').tap()
     await page.getByLabel('Sort results').selectOption('name')
     await button('Hide controls').tap()
@@ -175,7 +175,7 @@ test('landscape search expands in place and retains the query across categories 
 test('time remains adjustable offline with the header hidden', async ({ page, context }) => {
   const site = await serve()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const slider = page.getByRole('slider', { name: 'Playa time' })
+  const slider = page.getByRole('slider', { name: 'Timeline' })
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
@@ -195,7 +195,9 @@ test('time remains adjustable offline with the header hidden', async ({ page, co
     await expect(button('Remove Events')).toBeVisible()
     await button('Explore by time').tap()
     await expect(slider).toHaveAttribute('aria-valuetext', 'Tuesday, Aug 26, 12:30 PM')
-    await button('All week').tap()
+    await button('Collapse time controls').tap()
+    await button('Remove time Tue 12:30 PM').tap()
+    await button('Remove Events').tap()
     await expect(page.getByRole('group', { name: 'Active filters' })).toBeHidden()
     await button('Filters').tap()
     await expect(button('All')).toHaveAttribute('aria-pressed', 'true')
