@@ -61,7 +61,9 @@ test('crawlers get the right preview and year without running JavaScript', async
   }
 })
 
-test('the text-free handoff is one accessible link covering the entire phone', async ({ browser }) => {
+test('the full-screen link works immediately and reveals Welcome Home after 1.5 seconds', async ({
+  browser,
+}) => {
   const site = await serve()
   const viewport = { width: 390, height: 844 }
   const page = await browser.newPage({
@@ -72,14 +74,23 @@ test('the text-free handoff is one accessible link covering the entire phone', a
   })
   try {
     await page.goto(site.origin + '/share/2025/' + temple)
-    const link = page.getByRole('link', { name: 'Open Temple of the Deep · Burning Man 2025 in BMApp' })
+    const link = page.getByRole('link', {
+      name: 'Welcome Home. Open Temple of the Deep · Burning Man 2025 in BMApp',
+    })
     await expect(link).toBeVisible()
-    expect(await page.locator('body').innerText()).toBe('')
+    const welcome = link.getByText('Welcome Home', { exact: true })
+    await expect(welcome).toHaveCSS('opacity', '0')
     expect(await link.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
     await expect(link).toHaveCSS('background-image', /data:image\/svg\+xml;base64,.*linear-gradient/)
-    expect(await link.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+    await expect(welcome).toHaveCSS('animation-delay', '1.5s')
+    await expect(welcome).toHaveCSS('animation-duration', '0.3s')
+    await expect(welcome).toHaveCSS('opacity', '1')
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.reload()
+    await expect(welcome).toHaveCSS('animation-duration', '0s')
+    await expect(welcome).toHaveCSS('opacity', '0')
     await page.touchscreen.tap(viewport.width - 6, viewport.height - 6)
     await expect(page).toHaveURL(site.origin + '/#/explore/2025/' + temple)
     await expect(page.getByRole('main')).toBeInViewport()

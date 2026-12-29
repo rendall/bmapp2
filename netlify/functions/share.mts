@@ -83,11 +83,28 @@ ${mapTags}
 <meta name="twitter:image:alt" content="${alt}">
 <style>
 ${launchStyles('share')}
+#open {
+  display: grid;
+  place-items: center;
+  color: #a23a1c;
+  font: 600 16px/1.3 system-ui, sans-serif;
+  text-decoration: none;
+}
 #open:focus-visible { outline: 3px solid #a43515; outline-offset: -5px }
+#open span {
+  transform: translateY(77px);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  animation: welcome 300ms ease-out 1.5s backwards;
+}
+@keyframes welcome { from { opacity: 0 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  #open span { animation-duration: 0s }
+}
 </style>
 </head>
 <body>
-<a id="open" href="${target}" aria-label="Open ${title} in BMApp"></a>
+<a id="open" href="${target}" aria-label="Welcome Home. Open ${title} in BMApp"><span>Welcome Home</span></a>
 <script>location.replace(document.getElementById('open').href)</script>
 </body>
 </html>`
