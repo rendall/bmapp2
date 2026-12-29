@@ -271,3 +271,35 @@ test('rotate, scroll and pan behind results offline without losing your place', 
     await site.stop()
   }
 })
+
+test('expanded time picker leaves both ways back from the full map reachable', async ({ page }) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  try {
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await button('Explore by time').tap()
+    await page.getByRole('slider').fill(String(4 * 96 + 47))
+    for (const [width, height] of [
+      [807, 382],
+      [500, 312],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const bounds = (await button('Expand map').boundingBox())!
+      const tapCorner = () =>
+        page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+      await tapCorner()
+      await expect(button('Minimize map')).toBeVisible()
+      expect(await button('Minimize map').boundingBox()).toEqual(bounds)
+      await expect(button('Show results')).toBeVisible()
+      await tapCorner()
+      await expect(button('Expand map')).toBeVisible()
+      await tapCorner()
+      await button('Show results').tap()
+      await expect(button('Expand map')).toBeVisible()
+      await expect(page.getByRole('slider')).toHaveValue(String(4 * 96 + 47))
+    }
+  } finally {
+    await site.stop()
+  }
+})

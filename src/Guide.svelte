@@ -772,12 +772,17 @@
   </section>
   <button
     class="layout"
-    aria-label={layout === 'map' ? 'Show results' : 'Expand map'}
-    title={layout === 'map' ? 'Show results' : 'Expand map'}
+    aria-label={layout === 'map' ? 'Minimize map' : 'Expand map'}
+    title={layout === 'map' ? 'Minimize map' : 'Expand map'}
     onclick={() => (layout = layout === 'map' ? 'split' : 'map')}
   >
-    {#if layout === 'map'}<List size={17} />Results{:else}<Maximize2 size={17} />{/if}
+    {#if layout === 'map'}<Minimize2 size={17} />{:else}<Maximize2 size={17} />{/if}
   </button>
+  {#if layout === 'map'}
+    <button class="show-results" aria-label="Show results" onclick={() => (layout = 'split')}>
+      <List size={17} />Results
+    </button>
+  {/if}
 </main>
 
 <ExperienceFilters bind:this={filterDialog} {filters} {activities} {hasProfiles} apply={change} />
