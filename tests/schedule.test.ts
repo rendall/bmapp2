@@ -68,6 +68,8 @@ test('land at the next start, or the end of the ongoing sessions, and preserve t
   assert.equal(landing(groups, at, 200), 336)
   assert.equal(landing(groups, at - 2, 200), 0)
   assert.equal(landing(groups, at + 2, 200), 372)
+  const withPlaces = layoutGroups([...sections, { start: null, ids: ['camp', 'art'] }], 100, 36)
+  assert.equal(landing(withPlaces, at + 2, 200), 372)
   assert.equal(landing([], at, 200), 0)
   assert.equal(landing(groups, null, 200), 0)
   const pos = readingPosition(groups, 436, 100)

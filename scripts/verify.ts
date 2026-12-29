@@ -30,7 +30,7 @@ const search = new SearchEngine(entries)
 // Include earlier starts and the landing group, ignoring future starts.
 function activeIds(engine: SearchEngine, at: number) {
   return engine
-    .sections({ ...initial, at })
+    .sections({ ...initial, kind: 'event', at })
     .flatMap((group) => (group.start !== null && group.start <= at ? group.ids : []))
 }
 const results = activeIds(search, at)
@@ -128,7 +128,7 @@ function verify2026() {
   assert.equal(active.length, 355)
   const engine = new SearchEngine(guide.entries)
   assert.deepEqual(activeIds(engine, at).sort(), active.sort())
-  assert.deepEqual(engine.search({ ...initial, at }).sort(), remaining.sort())
+  assert.deepEqual(engine.search({ ...initial, kind: 'event', at }).sort(), remaining.sort())
   assert.equal(guide.entries.filter((e) => e.point).length, 4752)
   assert.deepEqual(byId.get('a1XVI00000FMmoX2AT')?.point, { x: 2107, y: 4104 }) // Norms Garage
   const penguins = byId.get('a2IVI000002eFtd2AE')!.point!

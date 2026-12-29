@@ -1,76 +1,112 @@
 <script lang="ts">
+  import { kinds } from './lib/kinds.ts'
   import { X, Check } from '@lucide/svelte'
   import { audiences, type Audience } from './lib/experience.ts'
   import type { Filters } from './lib/search.ts'
 
   let {
     filters,
+    withKind = false,
     activities,
     apply,
     hasProfiles,
   }: {
     filters: Filters
+    withKind?: boolean
     activities: string[]
-    apply: (next: Pick<Filters, 'categories' | 'audience'>) => void
+    apply: (next: Pick<Filters, 'categories' | 'audience'> & Partial<Pick<Filters, 'kind'>>) => void
     hasProfiles: boolean
   } = $props()
+  let type = $state<Filters['kind']>('all')
   let dialog: HTMLDialogElement
   let choices = $state<string[]>([])
   let audience = $state<Audience>('all')
   export function show() {
+    type = filters.kind
     choices = [...filters.categories]
     audience = filters.audience
     dialog.showModal()
+    const area = dialog.querySelector('.dialog-content')
+    if (area) area.scrollTop = 0
   }
   function finish(clear = false) {
-    apply(clear ? { categories: [], audience: 'all' } : { categories: choices, audience })
+    apply({
+      ...(withKind ? { kind: clear ? 'all' : type } : {}),
+      ...(clear ? { categories: [], audience: 'all' } : { categories: choices, audience }),
+    })
     dialog.close()
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Experience Filters">
+<dialog bind:this={dialog} aria-label={withKind ? 'Filters' : 'Experience Filters'}>
   <div class="dialog-head">
-    <h2>Experience Filters</h2>
+    <h2>{withKind ? 'Filters' : 'Experience Filters'}</h2>
     <button class="icon" aria-label="Close filters" onclick={() => dialog.close()}><X /></button>
   </div>
   <div class="dialog-content">
-    <p>Filter events and camps by their listed activities. Art stays visible.</p>
+    {#if withKind}
+      <fieldset class="listing-options">
+        <legend>Show</legend>
+        <div class="chips">
+          <button aria-pressed={type === 'all'} onclick={() => (type = 'all')}>All</button>
+          {#each Object.entries(kinds) as [kind, config]}
+            {const Icon = $derived(config.icon)}
+            <button
+              class={kind}
+              aria-pressed={type === kind}
+              onclick={() => (type = kind as Filters['kind'])}
+            >
+              <Icon size={15} /><span>{config.name}</span>
+            </button>
+          {/each}
+        </div>
+        {#if type === 'art'}<p>Time, audience and activities pause while you browse art.</p>
+        {:else if type === 'camp' && filters.at !== null}<p>Your time is saved for events.</p>
+        {:else if type === 'all'}<p>
+            Time applies to events. Audience and activities apply to events and camps.
+          </p>{/if}
+      </fieldset>
+    {:else}
+      <p>Filter events and camps by their listed activities. Art stays visible.</p>
+    {/if}
     {#if !hasProfiles}
       <p class="failure">Update this year in Offline guides to include camp matches.</p>
     {/if}
-    <fieldset>
-      <legend>Audience</legend>
-      <div class="audiences">
-        {#each Object.entries(audiences) as [key, label]}
-          <label>
-            <input type="radio" name="audience" value={key} bind:group={audience} />
-            {label}
-          </label>
-        {/each}
-      </div>
-      {#if audience === 'kids'}
-        <p>Kid-friendly camps may also host mature events. Check the camp details.</p>
-      {:else if audience === 'exclude'}
-        <p>Hide mature events and any camp with a listed mature event.</p>
-      {:else if audience === 'mature'}
-        <p>Show mature events and camps where mature events are a regular part of the program.</p>
-      {/if}
-    </fieldset>
-    <fieldset>
-      <legend>Activities</legend>
-      <p>Choose any that interest you. Leave blank for all.</p>
-      {#if choices.length && (audience === 'kids' || audience === 'mature')}
-        <p>Only camps can match both. Each event has just one category.</p>
-      {/if}
-      <div class="activities">
-        {#each activities as activity}
-          <label>
-            <input type="checkbox" value={activity} bind:group={choices} />
-            {activity}
-          </label>
-        {/each}
-      </div>
-    </fieldset>
+    {#if !withKind || type !== 'art'}
+      <fieldset>
+        <legend>Audience</legend>
+        <div class="audiences">
+          {#each Object.entries(audiences) as [key, label]}
+            <label>
+              <input type="radio" name="audience" value={key} bind:group={audience} />
+              {label}
+            </label>
+          {/each}
+        </div>
+        {#if audience === 'kids'}
+          <p>Kid-friendly camps may also host mature events. Check the camp details.</p>
+        {:else if audience === 'exclude'}
+          <p>Hide mature events and any camp with a listed mature event.</p>
+        {:else if audience === 'mature'}
+          <p>Show mature events and camps where mature events are a regular part of the program.</p>
+        {/if}
+      </fieldset>
+      <fieldset>
+        <legend>Activities</legend>
+        <p>Choose any that interest you. Leave blank for all.</p>
+        {#if choices.length && (audience === 'kids' || audience === 'mature')}
+          <p>Only camps can match both. Each event has just one category.</p>
+        {/if}
+        <div class="activities">
+          {#each activities as activity}
+            <label>
+              <input type="checkbox" value={activity} bind:group={choices} />
+              {activity}
+            </label>
+          {/each}
+        </div>
+      </fieldset>
+    {/if}
   </div>
   <div class="dialog-foot">
     <button onclick={() => finish(true)}>Clear filters</button>
@@ -79,6 +115,30 @@
 </dialog>
 
 <style>
+  .listing-options .chips {
+    display: flex;
+    gap: 5px;
+    margin: 3px 0 0;
+  }
+  .listing-options .chips button {
+    min-width: 0;
+    height: 40px;
+    padding: 0 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .listing-options .chips button:first-child {
+    min-width: 46px;
+  }
+  .listing-options p {
+    margin: 10px 0 0;
+  }
+  @media (max-width: 362px) {
+    .listing-options .chips :global(svg) {
+      display: none;
+    }
+  }
+
   fieldset {
     border: 0;
     margin: 0;

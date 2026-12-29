@@ -74,7 +74,7 @@ export class SearchEngine {
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
       matchesExperience(e, audience, categories) &&
-      (at === null || sort === 'time' || e.times?.some((t) => t.end > at))
+      (at === null || e.kind !== 'event' || sort === 'time' || e.times?.some((t) => t.end > at))
     const matches: Entry[] = []
     if (q) {
       const exact: Entry[] = [],
@@ -99,7 +99,12 @@ export class SearchEngine {
     } else {
       for (const { entry } of this.rows) if (eligible(entry)) matches.push(entry)
     }
-    if (sort === 'time' && at !== null) return byTime(matches, at)
+    if (sort === 'time' && at !== null) {
+      const timeline = byTime(matches, at)
+      const places = matches.filter((e) => e.kind !== 'event').map((e) => e.id)
+      if (places.length) timeline.push({ start: null, ids: places })
+      return timeline
+    }
     if (sort === 'name') matches.sort((a, b) => this.alphabetical.compare(a.name, b.name))
     if (sort === 'time')
       matches.sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity))

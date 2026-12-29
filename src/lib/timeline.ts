@@ -46,7 +46,7 @@ export function landing(groups: Group[], at: number | null, height: number) {
   if (at === null || groups[0]?.start == null) return 0
   return (
     groups.find((g) => g.start !== null && g.start >= at)?.top ??
-    Math.max(0, groups[groups.length - 1].bottom - height)
+    Math.max(0, (groups.find((g) => g.start === null)?.top ?? groups[groups.length - 1].bottom) - height)
   )
 }
 

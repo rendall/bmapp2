@@ -194,3 +194,52 @@ test('the same tap or Results restores the split and reading position offline', 
     await site.stop()
   }
 })
+
+test('portrait tools keep the query, time and filter pills independent offline', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const pills = page.getByRole('group', { name: 'Active filters' }).locator('button')
+  const top = () => page.locator('.results').evaluate((el) => el.getBoundingClientRect().top)
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await context.setOffline(true)
+    const empty = await top()
+    await button('Search').tap()
+    await page.getByRole('searchbox').fill('Yoga')
+    const editing = await top()
+    await button('Explore by time').tap()
+    await page.getByRole('slider').fill('519')
+    expect(await top()).toBe(editing)
+    await button('Search').tap()
+    await expect(page.getByRole('searchbox')).toHaveValue('Yoga')
+    await button('Done searching').tap()
+    await expect(pills).toHaveText(['Yoga', 'Fri 9:45 AM', 'Events'])
+    await expect(page.getByText('40 sessions')).toBeVisible()
+    expect(await top()).toBe(editing)
+    await button('Filters').tap()
+    await button('Camps').tap()
+    await button('Apply filters').tap()
+    await expect(pills).toHaveText(['Yoga', 'Fri 9:45 AM · Paused', 'Camps'])
+    await expect(page.getByText('45 results')).toBeVisible()
+    await button('Filters').tap()
+    await button('Events').tap()
+    await button('Apply filters').tap()
+    await expect(page.getByText('40 sessions')).toBeVisible()
+    await button('Remove search for Yoga').tap()
+    await expect(page.getByText('1,531 sessions')).toBeVisible()
+    await button('Remove Events').tap()
+    await expect(pills).toHaveText(['Fri 9:45 AM'])
+    await button('Remove time Fri 9:45 AM').tap()
+    await expect(pills).toHaveCount(0)
+    await expect(page.getByText('4,928 results')).toBeVisible()
+    expect(await top()).toBe(empty)
+    expect(empty).toBeLessThan(editing)
+  } finally {
+    await site.stop()
+  }
+})

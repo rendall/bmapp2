@@ -40,6 +40,7 @@
   } from './lib/catalog.ts'
   import type { Favorite } from './lib/storage.ts'
   import CityMap from './CityMap.svelte'
+  import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { audiences, categoryOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photos.ts'
@@ -108,7 +109,7 @@
       ' · ',
     ),
   )
-  let input: HTMLInputElement
+  let input = $state<HTMLInputElement>()
   let scroller: HTMLDivElement
   let scroll = $state(0),
     height = $state(0)
@@ -122,10 +123,15 @@
     '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
   )
   const compact = $derived(landscape.current && !id && !itinerary && layout !== 'map')
+  const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
+  const pausedTime = $derived(filters.kind === 'camp' || filters.kind === 'art')
+  let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
   $effect(() => {
-    if (!compact || minimal) editing = false
+    if ((!compact && !portrait.current) || minimal || id || itinerary || layout === 'map')
+      editing = false
+    if (id || itinerary || minimal) picking = false
   })
   let hovered = $state('')
   let listSize = $state(0)
@@ -220,7 +226,9 @@
     searching = true
     request++
     clearTimeout(searchTimer)
-    const run = () => worker.postMessage({ ...$state.snapshot(filters), request })
+    // Keep the time for the return to events. Places have no schedule.
+    const run = () =>
+      worker.postMessage({ ...$state.snapshot(filters), at: pausedTime ? null : filters.at, request })
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
     else run()
   }
@@ -355,19 +363,23 @@
   }
   function setTime(at: number | null, remaining = fromNow) {
     fromNow = remaining
-    change({ at, kind: at === null ? 'all' : 'event' })
+    // A first time selection opens Events. If the reader subsequently
+    // removes the Events pill, keep All while they adjust the time.
+    const mixed = filters.kind === 'all' && filters.at !== null
+    change({ at, kind: at === null || mixed ? 'all' : 'event' })
   }
   function showSearch() {
     controlsHidden = false
     if (layout === 'map') layout = 'split'
-    editing = landscape.current
-    void tick().then(() => input.focus())
+    if (portrait.current) picking = false
+    editing = landscape.current || portrait.current
+    void tick().then(() => input?.focus())
   }
   function finishSearch() {
     if (editing) {
       editing = false
       void tick().then(() => searchButton?.focus({ preventScroll: true }))
-    } else input.blur()
+    } else input?.blur()
   }
   function key(e: KeyboardEvent) {
     if (
@@ -382,6 +394,7 @@
     }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       if (editing) finishSearch()
+      else if (picking) picking = false
       else if (id) back()
       else controlsHidden = false
     }
@@ -417,6 +430,147 @@
     </button>
   </div>
 {/snippet}
+{#snippet resultSummary()}
+  <h2 aria-live="polite">
+    {searching && !results.length
+      ? 'Searching…'
+      : resultCount.toLocaleString('en-US') +
+        ' ' +
+        (grouped && filters.kind === 'event'
+          ? resultCount === 1
+            ? 'session'
+            : 'sessions'
+          : resultCount === 1
+            ? 'result'
+            : 'results')}
+  </h2>
+  <label class="sorting" title="Sort results">
+    <ArrowDownWideNarrow size={16} /><span>
+      {filters.sort === 'discover'
+        ? filters.text
+          ? 'Relevance'
+          : 'Discover'
+        : filters.sort === 'name'
+          ? 'Name'
+          : 'Start time'}
+    </span><ChevronDown size={14} />
+    <select
+      aria-label="Sort results"
+      value={filters.sort}
+      onchange={(e) => change({ sort: e.currentTarget.value as Filters['sort'] })}
+    >
+      <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option value="name">
+        Name
+      </option><option value="time">Start time</option>
+    </select>
+  </label>
+{/snippet}
+{#snippet searchInput()}
+  <input
+    aria-label="Search events, camps, art"
+    placeholder="Search events, camps, art…"
+    type="search"
+    enterkeyhint="search"
+    bind:this={input}
+    value={filters.text}
+    oninput={(e) => change({ text: e.currentTarget.value })}
+    onkeydown={(e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault()
+        finishSearch()
+      }
+    }}
+  />
+{/snippet}
+{#snippet toolButtons()}
+  <div class="icon-set" role="group" aria-label="Explore tools">
+    <button
+      class={{ open: editing }}
+      aria-expanded={editing}
+      title="Search"
+      aria-label="Search"
+      bind:this={searchButton}
+      onclick={() => (editing ? finishSearch() : showSearch())}
+    >
+      <Search size={20} />
+    </button>
+    <button
+      class={{ open: picking }}
+      aria-expanded={picking}
+      title="Explore by time"
+      aria-label="Explore by time"
+      onclick={() => {
+        editing = false
+        picking = !picking
+      }}
+    >
+      <Clock3 size={20} />
+    </button>
+    <button
+      title="Filters"
+      aria-label="Filters"
+      aria-haspopup="dialog"
+      onclick={() => {
+        editing = false
+        picking = false
+        filterDialog.show()
+      }}
+    >
+      <SlidersHorizontal size={20} />
+    </button>
+  </div>
+{/snippet}
+{#snippet portraitTools()}
+  <div class="portrait-tools">
+    {#if picking}
+      <TimeBar
+        firstDay={catalog.firstDay}
+        lastDay={catalog.lastDay}
+        at={filters.at}
+        {minute}
+        {fromNow}
+        {duringBurn}
+        change={setTime}
+        bind:show={picking}
+        controls={toolButtons}
+      />
+    {:else}
+      <div class="portrait-main">
+        {@render toolButtons()}
+        {@render resultSummary()}
+      </div>
+      {#if editing}
+        <form
+          class="edit-query"
+          onsubmit={(e) => {
+            e.preventDefault()
+            finishSearch()
+          }}
+        >
+          <div class="shared-field">
+            {@render searchInput()}
+            {#if filters.text}
+              <button
+                type="button"
+                aria-label="Clear search"
+                onpointerdown={(e) => e.preventDefault()}
+                onclick={() => {
+                  change({ text: '' })
+                  input?.focus()
+                }}
+              >
+                <X size={17} />
+              </button>
+            {/if}
+          </div>
+          <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
+        </form>
+      {:else if filtered}
+        <ActiveFilters {filters} {live} {change} {pausedTime} />
+      {/if}
+    {/if}
+  </div>
+{/snippet}
 {#snippet tools()}
   <div class="tools">
     {#if compact && !editing}
@@ -437,21 +591,7 @@
       }}
     >
       <label>
-        <Search size={21} /><input
-          aria-label="Search events, camps, art"
-          placeholder="Search events, camps, art…"
-          type="search"
-          enterkeyhint="search"
-          bind:this={input}
-          value={filters.text}
-          oninput={(e) => change({ text: e.currentTarget.value })}
-          onkeydown={(e) => {
-            if (e.key === 'Enter' && !e.isComposing) {
-              e.preventDefault()
-              finishSearch()
-            }
-          }}
-        />
+        <Search size={21} />{@render searchInput()}
       </label>
       {#if filters.text}<button
           class="icon"
@@ -459,7 +599,7 @@
           onpointerdown={(e) => e.preventDefault()}
           onclick={() => {
             change({ text: '' })
-            input.focus()
+            input?.focus()
           }}
         >
           <X size={18} />
@@ -521,39 +661,7 @@
     {/if}
   </div>
   <div class="result-head">
-    <h2 aria-live="polite">
-      {searching && !results.length
-        ? 'Searching…'
-        : resultCount.toLocaleString('en-US') +
-          ' ' +
-          (grouped
-            ? resultCount === 1
-              ? 'session'
-              : 'sessions'
-            : resultCount === 1
-              ? 'result'
-              : 'results')}
-    </h2>
-    <label class="sorting" title="Sort results">
-      <ArrowDownWideNarrow size={16} /><span>
-        {filters.sort === 'discover'
-          ? filters.text
-            ? 'Relevance'
-            : 'Discover'
-          : filters.sort === 'name'
-            ? 'Name'
-            : 'Start time'}
-      </span><ChevronDown size={14} />
-      <select
-        aria-label="Sort results"
-        value={filters.sort}
-        onchange={(e) => change({ sort: e.currentTarget.value as Filters['sort'] })}
-      >
-        <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option value="name">
-          Name
-        </option><option value="time">Start time</option>
-      </select>
-    </label>
+    {@render resultSummary()}
   </div>
 {/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
@@ -632,7 +740,7 @@
   >
     {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
-      {#if !landscape.current}{@render tools()}{/if}
+      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !landscape.current && !portrait.current}{@render tools()}{/if}
       <div
         class={['results', { sticky }]}
         role={grouped ? 'region' : 'list'}
@@ -665,12 +773,16 @@
                   <h3 class="group-heading">
                     {clock(group.start)}<small>{fullDay(group.start)}</small>
                   </h3>
+                {:else if grouped}
+                  <h3 class="group-heading">Camps &amp; art</h3>
                 {/if}
                 <div
                   role={grouped ? 'list' : undefined}
                   aria-label={group.start !== null
                     ? fullDay(group.start) + ' ' + clock(group.start)
-                    : undefined}
+                    : grouped
+                      ? 'Camps & art'
+                      : undefined}
                   style:height={group.ids.length * rowHeight + 'px'}
                 >
                   <div style:transform={'translateY(' + group.from * rowHeight + 'px)'}>
@@ -759,7 +871,8 @@
       open={(e) => openEntry(e)}
       highlight={(v) => (hovered = v)}
     />
-    {#if !id && !itinerary}<TimeBar
+    {#if !id && !itinerary && (!portrait.current || layout === 'map')}<TimeBar
+        bind:show={picking}
         firstDay={catalog.firstDay}
         lastDay={catalog.lastDay}
         at={filters.at}
@@ -785,4 +898,11 @@
   {/if}
 </main>
 
-<ExperienceFilters bind:this={filterDialog} {filters} {activities} {hasProfiles} apply={change} />
+<ExperienceFilters
+  withKind={portrait.current}
+  bind:this={filterDialog}
+  {filters}
+  {activities}
+  {hasProfiles}
+  apply={change}
+/>

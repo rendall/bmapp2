@@ -92,9 +92,18 @@ test('link art and camps by UID, retain unmapped and unscheduled entries', () =>
   assert.deepEqual(search.search({ ...initial, text: 'parasul' }), ['C'])
   assert.deepEqual(search.search({ ...initial, text: 'XXPPXXP' }), [])
   const at = localTime('2024-08-30T00:00:00')
-  assert.deepEqual(search.search({ ...initial, at }), ['E', 'M', 'E'])
-  assert.deepEqual(search.search({ ...initial, at, categories: ['Workshop'] }), ['E', 'E'])
-  assert.deepEqual(search.search({ ...initial, at: at + 3600000 }), ['M', 'E'])
+  const timeline = { ...initial, at, kind: 'event' as const }
+  assert.deepEqual(search.search(timeline), ['E', 'M', 'E'])
+  assert.deepEqual(search.search({ ...timeline, categories: ['Workshop'] }), ['E', 'E'])
+  assert.deepEqual(search.search({ ...timeline, at: at + 3600000 }), ['M', 'E'])
+  // Dropping just the Events pill restores places without bringing past events back.
+  const mixed = search.sections({ ...initial, at: at + 3600000 })
+  assert.deepEqual(
+    mixed.slice(0, -1).flatMap((g) => g.ids),
+    ['M', 'E'],
+  )
+  assert.deepEqual(mixed.at(-1), { start: null, ids: ['C', 'A'] })
+  assert.deepEqual(search.search({ ...initial, at, sort: 'name' }).sort(), ['A', 'C', 'E', 'M'])
 })
 test('year-specific geometry leaves ambiguous crossings unplaced', () => {
   const city = cityFor(2017)

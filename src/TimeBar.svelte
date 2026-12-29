@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
+  import type { Snippet } from 'svelte'
+  import { Check, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
   import { day, quarter, clock, weekday, shortDate, fullDay } from './lib/catalog.ts'
   import { relativeTime } from './lib/schedule.ts'
   let {
@@ -11,6 +12,8 @@
     duringBurn,
     change,
     quick = false,
+    show = $bindable(false),
+    controls,
   }: {
     firstDay: number
     lastDay: number
@@ -18,11 +21,12 @@
     minute: number
     fromNow: boolean
     duringBurn: boolean
+    show?: boolean
+    controls?: Snippet
     quick?: boolean
     change: (n: number | null, remaining?: boolean) => void
   } = $props()
   const last = $derived(lastDay + day - quarter)
-  let show = $state(false)
   let preview = $state<number>()
   const start = $derived(fromNow ? minute : firstDay)
   const selected = $derived(preview === undefined ? at : Math.max(start, preview))
@@ -108,33 +112,42 @@
 <div class={['timebar', { expanded: show, scrubbing, timed: selected !== null }]}>
   {#if show}
     <div class="time-options">
-      <Clock3 size={16} />
+      {#if controls}{@render controls()}{:else}<Clock3 size={16} />{/if}
       <div class="time-label">
-        {#if fromNow && relative}
+        {#if controls && preview !== undefined}
+          <strong>{exact}</strong>
+          {@render dragHint()}
+        {:else if fromNow && relative}
           <strong>{relative}</strong>
           <small>{exact}</small>
         {:else}
           <strong>{exact}</strong>
-          {#if relative}<small>{relative}</small>{/if}
+          {#if relative}<small>{relative}</small>{:else if controls && selected === null}<small>
+              All week
+            </small>{/if}
         {/if}
       </div>
       {#if preview !== undefined}
-        {@render dragHint()}
+        {#if !controls}{@render dragHint()}{/if}
       {:else}
         {#if duringBurn}
-          <button aria-pressed={following} onclick={() => change(minute, true)}>Now</button>
+          <button class="now" aria-pressed={following} onclick={() => change(minute, true)}>Now</button>
         {/if}
-        <button
-          onclick={() => {
-            change(null)
-            show = false
-          }}
-        >
-          All week
-        </button>
+        {#if !controls}<button
+            onclick={() => {
+              change(null)
+              show = false
+            }}
+          >
+            All week
+          </button>{/if}
       {/if}
-      <button class="icon" onclick={() => (show = false)} aria-label="Collapse time controls">
-        <X size={18} />
+      <button
+        class={controls ? 'confirm' : 'icon'}
+        onclick={() => (show = false)}
+        aria-label="Collapse time controls"
+      >
+        {#if controls}<Check size={20} />{:else}<X size={18} />{/if}
       </button>
     </div>
   {:else}

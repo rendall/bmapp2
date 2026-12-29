@@ -58,6 +58,7 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 
 - Tap the logo to open [About BMApp](docs/about.png). Check the running build and copy the repository address offline. Reconnect to open [Send feedback](docs/feedback.png). Close About and confirm the search, scroll position and map are unchanged.
 - In [portrait](docs/phone.png), drag the gray handle above the list. Tap it to fill the screen with the list, then tap it again to restore the split. Open an item, resize the split and go back. The new split should persist. With the handle focused, use the up and down arrow keys to resize.
+- In portrait, search for **Yoga**, open the clock and pick a time. Tap the checkmark. Open **Filters** and switch to Camps, then back to Events. Check that the time resumes and the search remains. Remove each pill separately. The row should disappear after the last one.
 - Turn the phone sideways for [results beside the map](docs/landscape.jpg). Open search with the magnifying glass and enter a query. Tap the checkmark. The query should remain active when the controls return. Try the calendar, tent and shapes icons for Events, Camps and Art.
 - Tap **Hide controls** for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins. Drag the map on the right to move the streets behind the list. Tap **All week**. Check that the open slider spans both panes. Drag to a time and close the picker. The compact slider should stay visible. Tap the date to reopen the full slider or reset to **All week**. Tap **Show controls** to restore the header.
 - On a keyboard, press `/` to focus search. With the map focused, use arrows to pan, plus and minus to zoom and Home to reset.
@@ -65,7 +66,7 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 ### Photos and search
 
 - In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **About BMApp**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. The 2025 and 2026 guides also have camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
-- In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
+- In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). In portrait, open **Filters** first, then choose **Camps** and **Kid-friendly**. Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
 - Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
 
 ### 2026 guide
@@ -80,7 +81,7 @@ Open 2026 with **Start time** selected. Drag the slider to Wednesday, September 
 
 Move the slider to 2:45 PM. The list opens at the 3 PM starts. Scroll up to find **Watts and Harps**. The session of **Connect Deeper Because It Feels Good** that ended at 2:45 PM should be gone. Check that crossing midnight in either direction works without choosing a day.
 
-During the selected year’s Burn week, open the guide. Check that **Now** is selected at the far left and the slider spans the rest of the week. Scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag to a future time and check that it stays fixed while its relative label changes. Return to the left edge to follow **Now** again. Choose **All week** and reopen the slider to check that you can reach the first day.
+During the selected year’s Burn week, open the guide. Check that **Now** is selected at the far left and the slider spans the rest of the week. Scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag to a future time and check that it stays fixed while its relative label changes. Return to the left edge to follow **Now** again. Remove the time pill in portrait or choose **All week** on the map, then reopen the slider to check that you can reach the first day.
 
 **Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
 

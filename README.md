@@ -16,13 +16,19 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 
 The map, schedules, descriptions and itinerary can work offline. Photos and feedback need an internet connection. All times are local to Black Rock City.
 
+## Browsing on a phone
+
+In portrait, tap the magnifying glass to search, the clock to pick a time, or the sliders to choose All, Events, Camps or Art and refine your filters. Switching tools keeps your search. Tap × on a pill to remove just that choice. Swipe across the pills if they don't all fit.
+
+Time applies to events. Camps and art keep your selected time paused until you return to events. Removing the Events pill keeps the time and includes matching camps and art after the schedule when sorted by start time.
+
 ## Finding events by time
 
 During Burn week, the current guide opens on **Now**. The left edge of the slider follows the clock in Black Rock City, even offline. The rest of the track covers the time left in the week.
 
 Drag right to pin a future time. You can cross midnight without choosing a day first. For finer control, slide your finger up from the track, then move sideways in 15-minute steps. Drag back to the left edge or tap **Now** to follow the clock again. If the clock catches up to your pin, the guide resumes following it automatically.
 
-Choose **All week** to browse from the beginning of the week. This is the default outside Burn week and for past years.
+Remove the time pill in portrait, or choose **All week** on the map, to browse from the beginning of the week. This is the default outside Burn week and for past years.
 
 With **Start time** selected, the list opens at the next start, including events that start exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. Tap a bookmark to save that particular session.
 
