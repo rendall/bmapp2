@@ -316,7 +316,14 @@
   let dragged = false
 
   $effect.pre(() => {
-    if (id && visit) {
+    // History navigation can happen while the pointer is still held down.
+    // Discard the old gesture and ignore the click on eventual release.
+    if (drag) {
+      drag = undefined
+      preview = undefined
+      dragged = true
+    }
+    if (visit && id) {
       layout = visit.initial.layout ?? 'split'
       split = visit.initial.split
     }

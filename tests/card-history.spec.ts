@@ -89,6 +89,49 @@ test('two visits to Disorient keep independent positions around Fire Art Burn Ou
   }
 })
 
+test('Back and Forward cancel an unfinished divider drag before restoring a card', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin + campPath)
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const grip = page.locator('.grip button')
+    const campSplit = await divider(page)
+    const campScroll = await scrollToFireArt(page)
+    await fireArt(page).locator('.link-row').tap()
+    await expect(pane(page).locator('h1')).toHaveText('Fire Art Burn Out')
+    await grip.press('ArrowUp')
+    const eventSplit = await divider(page)
+    expect(eventSplit).toBeGreaterThan(campSplit)
+
+    async function startDrag() {
+      const { x, y, width, height } = (await grip.boundingBox())!
+      const before = await divider(page)
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x + width / 2, y + height / 2 - 90, { steps: 3 })
+      await expect.poll(() => divider(page)).toBeGreaterThan(before + 80)
+    }
+
+    await startDrag()
+    await page.goBack()
+    await expect(pane(page).locator('h1')).toHaveText('Disorient')
+    expect(await divider(page)).toBe(campSplit)
+    await page.mouse.up()
+    expect(await divider(page)).toBe(campSplit)
+    expect(await offset(page)).toBe(campScroll)
+
+    await startDrag()
+    await page.goForward()
+    await expect(pane(page).locator('h1')).toHaveText('Fire Art Burn Out')
+    expect(await divider(page)).toBe(eventSplit)
+    await page.mouse.up()
+    expect(await divider(page)).toBe(eventSplit)
+  } finally {
+    await site.stop()
+  }
+})
+
 test('interacting with a card replaces its history entry and Close returns straight to the search', async ({
   page,
 }) => {
