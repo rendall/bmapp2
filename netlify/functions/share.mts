@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { launchStyles } from '../../scripts/launch.ts'
 import { clock, shortDate, weekday, type Catalog, type Entry } from '../../src/lib/catalog.ts'
 import { photoURL } from '../../src/lib/photos.ts'
 import { shareLink } from '../../src/lib/sharing.ts'
@@ -62,7 +63,8 @@ function preview(origin: string, year: number, entry: Entry, image?: string) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffe6bc">
 <title>${title}</title>
 <link rel="canonical" href="${url}">
 <meta name="description" content="${description}">
@@ -79,9 +81,30 @@ ${mapTags}
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${imageURL}">
 <meta name="twitter:image:alt" content="${alt}">
+<style>
+${launchStyles('share')}
+#open {
+  display: grid;
+  place-items: center;
+  color: #a23a1c;
+  font: 600 16px/1.3 system-ui, sans-serif;
+  text-decoration: none;
+}
+#open:focus-visible { outline: 3px solid #a43515; outline-offset: -5px }
+#open span {
+  transform: translateY(77px);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  animation: welcome 300ms ease-out 1.5s backwards;
+}
+@keyframes welcome { from { opacity: 0 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  #open span { animation-duration: 0s }
+}
+</style>
 </head>
 <body>
-<a id="open" href="${target}">Open ${title} in BMApp</a>
+<a id="open" href="${target}" aria-label="Welcome Home. Open ${title} in BMApp"><span>Welcome Home</span></a>
 <script>location.replace(document.getElementById('open').href)</script>
 </body>
 </html>`

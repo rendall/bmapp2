@@ -1,5 +1,6 @@
 import { defineConfig, type Connect } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { launchStyles } from './scripts/launch.ts'
 import { shareRoute } from './scripts/share-route.ts'
 
 function serveLinks({ middlewares }: { middlewares: Connect.Server }) {
@@ -13,6 +14,22 @@ function serveLinks({ middlewares }: { middlewares: Connect.Server }) {
 export default defineConfig({
   plugins: [
     svelte(),
-    { name: 'share-links', configureServer: serveLinks, configurePreviewServer: serveLinks },
+    {
+      name: 'share-links',
+      configureServer: serveLinks,
+      configurePreviewServer: serveLinks,
+      // Keep the handoff visible while a listing opens, including offline.
+      // Leave the noscript message unobstructed when scripting is disabled.
+      transformIndexHtml() {
+        return [
+          {
+            tag: 'style',
+            attrs: { media: '(scripting: enabled)' },
+            children: launchStyles('app'),
+            injectTo: 'head',
+          },
+        ]
+      },
+    },
   ],
 })

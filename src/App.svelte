@@ -80,6 +80,16 @@
 
   const working = $derived(starting || !!busy || saving > 0)
 
+  // Avoid flashing the latest year's header while resolving a shared year.
+  // Reveal progress and Cancel for slower downloads without delaying the guide.
+  const openingListing = $derived(starting && id && !itinerary)
+  let showDownload = $state(false)
+  $effect(() => {
+    if (!openingListing || !busy) return
+    const timer = setTimeout(() => (showDownload = true), 600)
+    return () => clearTimeout(timer)
+  })
+
   // An update accepted in another window must not interrupt this tab's writes.
   $effect(() => {
     if (updates.replaced && !working) location.reload()
@@ -457,6 +467,8 @@
       explore={() => navigate(false)}
     />
   {/key}
+{:else if openingListing && !showDownload}
+  <div class="opening-listing" role="status" aria-label="Opening listing in BMApp"></div>
 {:else}
   {@render header()}
   <main class="boot">

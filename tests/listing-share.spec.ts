@@ -61,6 +61,95 @@ test('crawlers get the right preview and year without running JavaScript', async
   }
 })
 
+test('the full-screen link works immediately and reveals Welcome Home after 1.5 seconds', async ({
+  browser,
+}) => {
+  const site = await serve()
+  const viewport = { width: 390, height: 844 }
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport,
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    await page.goto(site.origin + '/share/2025/' + temple)
+    const link = page.getByRole('link', {
+      name: 'Welcome Home. Open Temple of the Deep · Burning Man 2025 in BMApp',
+    })
+    await expect(link).toBeVisible()
+    const welcome = link.getByText('Welcome Home', { exact: true })
+    await expect(welcome).toHaveCSS('opacity', '0')
+    expect(await link.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
+    await expect(link).toHaveCSS('background-image', /data:image\/svg\+xml;base64,.*linear-gradient/)
+    await expect(welcome).toHaveCSS('animation-delay', '1.5s')
+    await expect(welcome).toHaveCSS('animation-duration', '0.3s')
+    await expect(welcome).toHaveCSS('opacity', '1')
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.reload()
+    await expect(welcome).toHaveCSS('animation-duration', '0s')
+    await expect(welcome).toHaveCSS('opacity', '0')
+    await page.touchscreen.tap(viewport.width - 6, viewport.height - 6)
+    await expect(page).toHaveURL(site.origin + '/#/explore/2025/' + temple)
+    await expect(page.getByRole('main')).toBeInViewport()
+    await expect(page.getByRole('main')).toContainText('BMApp needs JavaScript')
+  } finally {
+    await page.close()
+    await site.stop()
+  }
+})
+
+test('the launch screen stays in place while the app bundle loads', async ({ page }) => {
+  const site = await serve()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => (release = resolve))
+  try {
+    await page.route('**/assets/index-*.js', async (route) => {
+      await pending
+      await route.continue()
+    })
+    await page.goto(site.origin + '/share/2025/' + temple, { waitUntil: 'commit' })
+    const shell = page.locator('#app')
+    await expect(shell).toHaveCSS('background-image', /data:image\/svg\+xml;base64,.*linear-gradient/)
+    expect(await shell.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+    release()
+    await expect(page.getByRole('heading', { name: 'Temple of the Deep' })).toBeVisible()
+    await expect(shell).toHaveCSS('background-image', 'none')
+  } finally {
+    release()
+    await site.stop()
+  }
+})
+
+test('opening a historical link keeps the logo until the guide or download controls are ready', async ({
+  page,
+}) => {
+  const site = await serve()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => (release = resolve))
+  try {
+    await page.route('**/data/guides.json', async (route) => {
+      await pending
+      await route.continue()
+    })
+    site.state.failure = 'stall'
+    await page.goto(site.origin + '/share/2025/' + temple)
+    const opening = page.getByRole('status', { name: 'Opening listing in BMApp' })
+    await expect(opening).toHaveCSS('background-image', /data:image\/svg\+xml;base64,.*linear-gradient/)
+    await expect(page.getByText('Black Rock City 2026')).toHaveCount(0)
+    release()
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Black Rock City 2025' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('Download canceled')
+  } finally {
+    release()
+    await site.stop()
+  }
+})
+
 test('links open the correct map entry, including offline, with no photo requests by default', async ({
   page,
   context,
