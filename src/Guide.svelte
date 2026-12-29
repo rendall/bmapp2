@@ -90,10 +90,12 @@
   let resultTime = $state<number | null>(null)
   const grouped = $derived(results[0]?.start != null)
   const resultCount = $derived(results.reduce((n, group) => n + group.ids.length, 0))
-  let live = $state(false)
-  let now = $state(Date.now())
-  const duringBurn = $derived(inWeek(now, catalog.firstDay, catalog.lastDay))
+  let minute = $state(Math.floor(Date.now() / 60000) * 60000)
+  const duringBurn = $derived(inWeek(minute, catalog.firstDay, catalog.lastDay))
+  // A future pin can still belong to the remaining-week slider.
+  let fromNow = $state(untrack(() => duringBurn))
   let filters = $state<Filters>({ ...initial })
+  const live = $derived(fromNow && filters.at === minute)
   let worker: Worker
   let searching = $state(true)
   let broken = $state(false)
@@ -226,20 +228,27 @@
   let minuteTimer: ReturnType<typeof setTimeout>
   function refreshClock() {
     clearTimeout(minuteTimer)
-    now = Date.now()
-    if (live) {
+    const now = Date.now()
+    const wasDuringBurn = duringBurn
+    const wasLive = live
+    minute = Math.floor(now / 60000) * 60000
+    if (!wasDuringBurn && duringBurn && !filtered) {
+      // The guide was already open when Burn week started.
+      setTime(minute, true)
+    } else if (fromNow) {
       if (!duringBurn) setTime(null)
-      else {
-        const minute = Math.floor(now / 60000) * 60000
-        if (filters.at !== minute) {
-          filters.at = minute
-          query(true)
-        }
+      else if (filters.at !== minute && (wasLive || filters.at === null || filters.at < minute)) {
+        filters.at = minute
+        query(true)
       }
     }
     minuteTimer = setTimeout(refreshClock, 60000 - (now % 60000))
   }
   onMount(() => {
+    if (fromNow) {
+      filters.kind = 'event'
+      filters.at = minute
+    }
     init()
     refreshClock()
     return () => {
@@ -322,7 +331,7 @@
     }
   })
   function change(partial: Partial<Filters>) {
-    if (partial.at === null) live = false
+    if (partial.at === null) fromNow = false
     Object.assign(filters, partial)
     query()
   }
@@ -344,8 +353,8 @@
       at: kind === 'camp' || kind === 'art' || kind === 'all' ? null : filters.at,
     })
   }
-  function setTime(at: number | null, follow = false) {
-    live = follow
+  function setTime(at: number | null, remaining = fromNow) {
+    fromNow = remaining
     change({ at, kind: at === null ? 'all' : 'event' })
   }
   function showSearch() {
@@ -754,8 +763,8 @@
         firstDay={catalog.firstDay}
         lastDay={catalog.lastDay}
         at={filters.at}
-        {now}
-        {live}
+        {minute}
+        {fromNow}
         {duringBurn}
         quick={compact && minimal}
         change={setTime}

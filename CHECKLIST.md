@@ -80,7 +80,7 @@ Open 2026 with **Start time** selected. Drag the slider to Wednesday, September 
 
 Move the slider to 2:45 PM. The list opens at the 3 PM starts. Scroll up to find **Watts and Harps**. The session of **Connect Deeper Because It Feels Good** that ended at 2:45 PM should be gone. Check that crossing midnight in either direction works without choosing a day.
 
-During the selected year’s Burn week, pick **Now**, scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag the slider to a future time and check that the time stays fixed while its relative label changes.
+During the selected year’s Burn week, open the guide. Check that **Now** is selected at the far left and the slider spans the rest of the week. Scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag to a future time and check that it stays fixed while its relative label changes. Return to the left edge to follow **Now** again. Choose **All week** and reopen the slider to check that you can reach the first day.
 
 **Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
 

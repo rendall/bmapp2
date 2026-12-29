@@ -18,11 +18,13 @@ The map, schedules, descriptions and itinerary can work offline. Photos and feed
 
 ## Finding events by time
 
-Open **All week** and drag the slider to a time. You can cross midnight without choosing a day first. For finer control, slide your finger up from the track, then move sideways in 15-minute steps.
+During Burn week, the current guide opens on **Now**. The left edge of the slider follows the clock in Black Rock City, even offline. The rest of the track covers the time left in the week.
+
+Drag right to pin a future time. You can cross midnight without choosing a day first. For finer control, slide your finger up from the track, then move sideways in 15-minute steps. Drag back to the left edge or tap **Now** to follow the clock again. If the clock catches up to your pin, the guide resumes following it automatically.
+
+Choose **All week** to browse from the beginning of the week. This is the default outside Burn week and for past years.
 
 With **Start time** selected, the list opens at the next start, including events that start exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. Tap a bookmark to save that particular session.
-
-During Burn week, **Now** follows the clock in Black Rock City, even offline. Drag the slider to pin a time, or choose **All week** to go back to the full guide.
 
 ## Exploring past years
 
