@@ -60,7 +60,9 @@
   let cy = $derived(origin.y - view.y * scale)
   let frame: HTMLDivElement
   let temple = $derived(
-    Array.from(entries.values()).find((e) => e.kind === 'art' && e.name === 'The Temple' && e.point),
+    city.templeId
+      ? entries.get(city.templeId)
+      : Array.from(entries.values()).find((e) => e.kind === 'art' && e.name === 'The Temple' && e.point),
   )
   let spacing = $derived([50, 100, 200, 500, 1000, 2000].filter((n) => n * scale < 100).at(-1) ?? 50)
   function recenter() {
@@ -170,6 +172,10 @@
   }
   const hours = Array.from({ length: 17 }, (_, i) => i / 2 + 2)
   const quarters = Array.from({ length: 16 }, (_, i) => i / 2 + 2.25)
+  // The 2026 sound avenues have double-width blocks beyond I Street.
+  function quarterEnd(hour: number) {
+    return city.year === 2026 && (hour === 2.25 || hour === 9.75) ? city.radii[9] : outer
+  }
   let clusters = $derived.by(() => {
     const groups: { x: number; y: number; items: Entry[] }[] = []
     for (const entry of pins) {
@@ -281,7 +287,7 @@
             />
           {/each}
           {#each quarters as h}
-            <path d={'M' + xy(h, city.quarter) + ' L' + xy(h, outer)} />
+            <path d={'M' + xy(h, city.quarter) + ' L' + xy(h, quarterEnd(h))} />
           {/each}
           <path d={'M' + xy(5, outer) + ' L' + xy(4.8, city.outer)} />
           <path
@@ -296,8 +302,8 @@
             <circle cx="0" cy={city.center} r={city.rod} fill="#edd4ae" />
           {/if}
           <circle cx="0" cy={city.center} r={city.year <= 2018 ? 330 : 320} />
-          <circle cx="0" cy={city.center} r="104" fill="#a16b46" />
-          <circle r="280" />
+          <circle cx="0" cy={city.center} r={city.year === 2026 ? 110 : 104} fill="#a16b46" />
+          <circle r={city.year === 2026 ? 200 : 280} />
         </g>
         {#if showLabels}
           <g class="labels" font-size={(small ? 11 : 14) / scale}>
@@ -316,7 +322,14 @@
               >
                 {#each city.radii as r, i}
                   {#if i > 0 && (240 * scale > 12 || (scale > 0.02 && i % 2 === 1))}
-                    <text x={h === 2 ? r : -r} y={-11 / scale} class="letter">{street(i)}</text>
+                    {const clearance = $derived(
+                      city.plazas.some(([hour, distance]) => hour === h && distance === r)
+                        ? plazaRadius(city, r)
+                        : 0,
+                    )}
+                    <text x={h === 2 ? r : -r} y={-11 / scale - clearance} class="letter">
+                      {street(i)}
+                    </text>
                   {/if}
                 {/each}
               </g>
@@ -368,7 +381,7 @@
           The Man
         </span>{/if}
     </div>
-    {#if temple?.point && scale > 0.018}
+    {#if temple?.point && scale > 0.018 && !((showPins || id) && pins.includes(temple))}
       <button
         class="landmark temple"
         style:left={cx + temple.point.x * scale + 'px'}

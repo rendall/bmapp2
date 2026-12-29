@@ -28,6 +28,7 @@ Each column counts camps. Audience columns can overlap.
 | 2023 | 931 | 558 | 3 | 20 |
 | 2024 | 740 | 433 | 4 | 14 |
 | 2025 | 845 | 447 | 3 | 18 |
+| 2026 | 633 | 355 | 4 | 18 |
 
 Of the 1,385 camps in 2025, 23 hosted a kids’ event. A strict majority rule would have found zero camps. These examples explain the threshold choice.
 

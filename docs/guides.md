@@ -6,11 +6,30 @@
 
 `npm run catalog` runs automatically during `npm run build` and `npm run dev`. It reads `../bmapp/data/bm-data-2017.json` or fetches the [pinned BMApp file](https://github.com/rendall/bmapp/blob/d45d4d1d609f8bba7cc1b81bc9d08f8e99e78401/data/bm-data-2017.json). Set `BMAPP_SOURCE` to an alternative copy of that file. Its SHA-256 must match. The importer removes the UTF-8 BOM and accepts both `arts` and `art`.
 
-The supplied [archive script](../scripts/bmapp_history.py) verifies the files for 2015, 2016, 2018, 2019 and 2022–2025. The build reuses `../bmapp-history` or `BMAPP_HISTORY` and checks hashes, counts and years. Keep the raw cache outside the web root. No API key is needed. With local copies and installed dependencies, the build also works offline.
+The [download script](../scripts/bmapp_history.py) verifies the files for 2015, 2016, 2018, 2019 and 2022–2026. The build reuses `../bmapp-history` or `BMAPP_HISTORY` and checks hashes, counts and years. Keep the raw cache outside the web root. No API key is needed. With local copies and installed dependencies, the build also works offline.
+
+## 2026 iBurn snapshot
+
+The [Burning Man JSON archive](https://innovate.burningman.org/dataset/json-archive-2015-2023/) goes through 2025. The 2026 guide uses [iBurn’s APIData bundle at e95f254](https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026/APIData/APIData.bundle). The [Burning Man data terms](https://innovate.burningman.org/terms-of-service-for-burning-man-apis-and-datasets/) apply. If the archive adds 2026, compare IDs, schedules, placements, photos and saved itinerary compatibility before changing the pinned source.
+
+Run `npm run history -- --years 2026` to fetch just this snapshot. Add `--verify-only` to check a populated cache without network access. The script checks each file’s SHA-256 against [issue #64](https://github.com/rendall/bmapp2/issues/64) before saving the original bytes. It stores `camp.json` and `event.json` as `camps.json` and `events.json`.
+
+| Source | Listings | Mapped | Online photo links |
+| --- | ---: | ---: | ---: |
+| art.json | 332 | 315 | 325 |
+| camp.json | 1,184 | 1,179 | 756 |
+| event.json | 3,412 | 3,258 | 0 |
+| Total | 4,928 | 4,752 | 1,081 |
+
+All listings remain searchable. Of 6,565 sessions, two end on the day before they start. BMApp omits those intervals and flags **Puppet Choir** and **Heart of the Sea Beckons**. The other 6,563 sessions run from August 30 through September 6, with explicit Pacific offsets. Of the 3,412 events, 3,173 link to camps and 85 to artworks. The remaining 150 free-text locations and four references to missing venues have no pin.
+
+The [city layout](https://github.com/iBurnApp/iBurn-Data/blob/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026/layouts/layout.json) adds B plazas at 2:00 and 10:00. Paths at 2:15 and 9:45 end at I. The [published street names](https://history.burningman.org/brc-history/event-archives/2026-event-archive/2026-black-rock-city-plan/) confirm Ceiba for C Street. The build projects camp coordinates and 43 restroom outlines onto the same grid, centered at 40.783242, −119.207871 with noon 45° east of north. Art uses clock and distance. A mobile artwork with zero distance stays unpinned.
+
+The separate photo index contains only HTTPS links to `burningman.widen.net`. One camp’s placeholder value, `processing`, is skipped. Events can display a linked venue photo when [online photographs](offline.md) are enabled.
 
 ## Comparing the 2017 editions
 
-`npm run history` separately fetches all 27 official files into `../bmapp-history` for comparison. The official 2017 edition has 3,615 events and 461 active on Wednesday at 2:30 PM. Mixing that edition with the original would change the reference results. The [2017 checks](../CHECKLIST.md#2017-itinerary-and-time-filter) use the original snapshot, which has 3,374 events and 453 active at that time.
+`npm run history` fetches all 27 official files and the three iBurn files into `../bmapp-history` for comparison. The official 2017 edition has 3,615 events and 461 active on Wednesday at 2:30 PM. Mixing that edition with the original would change the reference results. The [2017 checks](../CHECKLIST.md#2017-itinerary-and-time-filter) use the original snapshot, which has 3,374 events and 453 active at that time.
 
 For a smaller build, run `BMAPP_LEGACY_ONLY=1 npm run build` in a fresh checkout. The full browser suite needs multiple years.
 

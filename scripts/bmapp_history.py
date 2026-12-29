@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the nine historical BMApp catalogs without credentials.
+"""Download the Burning Man archive and iBurn 2026 snapshot without credentials.
 
 Run with Python 3.9+ from any directory. The default destination is
 ~/bmapp-history. Use --dest PATH to change it, --years 2017 2025 to select
@@ -9,6 +9,7 @@ and out of source control. The supplied counts and hashes pin this snapshot.
 
 Sources
 https://innovate.burningman.org/dataset/json-archive-2015-2023/
+https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026
 https://innovate.burningman.org/terms-of-service-for-burning-man-apis-and-datasets/
 
 Integration notes
@@ -34,6 +35,13 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 BASE = "https://bm-innovate.s3.amazonaws.com/archive/"
+IBURN = ("https://raw.githubusercontent.com/iBurnApp/iBurn-Data/"
+         "e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026/APIData/APIData.bundle/")
+IBURN_FILES = {
+    "2026/art.json": "art.json",
+    "2026/camps.json": "camp.json",
+    "2026/events.json": "event.json",
+}
 # Relative filename, number of rows, SHA-256 of exact download
 FILES = [
     ("2015/art.json", 273, "20ed85a41ec5ffb21366d35b25052cc801bf9a09aaf02d58e4e60c4d0b318774"),
@@ -63,6 +71,9 @@ FILES = [
     ("2025/art.json", 341, "d98923e84af15716a1a5ed317b3eb24e41b8f192dd8a3590f6d0b21086e6cce1"),
     ("2025/camps.json", 1385, "ad04d12595272efb79ccae61a0a7de2bb954501e18e4da6a7417d52b39bfae74"),
     ("2025/events.json", 4557, "9e50b15e2872a049fd1f49c853ae3f0921b71bf3540aef6e0946a048f68b5578"),
+    ("2026/art.json", 332, "bc9c11f28d8708de68dd8259fe1c74c44b49d4d6b62e36c0a56602def339266e"),
+    ("2026/camps.json", 1184, "afe880414f81f593ed929022342d09b3d98d3d7696a2d59f1b0532937380788f"),
+    ("2026/events.json", 3412, "206e737da5236d069e004c8147a4f961d6ba16af3f9f4c00654f48110f50ff8b"),
 ]
 YEARS = sorted({name.split("/")[0] for name, _, _ in FILES})
 
@@ -78,10 +89,11 @@ def check(data, name, rows, sha):
 
 
 def download(name):
+    base, filename = (IBURN, IBURN_FILES[name]) if name in IBURN_FILES else (BASE, name)
     for attempt in range(3):
         try:
-            with urlopen(BASE + name, timeout=60) as response:
-                if response.status != 200 or not response.geturl().startswith(BASE):
+            with urlopen(base + filename, timeout=60) as response:
+                if response.status != 200 or not response.geturl().startswith(base):
                     raise ValueError("Unexpected response from archive")
                 return response.read(16 * 1024 * 1024)
         except (URLError, TimeoutError, ConnectionError) as error:

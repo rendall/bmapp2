@@ -66,6 +66,26 @@ const plans: Record<number, [number, number, number, number[], string]> = {
     [2500, 2940, 3220, 3500, 3780, 4060, 4540, 4825, 5100, 5380, 5560, 5755],
     'Atwood|Bradbury|Cherryh|Dick|Ellison|Farmer|Gibson|Herbert|Ishiguro|Jemisin|Kilgore',
   ],
+  2026: [
+    8287,
+    2999,
+    0,
+    [2500, 2935, 3215, 3495, 3775, 4060, 4545, 4825, 5105, 5385, 5565, 5755],
+    'Ararat|Bodhi|Ceiba|Delphi|Eternal|Fulcrum|Great Oak|Heiau|Iroko|Jiba|Kundalini',
+  ],
+}
+
+// 2026 camp coordinates distinguish neighbors at the same intersection.
+// Match import_toilets.py's projection about this year's Golden Spike.
+export function campLocation2026(lat?: number, lon?: number) {
+  if (lat == null || lon == null) return
+  const radians = Math.PI / 180
+  const feetPerDegree = (6371000 / 0.3048) * radians
+  const east = (lon + 119.207871) * feetPerDegree * Math.cos(40.783242 * radians)
+  const north = (lat - 40.783242) * feetPerDegree
+  if (Math.hypot(east, north) > plans[2026][0]) return
+  // The city's 12 o'clock axis is 45 degrees east of north.
+  return { x: Math.round((east - north) / Math.SQRT2), y: Math.round((-east - north) / Math.SQRT2) }
 }
 
 export const years = Object.keys(plans).map(Number)
@@ -81,9 +101,11 @@ export function cityFor(year: number): City {
     [6, year === 2017 ? 4680 : radii[year === 2015 ? 11 : year >= 2022 ? 7 : 9]],
   ]
   if (year >= 2019) plazas.push([4.5, radii[2]], [7.5, radii[2]])
+  if (year === 2026) plazas.push([2, radii[2]], [10, radii[2]])
   if (year === 2017) plazas.push([12, radii[2]])
   return {
     year,
+    templeId: year === 2026 ? 'a2IVI000002a6SL2AY' : undefined, // Temple of the Moon
     toilets: facilities[String(year) as keyof typeof facilities] ?? [],
     outer,
     center,

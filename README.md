@@ -18,7 +18,7 @@ The map, schedules, descriptions and itinerary can work offline. Photos and feed
 
 ## Exploring past years
 
-Tap the year to choose from nine guides covering 2015–2019 and 2022–2025. Download any year you want to explore. Each has its own map, camps, art and events.
+BMApp opens the newest guide on first launch. The 2026 guide includes 1,184 camps, 332 artworks and 3,412 events. Tap the year to choose from ten guides covering 2015–2019 and 2022–2026. Each has its own map and itinerary.
 
 Looking for a camp from back home? Try searching for **Helsinki** under **Camps** in the 2019 guide to find Steam of Life.
 
@@ -34,7 +34,7 @@ BMApp does not upload, share nor even covet your data and never will for all ete
 
 When an event has a linked camp or artwork with a photo, you’ll see a thumbnail beside the venue name. Expand the details panel to see the larger photo under the event title, labeled **Host camp** or **Artwork**.
 
-With photos on, the image host receives your IP address and the address of the photo you view. All 2025 photos come from `burningman.widen.net`. Older guides also use `embed.widencdn.net` and a few other hosts. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
+With photos on, the image host receives your IP address and the address of the photo you view. All 2025 and 2026 photos come from `burningman.widen.net`. Older guides also use `embed.widencdn.net` and a few other hosts. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
 
 Messaging apps can fetch a camp or artwork photo to preview a shared link even when photos are off in BMApp. Opening the link keeps your own photo setting.
 
@@ -64,7 +64,7 @@ Found a missing camp, a confusing control or a bug? [Send feedback](https://bmap
 
 ## Sources
 
-The 2017 guide uses the [original BMApp data](https://github.com/rendall/bmapp/blob/d45d4d1d609f8bba7cc1b81bc9d08f8e99e78401/data/bm-data-2017.json). The other guides use the [Burning Man dataset archive](https://innovate.burningman.org/dataset/json-archive-2015-2023/). BMApp also uses [iBurn’s map data](https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data) under the [iBurn-Data license](docs/iBurn-Data-LICENSE.txt).
+The 2026 guide uses the [iBurn snapshot](https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026). See the [2026 guide notes](docs/guides.md#2026-iburn-snapshot) for coverage and map details. The 2017 guide uses the [original BMApp data](https://github.com/rendall/bmapp/blob/d45d4d1d609f8bba7cc1b81bc9d08f8e99e78401/data/bm-data-2017.json). The other guides use the [Burning Man dataset archive](https://innovate.burningman.org/dataset/json-archive-2015-2023/). BMApp also uses [iBurn’s map data](https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data) under the [iBurn-Data license](docs/iBurn-Data-LICENSE.txt).
 
 ## License
 

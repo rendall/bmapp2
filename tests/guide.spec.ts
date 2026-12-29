@@ -200,13 +200,13 @@ test('switch years offline and retain separate maps and bookmarks across removal
     const old = await rings.getAttribute('d')
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
     await ready(page).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Download 2025' }).click()
-    await expect(page.getByText('6,195 results')).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Download 2026' }).click()
+    await expect(page.getByText('4,928 results')).toBeVisible()
     expect(await rings.getAttribute('d')).not.toBe(old)
     await page.getByRole('button', { name: /^Saved/ }).click()
     await expect(page.getByText('No saved items yet')).toBeVisible()
     await page.reload()
-    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
     await ready(page).click()
     await page.getByRole('button', { name: 'Remove 2017' }).click()
     await page.getByRole('button', { name: 'Remove guide' }).click()
@@ -219,7 +219,7 @@ test('switch years offline and retain separate maps and bookmarks across removal
     await context.setOffline(true)
     await ready(page).click()
     await page.getByRole('button', { name: 'Open', exact: true }).click()
-    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(page.getByText('4,928 results')).toBeVisible()
     await expect(rings).not.toHaveAttribute('d', old!)
     await ready(page).click()
     await page.getByRole('button', { name: 'Open', exact: true }).click()
@@ -501,7 +501,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
     await expect(ready(page)).toBeVisible()
     await expect(page.locator('.itinerary').getByText('Picklebackers')).toBeVisible()
     await ready(page).click()
-    await expect(page.getByRole('button', { name: 'Update 2025' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Update 2026' })).toBeVisible()
   } finally {
     await context.close()
     await site.stop()
@@ -594,10 +594,10 @@ test('first launch uses the newest year and chronological results, with Discover
   try {
     await page.goto(site.origin)
     await expect(ready(page)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
-    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
+    await expect(page.getByText('4,928 results')).toBeVisible()
     await expect(page.getByLabel('Sort results')).toHaveValue('time')
-    const guide = JSON.parse(readFileSync('dist/data/2025.json', 'utf8'))
+    const guide = JSON.parse(readFileSync('dist/data/2026.json', 'utf8'))
     const starts = new Map<string, number>(
       guide.entries.map((e: { id: string; times?: { start: number }[] }) => [
         e.id,
@@ -623,9 +623,65 @@ test('first launch uses the newest year and chronological results, with Discover
   }
 })
 
+test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async ({ page, context }) => {
+  const site = await serve()
+  const event = 'Blend Your Own Pedal-Powered Drinks'
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const photoRequests: string[] = []
+  page.on('request', (r) => {
+    if (/\/data\/photos\/|widen\.net/.test(r.url())) photoRequests.push(r.url())
+  })
+  try {
+    // A direct link installs only the requested guide. Launch normally with 2025 on disk.
+    await page.goto(site.origin + '/#/explore/2025/a1XVI000009sqKb2AI')
+    await expect(ready(page)).toBeVisible()
+    await button('Save Disorient').click()
+    await expect(button('Unsave Disorient')).toBeVisible()
+    await page.goto(site.origin + '/?returning')
+    await expect(button('Black Rock City 2026, manage years')).toBeVisible()
+    await expect(page.getByText('4,928 results')).toBeVisible()
+    expect(site.state.count).toBe(2)
+    await expect(page.locator('.streets rect')).toHaveCount(43)
+    await expect(page.locator('.roads circle[r="100"]')).toHaveCount(11)
+    await button('The Temple').click()
+    await expect(page.getByRole('heading', { name: 'Temple of the Moon' })).toBeVisible()
+    await button('Close details').click()
+    await expect(ready(page)).toBeVisible()
+    await site.stop()
+    await context.setOffline(true)
+    expect((await page.reload())?.fromServiceWorker()).toBe(true)
+    await expect(ready(page)).toBeVisible()
+    await button('Explore by time').click()
+    await button('Friday, Sep 4').click()
+    const slider = page.getByRole('slider', { name: 'Playa time' })
+    for (let i = 0; i < 4; i++) await slider.press('ArrowRight')
+    await expect(slider).toHaveAttribute('aria-valuetext', '1:00 PM')
+    await button('Explore by time').click()
+    await search(page).fill('pedal-powered drinks')
+    await expect(page.getByRole('list', { name: 'Starting now' }).getByText(event)).toBeVisible()
+    await button('Map: ' + event).click()
+    await expect(page.locator('.detail-intro .link-row')).toContainText('Norms Garage')
+    await page.getByRole('button', { name: /^Save Friday, Sep 4/ }).click()
+    await expect(page.getByRole('button', { name: /^Unsave Friday, Sep 4/ })).toBeVisible()
+    await page.getByRole('button', { name: /^Saved/ }).click()
+    await page.reload()
+    const plan = page.locator('.itinerary')
+    await expect(plan.getByText(event, { exact: true })).toBeVisible()
+    await expect(plan.getByText('Friday, Sep 4')).toBeVisible()
+    await expect(plan.getByText(/Monday, Aug 31|Tuesday, Sep 1/)).toHaveCount(0)
+    await ready(page).click()
+    await button('Open').click()
+    await page.getByRole('button', { name: /^Saved/ }).click()
+    await expect(plan.getByText('Disorient', { exact: true })).toBeVisible()
+    expect(photoRequests).toEqual([])
+  } finally {
+    await site.stop()
+  }
+})
+
 function publishGuide(site: Awaited<ReturnType<typeof serve>>, year: number, revision = false) {
   // A new release in the network index only, without an app update.
-  const next = JSON.parse(readFileSync('dist/data/2025.json', 'utf8'))
+  const next = JSON.parse(readFileSync('dist/data/2026.json', 'utf8'))
   next.year = next.city.year = year
   const bytes = Buffer.from(JSON.stringify(next) + (revision ? '\n' : ''))
   const url = '/data/' + year + '.json'
@@ -666,7 +722,7 @@ test('automatically save a new guide on reconnect and remember later manual choi
   }
   try {
     await page.goto(site.origin)
-    await year(2025)
+    await year(2026)
     await ready(page).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
     await year(2017)
@@ -744,11 +800,11 @@ test('a failed automatic save leaves the previous year open and retries on launc
     })
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page.getByRole('button', { name: /Downloading 2027/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
     release()
     await page.getByRole('button', { name: /2027 isn’t saved/ }).click()
     await expect(page.getByRole('alert')).toContainText('Storage is full')
-    await expect(page.getByRole('alert')).toContainText('2025 is still ready offline')
+    await expect(page.getByRole('alert')).toContainText('2026 is still ready offline')
     await page.reload()
     await expect(page.getByRole('button', { name: /Black Rock City 2027/ })).toBeVisible()
     await expect(ready(page)).toBeVisible()
@@ -780,8 +836,8 @@ test('old deferred offers are not successful downloads and shared links stay on 
     await expect(ready(page)).toBeVisible()
     expect(site.state.count).toBe(1)
     await page.goto(site.origin)
-    await expect(page.getByText('6,195 results')).toBeVisible()
-    await expect(page.getByRole('button', { name: /Black Rock City 2025/ })).toBeVisible()
+    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
     expect(site.state.count).toBe(2)
   } finally {
     await site.stop()
@@ -879,7 +935,7 @@ for (const phone of [false, true]) {
         await expect(page.getByRole('heading', { name: 'My itinerary' })).toBeVisible()
         await button('Explore').click()
         await expect(search(page)).toHaveValue('food')
-        await expect(button('Black Rock City 2025, manage years')).toBeVisible()
+        await expect(button('Black Rock City 2026, manage years')).toBeVisible()
       } finally {
         await context.close()
         await site.stop()

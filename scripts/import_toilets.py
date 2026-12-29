@@ -51,6 +51,6 @@ def markers(root, year):
 
 
 if __name__ == "__main__":
-    years = (2015, 2016, 2017, 2018, 2019, 2022, 2023, 2024, 2025)
+    years = (2015, 2016, 2017, 2018, 2019, 2022, 2023, 2024, 2025, 2026)
     data = {year: markers(Path(sys.argv[1]), year) for year in years}
     Path("scripts/toilets.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")

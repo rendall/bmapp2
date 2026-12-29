@@ -1,6 +1,6 @@
 # Offline use and updates
 
-Use the [production preview](../README.md#running-locally) for local testing. Keep the same origin and browser profile between sessions. The 2025 guide is about 2.85 MB uncompressed. Older guides download on demand.
+Use the [production preview](../README.md#running-locally) for local testing. Keep the same origin and browser profile between sessions. The [2026 guide](guides.md#2026-iburn-snapshot) is about 2.15 MB uncompressed, including the map. Older guides download on demand.
 
 ## Offline storage and updates
 
