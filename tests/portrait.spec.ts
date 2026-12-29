@@ -131,8 +131,9 @@ test('drag cancellation, mouse, keys, rotation and the map shortcut respect the 
     await page.getByRole('button', { name: 'Explore by time' }).tap()
     const picker = page.locator('.timebar.expanded')
     await expect(picker).toBeInViewport({ ratio: 1 })
-    expect((await picker.boundingBox())!.height).toBeLessThan(240)
-    await page.getByRole('button', { name: 'Tuesday, Aug 26' }).tap()
+    expect((await picker.boundingBox())!.height).toBeLessThan(100)
+    await page.locator('.time-track').tap()
+    await expect(page.getByRole('slider', { name: 'Playa time' })).not.toHaveValue('0')
     await page.getByRole('button', { name: 'Collapse time controls' }).tap()
     await expect.poll(() => share(page)).toBeCloseTo(0.79, 2)
   } finally {

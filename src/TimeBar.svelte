@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Clock3, CalendarDays, ChevronDown, X, ChevronLeft, ChevronRight } from '@lucide/svelte'
+  import { Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
   import { day, quarter, clock, weekday, shortDate, fullDay } from './lib/catalog.ts'
   import { relativeTime } from './lib/schedule.ts'
   let {
@@ -21,9 +21,6 @@
     quick?: boolean
     change: (n: number | null, follow?: boolean) => void
   } = $props()
-  const days = $derived(
-    Array.from({ length: Math.round((lastDay - firstDay) / day) + 1 }, (_, i) => firstDay + i * day),
-  )
   const last = $derived(lastDay + day - quarter)
   let show = $state(false)
   let preview = $state<number>()
@@ -33,16 +30,10 @@
   const relative = $derived(
     selected !== null && duringBurn ? relativeTime(selected, minute, firstDay) : '',
   )
-  const index = $derived(selected === null ? -1 : Math.floor((selected - firstDay) / day))
   const value = $derived(selected ?? firstDay)
   const steps = $derived((last - firstDay) / quarter)
   const step = $derived(Math.min(steps, Math.round((value - firstDay) / quarter)))
   const scrubbing = $derived(quick && at !== null && !show)
-  function choose(d: number) {
-    show = true
-    change(d + (at === null ? day / 2 : (step * quarter) % day))
-  }
-
   // The track spans hundreds of quarter-hours on a phone. Without lifting
   // a finger, drag above the track to move one quarter-hour per 8 pixels.
   let input = $state<HTMLInputElement>()
@@ -83,53 +74,20 @@
 </script>
 
 <div class={['timebar', { expanded: show, scrubbing, timed: selected !== null }]}>
-  <div class="dates">
-    <button
-      class="when"
-      aria-expanded={show}
-      aria-label="Explore by time"
-      onclick={() => (show = !show)}
-    >
-      <CalendarDays size={21} /><span>
-        <b>{selected === null ? 'All week' : following && !show ? 'Now' : shortDate(selected)}</b>
-        <small>
-          {#if selected === null}
-            {shortDate(firstDay) + ' – ' + shortDate(lastDay)}
-          {:else if preview !== undefined && show}
-            {fine ? '15-minute steps' : 'Slide up to fine-tune'}
-          {:else if show}
-            Black Rock City
-          {:else}
-            {clock(selected)}
-          {/if}
-        </small>
-      </span><ChevronDown size={16} />
-    </button>
-    <div class="days">
-      {#each days as d, i}
-        <button aria-pressed={i === index} aria-label={fullDay(d)} onclick={() => choose(d)}>
-          <small>{weekday(d)}</small><b>{shortDate(d).split(' ')[1]}</b>
-        </button>
-      {/each}
-    </div>
-    {#if show}<button
-        class="icon hide-time"
-        onclick={() => (show = false)}
-        aria-label="Collapse time controls"
-      >
-        <X size={18} />
-      </button>{/if}
-  </div>
-  {#if show || scrubbing}
+  {#if show}
     <div class="time-options">
-      <div>
-        <Clock3 size={16} />
-        <div class="time-label">
-          <strong>
-            {selected === null ? 'Explore by time' : weekday(selected) + ' · ' + clock(selected)}
-          </strong>
-          <small>{following ? 'Live · Playa time' : relative || 'Playa time'}</small>
-        </div>
+      <Clock3 size={16} />
+      <div class="time-label">
+        <strong>
+          {selected === null
+            ? shortDate(firstDay) + ' – ' + shortDate(lastDay)
+            : weekday(selected) + ', ' + shortDate(selected) + ' · ' + clock(selected)}
+        </strong>
+        {#if relative && !following}<small>{relative}</small>{/if}
+      </div>
+      {#if preview !== undefined}
+        <small class="time-hint">{fine ? '15-minute steps' : 'Slide up to fine-tune'}</small>
+      {:else}
         {#if duringBurn}
           <button aria-pressed={following} onclick={() => change(minute, true)}>Now</button>
         {/if}
@@ -141,48 +99,44 @@
         >
           All week
         </button>
-      </div>
-      <div class="time-row">
-        <button
-          class="icon"
-          disabled={value <= firstDay}
-          aria-label="15 minutes earlier"
-          onclick={() => change(firstDay + (Math.ceil((value - firstDay) / quarter) - 1) * quarter)}
-        >
-          <ChevronLeft size={20} />
-        </button>
-        <!-- Handle pointer gestures on the track so the native thumb doesn't jump
-             to the raw touch position while fine-tuning. The range keeps keyboard and screen reader support. -->
-        <span
-          class="time-track"
-          role="presentation"
-          onpointerdown={begin}
-          onpointermove={move}
-          onpointerup={finish}
-          onpointercancel={finish}
-          onlostpointercapture={finish}
-        >
-          <input
-            bind:this={input}
-            type="range"
-            min="0"
-            max={steps}
-            step="1"
-            value={step}
-            aria-label="Playa time"
-            aria-valuetext={fullDay(value) + ', ' + clock(value)}
-            oninput={(e) => change(firstDay + e.currentTarget.valueAsNumber * quarter)}
-          />
-        </span>
-        <button
-          class="icon"
-          disabled={value >= last}
-          aria-label="15 minutes later"
-          onclick={() => change(firstDay + (Math.floor((value - firstDay) / quarter) + 1) * quarter)}
-        >
-          <ChevronRight size={20} />
-        </button>
-      </div>
+      {/if}
+      <button class="icon" onclick={() => (show = false)} aria-label="Collapse time controls">
+        <X size={18} />
+      </button>
     </div>
+  {:else}
+    <button class="when" aria-label="Explore by time" onclick={() => (show = true)}>
+      <CalendarDays size={21} /><span>
+        <b>{selected === null ? 'All week' : following ? 'Now' : shortDate(selected)}</b>
+        <small>
+          {selected === null ? shortDate(firstDay) + ' – ' + shortDate(lastDay) : clock(selected)}
+        </small>
+      </span><ChevronDown size={16} />
+    </button>
+  {/if}
+  {#if show || scrubbing}
+    <!-- Handle pointer gestures on the track so the native thumb doesn't jump
+             to the raw touch position while fine-tuning. The range keeps keyboard and screen reader support. -->
+    <span
+      class="time-track"
+      role="presentation"
+      onpointerdown={begin}
+      onpointermove={move}
+      onpointerup={finish}
+      onpointercancel={finish}
+      onlostpointercapture={finish}
+    >
+      <input
+        bind:this={input}
+        type="range"
+        min="0"
+        max={steps}
+        step="1"
+        value={step}
+        aria-label="Playa time"
+        aria-valuetext={fullDay(value) + ', ' + clock(value)}
+        oninput={(e) => change(firstDay + e.currentTarget.valueAsNumber * quarter)}
+      />
+    </span>
   {/if}
 </div>
