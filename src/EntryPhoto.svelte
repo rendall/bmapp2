@@ -59,7 +59,7 @@
 <style>
   img:not([hidden]) {
     display: block;
-    margin: 20px auto 0;
+    margin: 12px auto;
     max-width: 100%;
     max-height: min(42dvh, 360px);
     border-radius: 12px;

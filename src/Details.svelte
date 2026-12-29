@@ -36,6 +36,7 @@
   let pane: HTMLElement
   onMount(() => pane.focus({ preventScroll: true }))
   let venue = $derived(entry?.venue ? entries.get(entry.venue) : undefined)
+  const photoSource = $derived(entry?.kind === 'event' ? venue : entry)
   let events = $derived(
     Array.from(entries.values())
       .filter((e) => e.venue === entry?.id && entry)
@@ -49,6 +50,10 @@
       : events,
   )
 </script>
+
+{#snippet description()}
+  {#if entry?.description}<p class="description">{entry.description}</p>{/if}
+{/snippet}
 
 {#snippet favorite(e: Entry, t?: Slot)}
   {const checked = $derived(saved.has(bookmarkId(e.id, t?.start)))}
@@ -71,7 +76,29 @@
     {const Icon = $derived(kinds[entry.kind].icon)}
     <div class="detail-body">
       <div class="detail-kind {entry.kind}"><Icon size={20} />{entry.category}</div>
-      <h1>{entry.name}</h1>
+      <div class="detail-intro">
+        <h1>{entry.name}</h1>
+        {#if photoFor && photoSource}
+          {#await photoFor(photoSource) then url}
+            {#if url && venue}
+              <figure>
+                <EntryPhoto {url} name={venue.name} />
+                <figcaption>{venue.kind === 'art' ? 'Artwork' : 'Host camp'} · {venue.name}</figcaption>
+              </figure>
+            {:else if url}
+              <EntryPhoto {url} name={entry.name} />
+            {/if}
+          {/await}
+        {/if}
+        {#if entry.kind !== 'art'}{@render description()}{/if}
+        {#if venue}
+          <button class="link-row" onclick={() => open(venue!)}>
+            <MapPin size={20} /><span>
+              <strong>{venue.name}</strong>{entry.address || 'Location not listed'}
+            </span><ChevronRight size={18} />
+          </button>
+        {/if}
+      </div>
       {#if program}
         <div class="program">
           {#if program.tags.length}
@@ -92,13 +119,7 @@
       {/if}
       {#if entry.artist}<p>By {entry.artist}</p>{/if}
       {#if entry.hometown}<p>{entry.hometown}</p>{/if}
-      {#if venue}
-        <button class="link-row" onclick={() => open(venue!)}>
-          <MapPin size={20} /><span>
-            <strong>{venue.name}</strong>{entry.address || 'Location not listed'}
-          </span><ChevronRight size={18} />
-        </button>
-      {:else}
+      {#if !venue}
         <div class="address"><MapPin size={19} />{entry.address || 'Location not listed'}</div>
       {/if}
       {#if !entry.point && entry.address}<p class="fine">
@@ -122,12 +143,7 @@
         {@render favorite(entry)}
       {/if}
       {#if entry.note}<p class="fine">{entry.note}</p>{/if}
-      {#if photoFor && entry.kind !== 'event'}
-        {#await photoFor(entry) then url}
-          {#if url}<EntryPhoto {url} name={entry.name} />{/if}
-        {/await}
-      {/if}
-      {#if entry.description}<p class="description">{entry.description}</p>{/if}
+      {#if entry.kind === 'art'}{@render description()}{/if}
       {#if events.length}
         <h3><Clock3 size={18} />Events here ({schedule.length})</h3>
         {#if schedule.length < events.length}

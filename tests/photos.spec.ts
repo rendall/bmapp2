@@ -121,18 +121,20 @@ test('online detail photos never enter the offline library, including saved entr
     await page.getByRole('searchbox').fill('Temple of the Deep')
     await expect(page.locator('#row-' + temple)).toBeVisible()
     await expect(page.locator('.pin').first()).toBeVisible()
-    await open('6Fzgz5paNv8ZbedcCQRw')
-    await expect(page.getByRole('heading', { name: 'Meowiokie' })).toBeVisible()
+    // A free-text location has no venue to look up.
+    await open('3uEefd6vnUPyXTd9L6fE')
+    await expect(page.getByRole('heading', { name: 'Pizza Hunt' })).toBeVisible()
     expect(lookups).toEqual([])
     expect(requests).toEqual([])
     await open(temple)
-    await expect(picture).toBeVisible()
+    await expect(page.locator('.details h1 + img')).toBeVisible()
     await expect(picture).toHaveAttribute('alt', 'Temple of the Deep')
     await expect(picture).toHaveAttribute('src', index[temple])
     expect(requests).toEqual([index[temple]])
     await open(halloween)
     await expect(picture).toHaveAttribute('alt', 'Halloween Camp')
     await expect(picture).toBeVisible()
+    await expect(page.locator('.details h1 + img + .description')).toBeVisible()
     expect(requests).toEqual([index[temple], index[halloween]])
     expect(lookups).toHaveLength(1)
     await page.locator('.details').getByRole('button', { name: 'Save Halloween Camp' }).click()
@@ -146,6 +148,7 @@ test('online detail photos never enter the offline library, including saved entr
     expect(keys.every((url) => url.startsWith(site.origin + '/') && !url.includes('/data/'))).toBe(true)
     await context.setOffline(true)
     await expect(picture).toHaveCount(0)
+    await expect(page.locator('.details h1 + .description')).toBeVisible()
     await page.reload()
     await expect(ready).toBeVisible()
     await expect(
@@ -173,6 +176,83 @@ test('online detail photos never enter the offline library, including saved entr
     await expect(picture).toBeVisible()
     expect(requests.at(-1)).toBe(photos(2015)[papillon])
     expect(errors).toEqual([])
+  } finally {
+    await site.stop()
+  }
+})
+
+test('one venue photo follows an event between the venue button and expanded details', async ({
+  page,
+  context,
+}) => {
+  const site = await serve({ photos: true })
+  const requests: string[] = []
+  await context.route(/^https:/, async (route) => {
+    requests.push(route.request().url())
+    await route.fulfill({ contentType: 'image/png', body: image })
+  })
+  const details = page.locator('.details')
+  const photo = details.locator('img')
+  const caption = details.locator('figcaption')
+  const venue = details.locator('.link-row').first()
+  const grip = page.locator('.grip button')
+  const open = async (id: string, year = 2025) => {
+    await page.goto(site.origin + '/#/explore/' + year + '/' + id)
+    await page.locator('.status.ready').waitFor()
+  }
+  try {
+    await page.setViewportSize({ width: 412, height: 915 })
+    await open('XnKVHSDq2bWtK3zibXph')
+    await expect(venue).toContainText('Temple of the Deep')
+    await expect(photo).toHaveCount(0)
+    expect(requests).toEqual([])
+    await setPhotos(page, true)
+    await expect(photo).toBeVisible()
+    await expect(photo).toHaveAttribute('alt', 'Temple of the Deep')
+    await expect(caption).toBeHidden()
+    const thumb = (await photo.boundingBox())!
+    const row = (await venue.boundingBox())!
+    expect(thumb.y).toBeGreaterThan(row.y)
+    expect(thumb.y + thumb.height).toBeLessThan(row.y + row.height)
+    await expect(details.locator('.slot')).toBeInViewport({ ratio: 1 })
+
+    await grip.click()
+    await expect(caption).toBeVisible()
+    await expect(caption).toHaveText('Artwork · Temple of the Deep')
+    const full = (await photo.boundingBox())!
+    expect(full.width).toBeGreaterThan(thumb.width)
+    expect(full.y + full.height).toBeLessThan((await details.locator('.description').boundingBox())!.y)
+    await grip.click()
+    await expect(caption).toBeHidden()
+    await page.setViewportSize({ width: 667, height: 375 })
+    await expect(photo).toHaveCSS('height', '53px')
+    expect(requests).toEqual([photos(2025)[temple]])
+    // The entire thumbnail is a target for opening the venue.
+    const rotated = (await photo.boundingBox())!
+    await page.mouse.click(rotated.x + rotated.width / 2, rotated.y + rotated.height / 2)
+    await expect(details.locator('h1')).toHaveText('Temple of the Deep')
+
+    await open('4c8Eto62mkwK49H4T466')
+    await grip.click()
+    await expect(caption).toBeVisible()
+    await expect(caption).toHaveText('Host camp · Vines Without Borders')
+    await expect(photo).toHaveAttribute('src', photos(2025).a1XVI000009Yp9x2AC)
+    await context.setOffline(true)
+    await expect(photo).toHaveCount(0)
+    await expect(caption).toHaveCount(0)
+    await expect(venue).toContainText('Vines Without Borders')
+    await expect(details.locator('.slot')).toHaveCount(3)
+    await context.setOffline(false)
+    await expect(caption).toBeVisible()
+    await open('78ZvNxSeeZQbaeHuughD')
+    await expect(venue).toContainText('HeeBeeGeeBee Healers')
+    await expect(photo).toHaveCount(0)
+    await expect(venue.locator('svg').first()).toBeVisible()
+    await open('6CNzGAz4vS6xsoU8Aqwb', 2017)
+    await expect(photo).toHaveAttribute('alt', 'The Pier')
+    await expect(photo).toHaveAttribute('src', photos(2017).a2I0V000001IWEnUAO)
+    await setPhotos(page, false)
+    await expect(caption).toHaveCount(0)
   } finally {
     await site.stop()
   }
