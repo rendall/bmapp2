@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CardVisit, MapView } from './lib/cardHistory.ts'
   import { Plus, Minus, LocateFixed, Layers, X, Check } from '@lucide/svelte'
   import type { City, Entry, Point } from './lib/catalog.ts'
   import { polar, street, plazaRadius } from './lib/geometry.ts'
@@ -17,6 +18,7 @@
     open,
     highlight,
     id,
+    visit,
     entries,
   }: {
     city: City
@@ -27,6 +29,7 @@
     open: (e: Entry) => void
     highlight: (id: string) => void
     id?: string
+    visit?: CardVisit
     entries: Map<string, Entry>
   } = $props()
   let width = $state(0),
@@ -53,7 +56,6 @@
     x: width / 2,
     y: midline - outer * 0.25 * base,
   })
-  type View = { x: number; y: number; zoom: number }
   const home = { x: 0, y: 0, zoom: 1 }
   let main = $state({ ...home })
   let detail = $state({ ...home })
@@ -77,12 +79,13 @@
   $effect(() => {
     resetGesture()
     if (id) {
-      recenter()
+      if (visit?.initial.map) detail = visit.initial.map
+      else recenter()
       showLayers = false
-    }
+    } else if (visit?.initial.map) main = visit.initial.map
     group = []
   })
-  function update(v: View) {
+  function update(v: MapView) {
     // A user may mark open playa beyond the edge of the city plan.
     const limit = marked
       ? Math.max(
@@ -95,6 +98,7 @@
     v.y = Math.max(-limit, Math.min(limit, v.y))
     if (id) detail = v
     else main = v
+    visit?.update({ map: v })
     group = []
   }
   function zoom(factor: number, x = origin.x, y = origin.y) {
@@ -249,8 +253,10 @@
       update({ x: view.x + (dir[0] * 50) / scale, y: view.y + (dir[1] * 50) / scale, zoom: view.zoom })
     else if (e.key === '+' || e.key === '=') zoom(1.35)
     else if (e.key === '-') zoom(1 / 1.35)
-    else if (e.key === 'Home') recenter()
-    else if (e.key === 'Enter') propose(mapPoint({ x: width / 2, y: height / 2 }))
+    else if (e.key === 'Home') {
+      recenter()
+      visit?.update({ map: undefined })
+    } else if (e.key === 'Enter') propose(mapPoint({ x: width / 2, y: height / 2 }))
     else return
     e.preventDefault()
   }

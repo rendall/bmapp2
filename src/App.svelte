@@ -16,6 +16,7 @@
     HardDrive,
     Info,
   } from '@lucide/svelte'
+  import { CardVisit, type CardPosition } from './lib/cardHistory.ts'
   import { AppUpdates } from './lib/updates.svelte.ts'
   import { PhotoPreference } from './lib/photoPreference.svelte.ts'
   import About from './About.svelte'
@@ -89,8 +90,11 @@
   let manager: HTMLDialogElement
   let confirmDelete = $state<number>()
   let route = $state(location.hash)
+  let visit = $state.raw<CardVisit>()
+  let closing = false
   let itinerary = $derived(route.startsWith('#/saved'))
-  let id = $derived(route.match(/^#\/(?:saved|explore)\/(\d{4})\/([^/]+)/)?.[2])
+  const cardId = (hash: string) => hash.match(/^#\/(?:saved|explore)\/\d{4}\/([^/]+)/)?.[1]
+  let id = $derived(cardId(route))
   const yearFromRoute = () => Number(location.hash.split('/')[2])
   const ready = $derived(Boolean(data && offlineReady))
   let current = $derived(data?.year ?? selected)
@@ -183,27 +187,51 @@
     messageTimer = setTimeout(() => (notice = ''), 3200)
   }
 
-  function navigate(plan: boolean, entry?: Entry, replace = false) {
+  function readRoute() {
+    route = location.hash
+    visit = new CardVisit(current)
+  }
+
+  function navigate(
+    plan: boolean,
+    { entry, card, replace }: { entry?: Entry; card?: CardPosition; replace?: boolean } = {},
+  ) {
+    visit?.flush()
+    visit?.leave()
     const path =
       '#/' +
       (plan ? 'saved' : 'explore') +
       '/' +
       current +
       (entry ? '/' + encodeURIComponent(entry.id) : '')
-    const state = { depth: entry ? (history.state?.depth ?? 0) + 1 : 0 }
+    const state = { depth: entry ? (history.state?.depth ?? 0) + 1 : 0, year: current, card }
     if (replace) history.replaceState(state, '', path)
     else history.pushState(state, '', path)
-    route = location.hash
+    readRoute()
   }
   function back() {
+    visit?.flush()
     if (history.state?.depth) history.back()
-    else navigate(itinerary, undefined, true)
+    else navigate(itinerary, { replace: true })
+  }
+  function closeDetails() {
+    const depth = history.state?.depth
+    if (!depth) return navigate(itinerary, { replace: true })
+    visit?.flush()
+    closing = true
+    history.go(-depth)
   }
   function routeChanged() {
+    visit?.leave()
+    if (closing) {
+      closing = false
+      // A shared link can be the bottom card, with no results entry below it.
+      if (cardId(location.hash)) return navigate(itinerary, { replace: true })
+    }
     const year = yearFromRoute()
     if (year && year !== current && years.some((e) => e.year === year))
       void load(year, { keepRoute: true })
-    else route = location.hash
+    else readRoute()
   }
 
   $effect(() => {
@@ -293,8 +321,8 @@
       controlsHidden = false
       data = result.data
       needsUpdate = result.sha !== edition.sha
-      if (keepRoute) route = location.hash
-      else navigate(false, undefined, true)
+      if (keepRoute) readRoute()
+      else navigate(false, { replace: true })
       manager.close()
       if (fresh || automatic) justDownloaded = true
       if (fresh) void navigator.storage?.persist?.().catch(() => {})
@@ -324,6 +352,8 @@
         await selectYear(db, 0)
         saved = new Map()
         needsUpdate = false
+        visit?.leave()
+        visit = undefined
         history.replaceState({}, '', '/')
         route = ''
         if (available.length) await load(available.at(-1)!)
@@ -358,6 +388,7 @@
 
 <svelte:window
   onpopstate={routeChanged}
+  onpagehide={() => visit?.flush()}
   onstorage={() => photos.refresh()}
   onpageshow={() => photos.refresh()}
   ononline={() => {
@@ -369,7 +400,8 @@
 />
 <svelte:document
   onvisibilitychange={() => {
-    if (!document.hidden) void resume()
+    if (document.hidden) visit?.flush()
+    else void resume()
   }}
 />
 {#snippet header(toolbar?: Snippet)}
@@ -481,9 +513,10 @@
       {save}
       {itinerary}
       {id}
+      {visit}
       {back}
-      close={() => navigate(itinerary, undefined, true)}
-      open={(entry) => navigate(itinerary, entry)}
+      close={closeDetails}
+      open={(entry, card) => navigate(itinerary, { entry, card })}
       explore={() => navigate(false)}
     />
   {/key}
