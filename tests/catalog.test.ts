@@ -2,7 +2,7 @@ import { editions, openingYear } from '../src/lib/editions.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { localTime, normalize, photoIndex, type Raw } from '../scripts/normalize.ts'
-import { cityFor } from '../scripts/cities.ts'
+import { campLocation2026, cityFor } from '../scripts/cities.ts'
 import { bookmarkId, active, validate, span, clock } from '../src/lib/catalog.ts'
 import { initial, SearchEngine } from '../src/lib/search.ts'
 import { campPoint, polar } from '../src/lib/geometry.ts'
@@ -105,6 +105,23 @@ test('year-specific geometry leaves ambiguous crossings unplaced', () => {
   assert.equal(campPoint(city, '', ''), undefined)
   assert.equal(campPoint(city, '2:70', 'A'), undefined)
   assert.equal(campPoint(cityFor(2025), '10:00', 'L'), undefined)
+})
+test('2026 uses its own street plan, both new B plazas and projected camp locations', () => {
+  const city = cityFor(2026)
+  assert.equal(city.names[3], 'Ceiba')
+  assert.equal(city.outer, 8287)
+  assert.equal(city.quarter, 4545)
+  assert.deepEqual(campPoint(city, '8:00', 'A'), polar(8, 2935))
+  for (const hour of [2, 10]) {
+    const center = polar(hour, 3215)
+    const address = hour + ':00 B Plaza'
+    assert.deepEqual(campPoint(city, address, '12:00'), { x: center.x, y: center.y - 100 })
+    assert.equal(campPoint(cityFor(2025), address, '12:00'), undefined)
+  }
+  assert.deepEqual(campLocation2026(40.794053, -119.217385), { x: -4647, y: -931 })
+  assert.equal(campLocation2026(0, 0), undefined)
+  assert.equal(campLocation2026(undefined, -119.207871), undefined)
+  assert.notDeepEqual(city.toilets, cityFor(2025).toilets)
 })
 test('accept arts spelling, deduplicate identical records and reject conflicts', () => {
   const raw = fixture()

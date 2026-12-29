@@ -13,6 +13,8 @@ test('crawlers get the right preview and year without running JavaScript', async
   const map = site.origin + '/share/bmapp.jpg'
   try {
     for (const [year, id, name, detail, photo] of [
+      [2026, 'a1XVI00000FMhww2AD', 'Disorient', 'Theme camp', true],
+      [2026, 'a2IVI000002eFtd2AE', 'Playa Penguins', 'Art', true],
       [2025, 'a1XVI000009sqKb2AI', 'Disorient', 'Theme camp', true],
       [2025, temple, 'Temple of the Deep', 'Art by Miguel Arraiz', true],
       [2025, halloween, 'Halloween Camp', 'Theme camp', true],

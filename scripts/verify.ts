@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { legacy } from './source.ts'
+import { archive, legacy } from './source.ts'
 import { initial, SearchEngine } from '../src/lib/search.ts'
 import { clock, weekday, type Catalog } from '../src/lib/catalog.ts'
 
@@ -70,3 +70,62 @@ assert.equal(camp.name, 'Yes Please')
 assert.equal(camp.address, '8:00 & E')
 assert.deepEqual(item.point, camp.point)
 console.log(item.name, 'Tue/Thu 10–11:15,', camp.name, camp.address)
+
+// Keep the original-only build verifiable without downloading other years.
+const guides: { year: number }[] = JSON.parse(readFileSync('public/data/guides.json', 'utf8'))
+if (guides.some((g) => g.year === 2026)) verify2026()
+
+function verify2026() {
+  const { camps, art, events } = archive(2026)
+  const guide: Catalog = JSON.parse(readFileSync('public/data/2026.json', 'utf8'))
+  const photos: Record<string, string> = JSON.parse(readFileSync('public/data/photos/2026.json', 'utf8'))
+  const byId = new Map(guide.entries.map((e) => [e.id, e]))
+  assert.deepEqual([camps.length, art!.length, events.length], [1184, 332, 3412])
+  assert.equal(guide.entries.length, 4928)
+  assert.equal(byId.size, 4928)
+  for (const [kind, rows] of [
+    ['camp', camps],
+    ['art', art!],
+    ['event', events],
+  ] as const) {
+    for (const r of rows) assert.equal(byId.get(r.uid)?.kind, kind)
+  }
+  assert.equal(camps.filter((r) => photos[r.uid]).length, 756)
+  assert.equal(art!.filter((r) => photos[r.uid]).length, 325)
+  assert.equal(Object.keys(photos).length, 1081)
+  assert(Object.values(photos).every((url) => new URL(url).origin === 'https://burningman.widen.net'))
+  assert(!JSON.stringify(guide).includes('burningman.widen.net'))
+
+  const at = Date.parse('2026-09-02T14:30:00-07:00')
+  const active: string[] = []
+  let occurrences = 0,
+    valid = 0,
+    campLinks = 0,
+    artLinks = 0
+  for (const event of events) {
+    const entry = byId.get(event.uid)!
+    const venue = byId.get(event.hosted_by_camp || event.located_at_art || '')
+    if (venue?.kind === 'camp') campLinks++
+    if (venue?.kind === 'art') artLinks++
+    assert.equal(entry.venue, venue?.id)
+    assert.deepEqual(entry.point, venue?.point)
+    const slots = event
+      .occurrence_set!.map((o) => ({ start: Date.parse(o.start_time), end: Date.parse(o.end_time) }))
+      .filter((o) => o.end > o.start)
+      .sort((a, b) => a.start - b.start)
+    occurrences += event.occurrence_set!.length
+    valid += slots.length
+    assert.deepEqual(entry.times, slots)
+    if (slots.some((o) => o.start <= at && at < o.end)) active.push(event.uid)
+  }
+  assert.deepEqual([occurrences, valid, campLinks, artLinks], [6565, 6563, 3173, 85])
+  assert.equal(active.length, 355)
+  assert.deepEqual(new SearchEngine(guide.entries).search({ ...initial, at }).sort(), active.sort())
+  assert.equal(guide.entries.filter((e) => e.point).length, 4752)
+  assert.deepEqual(byId.get('a1XVI00000FMmoX2AT')?.point, { x: 2107, y: 4104 }) // Norms Garage
+  const penguins = byId.get('a2IVI000002eFtd2AE')!.point!
+  assert.equal(Math.round(Math.hypot(penguins.x, penguins.y)), 1600)
+  assert.equal(guide.city.toilets?.length, 43)
+  assert.deepEqual(guide.city.toilets?.[0], [-1837, -6859, 90])
+  console.log('iBurn 2026 verified,', valid, 'sessions,', active.length, 'active at Wed 2:30 PM')
+}

@@ -3,7 +3,7 @@ import { classifyCamps } from './programs.ts'
 import { TZDateMini } from '@date-fns/tz'
 import { day, validate, zone, type Entry, type Slot, type Kind } from '../src/lib/catalog.ts'
 import { campPoint, polar } from '../src/lib/geometry.ts'
-import { cityFor } from './cities.ts'
+import { campLocation2026, cityFor } from './cities.ts'
 
 interface RawEntry {
   uid: string
@@ -26,6 +26,8 @@ interface RawEntry {
     distance?: number
     hour?: number
     minute?: number
+    gps_latitude?: number
+    gps_longitude?: number
   }
   occurrence_set?: { start_time: string; end_time: string }[]
 }
@@ -126,8 +128,10 @@ export function normalize(raw: Raw, year: number) {
         e.hometown = r.hometown?.trim() || undefined
         const label = (r.location_string || loc?.string || '').trim()
         e.address = label === '&' ? '' : label
-        if (kind === 'camp') e.point = campPoint(city, loc?.frontage || '', loc?.intersection || '')
-        else if (
+        if (kind === 'camp') {
+          if (year === 2026) e.point = campLocation2026(loc?.gps_latitude, loc?.gps_longitude)
+          e.point ??= campPoint(city, loc?.frontage || '', loc?.intersection || '')
+        } else if (
           loc?.distance &&
           loc.distance > 0 &&
           loc.hour != null &&

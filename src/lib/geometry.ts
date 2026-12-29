@@ -36,7 +36,7 @@ export function campPoint(city: City, front: string, cross: string): Point | und
     center = polar(6, city.center)
     radius = front === 'Center Camp Plaza' ? (city.year <= 2018 ? 330 : 320) : city.rod
   } else {
-    const plaza = /^(\d:\d\d) (?:(Public|[BGI]) )?Plaza$/.exec(front)
+    const plaza = /^(\d{1,2}:\d\d) (?:(Public|[BGI]) )?Plaza$/.exec(front)
     if (!plaza) return
     const h = hours(plaza[1])
     const match = city.plazas.find(

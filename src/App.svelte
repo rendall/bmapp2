@@ -606,8 +606,8 @@
       once and check for “Offline ready”. No location access is requested.
     </p>
     <p>
-      All times are local to Black Rock City. The 2017 guide uses the original BMApp snapshot. Other
-      years use the Burning Man archive.
+      All times are local to Black Rock City. The 2026 guide uses the iBurn snapshot and 2017 uses the
+      original BMApp snapshot. Other years use the Burning Man archive.
     </p>
     <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>

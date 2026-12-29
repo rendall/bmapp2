@@ -2,25 +2,27 @@
 
 The work starts at `rendall/bmapp2` master `49e200b` on `codex/offline-playa-guide`. The read-only reference is `rendall/bmapp` at `d45d4d1`. The rebuild required **0 requests for owner input**. It uses the supplied archive helper.
 
-- [x] Generated nine guides. Verified all 27 official source files separately, including the alternate 2017 data. Two production builds, one using the local reference and one fetching the pinned legacy file, produced identical `dist/` trees.
+- [x] Built ten guides from a clean checkout and reused the verified source cache. Verified the 27 official archive files, including the alternate 2017 data, plus the three [2026 iBurn files](docs/guides.md#2026-iburn-snapshot). The previous nine guide hashes match the deployed versions. A modified copy of the 2026 event file failed verification.
+- [x] Verified the IDs, 6,563 valid sessions and 3,258 linked venues in 2026. A separate raw scan and the app both found 355 active events at 2:30 PM Playa time on Wednesday, September 2. Checked 4,752 mapped entries, 43 restroom markers, both new B plazas and the Temple of the Moon.
+- [x] Started with Disorient saved in 2025, reopened BMApp normally and saw 2026 download automatically. Stopped the server, reloaded offline, searched by time, opened the map pin and saved only Friday’s session of Blend Your Own Pedal-Powered Drinks. Both years retained their own saved items. A separate local upgrade from `c651c61` downloaded the new guide before the app update and opened Temple of the Moon offline afterward.
 - [x] Imported 1,299 camps, 306 artworks, 3,374 events and 6,494 occurrences in 2017. Four events lack times. Of 4,979 entries, 4,576 have map points and 403 remain list-only.
 - [x] The [independent scan](scripts/verify.ts) compares all imported IDs and the sorted active IDs against the raw input. All 453 active events agreed at 2:30 PM on Wednesday, August 30, in both test zones. Yoga Chill Yes Please. runs Tuesday and Thursday from 10:00 to 11:15 AM, absent Wednesday. Its venue is Yes Please at 8:00 & E.
 - [x] Chromium found no installability errors. A [browser test](tests/guide.spec.ts) saved Thursday, closed the whole persistent browser, stopped the no-store HTTP server, confirmed it was unreachable and relaunched offline in Helsinki time. The service worker served the direct link and root page. Saved times, worker search, linked details, scroll position, zoom and pins were exercised.
 - [x] With a hosting comment injected into the online page, the offline response matched the original build byte for byte. A corrupted icon blocked installation. Retrying after the icon was restored kept the saved camp and required no second catalog download.
-- [x] Tested offline switching between 2017 and 2025, removing and restoring a guide, independent occurrence saves, touch gestures, filters, the time slider, unmapped entries and linked art. Recovery tests cover HTTP 404, corrupt bytes, interruption, cancellation, a simulated storage quota error and an incomplete service worker update.
+- [x] Tested offline switching between 2017 and 2026, removing and restoring a guide, independent occurrence saves, touch gestures, filters, the time slider, unmapped entries and linked art. Recovery tests cover HTTP 404, corrupt bytes, interruption, cancellation, a simulated storage quota error and an incomplete service worker update.
 - [x] Inspected the production [phone](docs/phone.png), [event](docs/details.png), [itinerary](docs/saved.png) and [desktop](docs/desktop.png) views, plus compact, landscape and tablet layouts. Adjusted labels and controls and repeated the phone test three times.
 - [x] The [portrait tests](tests/portrait.spec.ts) measure the list during a touch drag, then check the selected split after opening linked details, resizing while reading and going back offline. They also cover full-list browsing, scroll position, drag cancellation, mouse and arrow keys, rotation and the map shortcut.
 - [x] Checked the [landscape layout](docs/landscape.jpg) from 500 × 312 through 932 × 430 in Chromium. The [landscape tests](tests/landscape.spec.ts) check that the controls fit in one row, search keeps its query across rotation, and the same tap hides and restores the header. They also cover the [offline time slider and map behind the results](docs/landscape-map.jpg), offline recovery, expanded panes, sorting, detail navigation and scroll position.
-- [x] Counted 2,864 artwork thumbnail links across the nine guides and 922 camp links in 2025. Checked that every guide and `guides.json` retained its original SHA-256 digest. The [photo tests](tests/photos.spec.ts) use simulated image responses for 2015 and 2025, including an offline reload with a favorite, reconnection, broken links and a failed photo index.
+- [x] Counted 3,189 artwork thumbnail links across ten guides and 922 camp links in 2025 plus 756 in 2026. Checked all 1,081 links in the 2026 index against the expected HTTPS host. The [photo tests](tests/photos.spec.ts) use simulated image responses for 2015, 2017, 2025 and 2026, including an offline reload with a favorite, reconnection, broken links and a failed photo index.
 - [x] Verified that event details reuse a linked venue photo across expansion, collapse and rotation. Tested the venue button, offline fallback, missing photos, a free-text address and a 2017 event at The Pier.
 - [x] Verified zero photo index or external image requests by default and after opting out. Tested an offline change followed by reconnection, a second tab revoking access during a lookup or image load, and unavailable preference storage. A local upgrade from `624034a` with Halloween Camp open preserved the bookmark and started with photos off.
 - [ ] Check live thumbnail availability on a deployed build, including the older gallery links upgraded to HTTPS.
 - [x] With JavaScript disabled, the [link preview test](tests/share.spec.ts) read the Open Graph and Twitter Card tags and loaded the 1200 × 630 and 630 × 630 map screenshots from the production build. Verified that the offline installer skips both images.
-- [x] Checked the packaged share function against all 54,806 listings. Each listing had exactly one Open Graph image matching its Twitter Card. The previews used 2,864 artwork photos, 922 camp photos and 51,020 maps. The [sharing tests](tests/listing-share.spec.ts) cover Disorient and other previews without JavaScript, the native share sheet, [link copying](docs/share-entry.png), cancellation, manual selection and opening a shared listing offline with photos off.
+- [x] Checked the share function locally against all 59,734 listings. Each listing had exactly one Open Graph image matching its Twitter Card. The previews used 3,189 artwork photos, 1,678 camp photos and 54,867 maps. The [sharing tests](tests/listing-share.spec.ts) cover Disorient and other previews without JavaScript, the native share sheet, [link copying](docs/share-entry.png), cancellation, manual selection and opening a shared listing offline with photos off.
 - [ ] After deployment, paste the homepage, Halloween Camp, Temple of the Deep and an event into a chat draft. Check which images the messaging app shows and open each link.
-- [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [nine-year camp counts](docs/experience.md).
+- [x] Tested newest-year first launch, Start time ordering, explicit Discover and Name sorting, offline Experience Filters, mixed camp evidence, artwork and map markers. Reviewed the [camp counts for all ten years](docs/experience.md).
 - [x] The [offline event tests](tests/event-time.spec.ts) check Wednesday, August 27, 2025 at 2:30 PM Playa time. Without filters, 16 events are starting now, 106 start soon and 475 are already underway. The tests cover keyboard expansion, map pins, rotation, the hidden-header slider, saving the displayed session and all 106 upcoming events moving into Starting now at 3 PM. The [landscape screenshot](docs/event-times.jpg) uses **Exclude mature**.
-- [x] Simulated a 2027 guide while browsing 2017 with 2025 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
+- [x] Simulated a 2027 guide while browsing 2017 with 2026 already saved. Reopened offline before and after the automatic download. Verified recovery from corruption and full storage, one successful download shared by two tabs, a return to 2017 with favorites, deliberate removal, a same-year revision and automatic switching when 2028 appeared. Tested migration from a deferred offer and a direct link.
 - [x] Served a second build with a different HTML page, module URL, integrity manifest and cache in a persistent Chromium profile. Verified the [update action](docs/app-update.png) before and after refresh, one reload per tab, completion of an in-progress download, the new build ID in About, the saved route, a favorite and offline relaunch with the server stopped. Retried a failed app update without losing offline access.
 - [x] Tested the [feedback form](docs/feedback.png) with a local HTTP endpoint before and after service worker installation. Checked keyboard navigation, required message, URL encoding, both empty and filled `city` values, retries after connection and server failures, and return to the original search. Chromium autofill with a synthetic email and city left the hidden field empty on desktop and emulated mobile.
 - [ ] Complete the [Netlify setup and delivery checks](docs/deployment.md#feedback-on-netlify) on a configured deploy.
@@ -40,13 +42,13 @@ Node 24.22.3, npm 11.19.1, Python 3.12.14 and Chromium 156.0.8078.79 on Linux. S
 | --- | --- |
 | `npm ci` | Clean install succeeded |
 | `npm run check` | 0 errors, 0 warnings |
-| `TZ=Europe/Helsinki npm test` | 20 passed |
-| `TZ=America/Los_Angeles npm test` | 20 passed |
-| `npm run build` | 9 catalogs and a 12-file offline shell |
+| `TZ=Europe/Helsinki npm test` | 21 passed |
+| `TZ=America/Los_Angeles npm test` | 21 passed |
+| `npm run build` | 10 catalogs and a 12-file offline shell |
 | `TZ=Europe/Helsinki npm run verify` | All counts, IDs, schedule and venue assertions passed |
 | `TZ=America/Los_Angeles npm run verify` | Same results |
-| `npm run test:e2e` | 37 passed on the production build |
-| `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 27 verified in the separately populated archive cache |
+| `npm run test:e2e` | 38 passed on the production build |
+| `python3 scripts/bmapp_history.py --dest ../bmapp-history --verify-only` | 30 verified in the separately populated source cache |
 
 ## Manual checks
 
@@ -62,9 +64,15 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 
 ### Photos and search
 
-- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **About BMApp**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. Only the 2025 guide has camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
+- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **About BMApp**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. The 2025 and 2026 guides also have camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
 - In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
 - Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
+
+### 2026 guide
+
+1. On a new installation, verify **2026**, **4,928 results** and **Offline ready**. Open **The Temple** to see Temple of the Moon. Search for **Camp of the Rising Buns** and zoom in to see the new 10:00 B Plaza and the 9:45 path ending at I.
+2. Go offline and reload. Select Friday, September 4 at 1 PM. Search for **pedal-powered drinks** and open the event pin. Confirm Norms Garage at F & 5:15. Save only Friday and check **Saved** after reopening.
+3. Switch to a downloaded older guide and back. Check that Friday’s session appears only in 2026 and the earlier itinerary stays intact.
 
 ### 2025 event times
 

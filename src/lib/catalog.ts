@@ -18,6 +18,7 @@ export interface Entry {
 }
 export interface City {
   year: number
+  templeId?: string
   toilets?: number[][] // x and y in feet, rotation in degrees
   radii: number[]
   names: string[]

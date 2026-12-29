@@ -114,7 +114,7 @@ test('online detail photos never enter the offline library, including saved entr
     await expect(ready).toBeVisible()
   }
   try {
-    await page.goto(site.origin)
+    await page.goto(site.origin + '/#/explore/2025')
     await expect(ready).toBeVisible()
     await setPhotos(page, true)
     await page.getByRole('button', { name: 'Art', exact: true }).click()
@@ -251,6 +251,9 @@ test('one venue photo follows an event between the venue button and expanded det
     await open('6CNzGAz4vS6xsoU8Aqwb', 2017)
     await expect(photo).toHaveAttribute('alt', 'The Pier')
     await expect(photo).toHaveAttribute('src', photos(2017).a2I0V000001IWEnUAO)
+    await open('mSiUrA3Swqp2iAfpcqBc', 2026)
+    await expect(photo).toHaveAttribute('alt', 'Playa Penguins')
+    await expect(photo).toHaveAttribute('src', photos(2026).a2IVI000002eFtd2AE)
     await setPhotos(page, false)
     await expect(caption).toHaveCount(0)
   } finally {
