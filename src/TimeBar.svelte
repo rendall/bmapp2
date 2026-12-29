@@ -6,8 +6,8 @@
     firstDay,
     lastDay,
     at,
-    now,
-    live,
+    minute,
+    fromNow,
     duringBurn,
     change,
     quick = false,
@@ -15,58 +15,71 @@
     firstDay: number
     lastDay: number
     at: number | null
-    now: number
-    live: boolean
+    minute: number
+    fromNow: boolean
     duringBurn: boolean
     quick?: boolean
-    change: (n: number | null, follow?: boolean) => void
+    change: (n: number | null, remaining?: boolean) => void
   } = $props()
   const last = $derived(lastDay + day - quarter)
   let show = $state(false)
   let preview = $state<number>()
-  const selected = $derived(preview ?? at)
-  const minute = $derived(Math.floor(now / 60000) * 60000)
-  const following = $derived(live && preview === undefined)
+  const start = $derived(fromNow ? minute : firstDay)
+  const selected = $derived(preview === undefined ? at : Math.max(start, preview))
+  const following = $derived(fromNow && selected === minute)
   const relative = $derived(
     selected !== null && duringBurn ? relativeTime(selected, minute, firstDay) : '',
   )
-  const value = $derived(selected ?? firstDay)
-  const steps = $derived((last - firstDay) / quarter)
-  const step = $derived(Math.min(steps, Math.round((value - firstDay) / quarter)))
+  // Step zero is the exact current minute. Subsequent stops stay on the
+  // clock's quarter hours, even if the user started at, say, 2:17.
+  const value = $derived(selected ?? start)
+  const base = $derived(Math.floor(start / quarter) * quarter)
+  const steps = $derived((last - base) / quarter)
+  const step = $derived(Math.floor((value - base) / quarter))
+  function timeAt(index: number) {
+    return index === 0 ? start : base + index * quarter
+  }
   const scrubbing = $derived(quick && at !== null && !show)
   // The track spans hundreds of quarter-hours on a phone. Without lifting
   // a finger, drag above the track to move one quarter-hour per 8 pixels.
   let input = $state<HTMLInputElement>()
-  let drag: { id: number; x: number; y: number; start: number; width: number } | undefined
+  let drag: { id: number; x: number; y: number; origin: number; scale: number } | undefined
   let fine = $state(false)
   function begin(e: PointerEvent & { currentTarget: HTMLSpanElement }) {
-    if (!e.isPrimary || e.button !== 0 || drag || !input) return
+    if (!e.isPrimary || e.button !== 0 || drag || !input || !steps) return
     e.preventDefault()
     input.focus({ preventScroll: true })
     e.currentTarget.setPointerCapture(e.pointerId)
     const bounds = input.getBoundingClientRect()
     const width = Math.max(1, bounds.width - 20)
     const x = e.clientX - bounds.left - 10
-    const start =
+    const index =
       at !== null && Math.abs(x - (width * step) / steps) < 10
         ? step
         : Math.round(Math.max(0, Math.min(1, x / width)) * steps)
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start, width }
-    preview = firstDay + start * quarter
+    // Keep the gesture anchored to the same clock time across minute ticks.
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      origin: base + index * quarter,
+      scale: steps / width,
+    }
+    preview = timeAt(index)
   }
   function move(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) return
     if (!fine && drag.y - e.clientY > 32) {
       fine = true
       drag.x = e.clientX
-      drag.start = step
+      drag.origin = base + step * quarter
     }
-    const delta = Math.round((e.clientX - drag.x) * (fine ? 1 / 8 : steps / drag.width))
-    preview = firstDay + Math.max(0, Math.min(steps, drag.start + delta)) * quarter
+    const delta = Math.round((e.clientX - drag.x) * (fine ? 1 / 8 : drag.scale))
+    preview = Math.max(start, Math.min(last, drag.origin + delta * quarter))
   }
   function finish(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) return
-    if (e.type === 'pointerup' && preview !== undefined) change(preview)
+    if (e.type === 'pointerup' && preview !== undefined) change(selected)
     drag = undefined
     preview = undefined
     fine = false
@@ -135,7 +148,8 @@
         value={step}
         aria-label="Playa time"
         aria-valuetext={fullDay(value) + ', ' + clock(value)}
-        oninput={(e) => change(firstDay + e.currentTarget.valueAsNumber * quarter)}
+        disabled={steps === 0}
+        oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
       />
     </span>
   {/if}

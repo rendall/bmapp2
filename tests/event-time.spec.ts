@@ -153,7 +153,7 @@ test('the compact time picker combines the date and time, and spans both landsca
   try {
     await page.clock.setFixedTime(new Date('2026-09-03T09:45:00-07:00'))
     await open(page, site.origin)
-    await select(page, 4 * 96 + 47)
+    await select(page, 8)
     const picker = page.locator('.timebar.expanded')
     await expect(picker.locator('strong')).toHaveText('Thu, Sep 3 · 11:45 AM')
     await expect(picker).toContainText('In 2 hours')
@@ -176,8 +176,10 @@ test('the compact time picker combines the date and time, and spans both landsca
     const track = (await slider(page).boundingBox())!
     await page.touchscreen.tap(track.x + 2, track.y + 16)
     await expect(slider(page)).toHaveValue('0')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Thursday, Sep 3, 9:45 AM')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
     await page.touchscreen.tap(track.x + track.width - 2, track.y + 16)
-    await expect(slider(page)).toHaveValue('767')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:45 PM')
     await slider(page).press('ArrowLeft')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:30 PM')
     await button(page, 'All week').tap()
@@ -199,11 +201,13 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
   try {
     await page.clock.setFixedTime(new Date('2026-09-02T11:15:00-07:00'))
     await open(page, site.origin)
-    await button(page, 'Now').tap()
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 11:15 AM')
-    await select(page, 3 * 96 + 57)
+    await select(page, 12)
     await expect(page.locator('.time-label')).toContainText('In 3 hours')
     await resume('12:15')
+    await expect(slider(page)).toHaveValue('8')
     await expect(page.locator('.time-label')).toContainText('In 2 hours')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:15 PM')
     await button(page, 'Now').tap()
@@ -214,6 +218,7 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     })
     await expect.poll(() => first(page)).toBe('EcoMeditation')
     await resume('14:30')
+    await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:30 PM')
     await expect(page.getByText('3,691 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe('EcoMeditation')
@@ -221,6 +226,71 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     const bar = await page.locator('.timebar').boundingBox()
     expect(bar!.y + bar!.height).toBeLessThan((await results(page).boundingBox())!.y)
     await expect.poll(() => first(page)).toBe('EcoMeditation')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('Now starts at the current minute and reserves the entire track for the remaining week', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T14:17:30-07:00'))
+    await open(page, site.origin)
+    const track = slider(page)
+    await expect(track).toHaveValue('0')
+    await expect(track).toHaveAttribute('max', '422')
+    await track.press('ArrowLeft')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:17 PM')
+    const bounds = (await track.boundingBox())!
+    await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + 16)
+    await expect(track).toHaveAttribute('aria-valuetext', 'Friday, Sep 4, 7:00 PM')
+    await track.press('Home')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:17 PM')
+    await track.press('ArrowRight')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:30 PM')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'false')
+    await page.clock.setFixedTime(new Date('2026-09-02T14:38:00-07:00'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(track).toHaveValue('0')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:38 PM')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'All week').tap()
+    await button(page, 'Explore by time').tap()
+    await expect(track).toHaveAttribute('max', '767')
+    await select(page, 1)
+    await expect(track).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:15 AM')
+    await button(page, 'Now').tap()
+    await expect(track).toHaveValue('0')
+    await expect(track).toHaveAttribute('max', '421')
+    await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:38 PM')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('an offline guide enters and leaves Burn week on Playa time', async ({ page }) => {
+  const site = await serve()
+  async function wake(date: string) {
+    await page.clock.setFixedTime(new Date(date + '-07:00'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  }
+  try {
+    await page.clock.setFixedTime(new Date('2026-08-29T23:59:00-07:00'))
+    await open(page, site.origin)
+    await expect(button(page, 'Now')).toHaveCount(0)
+    await wake('2026-08-30T00:01:00')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:01 AM')
+    await wake('2026-09-06T23:55:00')
+    await expect(slider(page)).toBeDisabled()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:55 PM')
+    await wake('2026-09-07T00:00:00')
+    await expect(button(page, 'Now')).toHaveCount(0)
+    await expect(slider(page)).toBeEnabled()
+    await expect(slider(page)).toHaveAttribute('max', '767')
+    await expect(page.getByText('4,928 results')).toBeVisible()
   } finally {
     await site.stop()
   }
