@@ -9,8 +9,8 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
-    await expect(page.getByText('6,195 results')).toBeVisible()
-    await expect(page.locator('.result').nth(5)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('10,020 results')).toBeVisible()
+    await expect(page.locator('.result').nth(4)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.topbar')).toHaveCSS('height', '38px')
     await button('Save Opening Night').tap()
     await expect(button('Saved 1')).toBeVisible()
@@ -35,7 +35,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
         await expect(tools.getByRole('button').nth(i)).toHaveAccessibleName(name)
       }
       await expect(button('Art')).toBeHidden()
-      await expect(page.getByRole('list', { name: 'Results' })).toHaveCSS('height', height - 38 + 'px')
+      await expect(page.getByRole('region', { name: 'Results' })).toHaveCSS('height', height - 38 + 'px')
       const fits = await page.locator('.topbar').evaluate((header) => {
         const row = header.getBoundingClientRect()
         const buttons = [...header.querySelectorAll('button,select')]
@@ -136,7 +136,7 @@ test('landscape search expands in place and retains the query across categories 
     await button('Search').tap()
     await expect(search).toBeFocused()
     await search.fill('yoga')
-    await expect(page.getByText('231 results')).toBeVisible()
+    await expect(page.getByText('358 results')).toBeVisible()
     await expect(page.locator('.results')).toHaveCSS('height', '282px')
     await button('Done searching').tap()
     await expect(search).toBeHidden()
@@ -166,7 +166,7 @@ test('landscape search expands in place and retains the query across categories 
     await expect(search).toBeFocused()
     await search.press('Escape')
     await expect(search).toBeHidden()
-    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(page.getByText('10,020 results')).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -230,17 +230,21 @@ test('rotate, scroll and pan behind results offline without losing your place', 
 }) => {
   const site = await serve()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const results = page.getByRole('list', { name: 'Results' })
+  const results = page.getByRole('region', { name: 'Results' })
   const first = () =>
     results.evaluate((el) =>
       [...el.querySelectorAll('.result')]
-        .find((row) => row.getBoundingClientRect().bottom > el.getBoundingClientRect().top + 1)
+        .find(
+          (row) =>
+            row.getBoundingClientRect().bottom >
+            el.getBoundingClientRect().top + el.querySelector('.group-heading')!.clientHeight + 1,
+        )
         ?.getAttribute('aria-posinset'),
     )
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
-    await expect(page.getByText('6,195 results')).toBeVisible()
+    await expect(page.getByText('10,020 results')).toBeVisible()
     await context.setOffline(true)
     await results.evaluate((el) => {
       el.scrollTop = el.querySelector('.result')!.clientHeight * 18

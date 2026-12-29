@@ -228,7 +228,11 @@
     clearTimeout(searchTimer)
     // Keep the time for the return to events. Places have no schedule.
     const run = () =>
-      worker.postMessage({ ...$state.snapshot(filters), at: pausedTime ? null : filters.at, request })
+      worker.postMessage({
+        ...$state.snapshot(filters),
+        at: pausedTime ? null : (filters.at ?? (filters.sort === 'time' ? catalog.firstDay : null)),
+        request,
+      })
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
     else run()
   }
@@ -436,7 +440,7 @@
       ? 'Searching…'
       : resultCount.toLocaleString('en-US') +
         ' ' +
-        (grouped && filters.kind === 'event'
+        (filters.sort === 'time' && filters.kind === 'event'
           ? resultCount === 1
             ? 'session'
             : 'sessions'
@@ -752,7 +756,7 @@
                     {clock(group.start)}<small>{fullDay(group.start)}</small>
                   </h3>
                 {:else if grouped}
-                  <h3 class="group-heading">Camps &amp; art</h3>
+                  <h3 class="group-heading">Places &amp; unscheduled</h3>
                 {/if}
                 <div
                   role={grouped ? 'list' : undefined}

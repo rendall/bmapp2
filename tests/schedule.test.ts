@@ -142,7 +142,7 @@ test('search and experience criteria apply to every group, even when only upcomi
   ])
 })
 
-test('All week, Name and Discover show each listing once and respect the selected time', () => {
+test('Start time always shows occurrences while Name and Discover show each listing once', () => {
   const engine = new SearchEngine([
     event('Zen jam', slot(0)),
     event('Jam', slot(-30)),
@@ -150,9 +150,10 @@ test('All week, Name and Discover show each listing once and respect the selecte
     event('Soon', slot(1), slot(1440)),
     event('Over', slot(-60)),
   ])
-  assert.deepEqual(engine.sections(initial), [
-    { start: null, ids: ['Over', 'Jam', 'Art jam', 'Zen jam', 'Soon'] },
-  ])
+  assert.deepEqual(engine.sections(initial), engine.sections({ ...initial, at: at - day }))
+  assert.deepEqual(engine.search(initial), ['Over', 'Jam', 'Art jam', 'Zen jam', 'Soon', 'Soon'])
+  for (const sort of ['name', 'discover'] as const)
+    assert.equal(engine.search({ ...initial, sort }).length, 5)
   assert.deepEqual(engine.search({ ...initial, at, sort: 'name' }), [
     'Art jam',
     'Jam',

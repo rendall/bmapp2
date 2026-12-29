@@ -99,15 +99,17 @@ export class SearchEngine {
     } else {
       for (const { entry } of this.rows) if (eligible(entry)) matches.push(entry)
     }
-    if (sort === 'time' && at !== null) {
-      const timeline = byTime(matches, at)
-      const places = matches.filter((e) => e.kind !== 'event').map((e) => e.id)
-      if (places.length) timeline.push({ start: null, ids: places })
+    if (sort === 'time') {
+      const timeline = byTime(matches, at ?? -Infinity)
+      // A schedule can only count sessions. Keep unscheduled listings
+      // discoverable in All, alongside places, and in the directory sorts.
+      if (kind !== 'event') {
+        const untimed = matches.filter((e) => !e.times?.length).map((e) => e.id)
+        if (untimed.length) timeline.push({ start: null, ids: untimed })
+      }
       return timeline
     }
     if (sort === 'name') matches.sort((a, b) => this.alphabetical.compare(a.name, b.name))
-    if (sort === 'time')
-      matches.sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity))
     return matches.length ? [{ start: null, ids: matches.map((e) => e.id) }] : []
   }
 }

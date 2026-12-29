@@ -227,7 +227,7 @@ test('the compact time picker combines the date and time, and spans both landsca
     await slider(page).press('ArrowLeft')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Sep 6, 11:30 PM')
     await button(page, 'All week').tap()
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -349,7 +349,7 @@ test('an offline guide enters and leaves Burn week on Playa time', async ({ page
     await expect(slider(page)).toBeEnabled()
     await expect(slider(page)).toHaveAttribute('max', '767')
     await button(page, 'Collapse time controls').tap()
-    await expect(page.getByText('4,928 results')).toBeVisible()
+    await expect(page.getByText('8,080 results')).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -387,12 +387,43 @@ test('the chosen occurrence drives the pin, hint, details and saved plan offline
     await button(page, 'Explore by time').tap()
     await button(page, 'Collapse time controls').tap()
     await button(page, 'Remove time Wed 2:30 PM').tap()
-    await expect(page.getByText('1 result', { exact: true })).toBeVisible()
+    await expect(page.getByText('5 sessions', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: /^Saved/ }).tap()
     const plan = page.locator('.itinerary')
     await expect(plan).toContainText('Thursday, Aug 28')
     await expect(plan).toContainText('2:30 PM')
     await expect(plan).toContainText(name)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('the 2026 Kid-friendly timeline counts sessions all the way to opening midnight', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-12T12:00:00Z'))
+    await open(page, site.origin)
+    await button(page, 'Filters').tap()
+    await button(page, 'Events').tap()
+    await page.getByRole('radio', { name: 'Kid-friendly' }).check()
+    await button(page, 'Apply filters').tap()
+    await expect(page.getByText('105 sessions')).toBeVisible()
+    const firstSession = await first(page)
+    await button(page, 'Explore by time').tap()
+    await select(page, 4 * 96 + 51)
+    await button(page, 'Collapse time controls').tap()
+    await expect(page.getByText('42 sessions')).toBeVisible()
+    await button(page, 'Explore by time').tap()
+    await select(page, 0)
+    await button(page, 'Collapse time controls').tap()
+    await expect(page.getByText('105 sessions')).toBeVisible()
+    await expect.poll(() => first(page)).toBe(firstSession)
+    for (const sort of ['name', 'discover']) {
+      await page.getByLabel('Sort results').selectOption(sort)
+      await expect(page.getByText('31 results')).toBeVisible()
+    }
   } finally {
     await site.stop()
   }

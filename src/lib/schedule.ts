@@ -1,6 +1,6 @@
 import { clock, day, shortDate, weekday, type Entry, type Slot } from './catalog.ts'
 
-// A null start is an ungrouped directory (All week, Name or Discover).
+// A null start is an ungrouped directory or the untimed rows after a timeline.
 export type SearchSection = { start: number | null; ids: string[] }
 
 export function sessionAt(entry: Entry, at: number) {

@@ -87,7 +87,7 @@ test('link art and camps by UID, retain unmapped and unscheduled entries', () =>
   assert.equal(unknown.address, 'Roaming')
   const search = new SearchEngine(entries)
   assert.deepEqual(search.search({ ...initial, text: 'choir' }), ['U'])
-  assert.deepEqual(search.search({ ...initial, text: 'Puzzle' }), ['E'])
+  assert.deepEqual(search.search({ ...initial, text: 'Puzzle' }), ['E', 'E'])
   assert.deepEqual(search.search({ ...initial, text: 'sofia', kind: 'art' }), ['A'])
   assert.deepEqual(search.search({ ...initial, text: 'parasul' }), ['C'])
   assert.deepEqual(search.search({ ...initial, text: 'XXPPXXP' }), [])
@@ -102,7 +102,7 @@ test('link art and camps by UID, retain unmapped and unscheduled entries', () =>
     mixed.slice(0, -1).flatMap((g) => g.ids),
     ['M', 'E'],
   )
-  assert.deepEqual(mixed.at(-1), { start: null, ids: ['C', 'A'] })
+  assert.deepEqual(mixed.at(-1), { start: null, ids: ['C', 'A', 'U'] })
   assert.deepEqual(search.search({ ...initial, at, sort: 'name' }).sort(), ['A', 'C', 'E', 'M'])
 })
 test('year-specific geometry leaves ambiguous crossings unplaced', () => {
@@ -215,8 +215,13 @@ test('experience profiles count listings once, keep ties, and never classify art
     ['A'],
   )
   assert.deepEqual(engine.search({ ...initial, kind: 'camp', text: 'parasul', audience: 'exclude' }), [])
-  assert.deepEqual(engine.search({ ...initial, kind: 'event', audience: 'mature' }), ['event6'])
-  assert.equal(engine.search({ ...initial, kind: 'event', audience: 'kids' }).length, 4)
+  assert.deepEqual(engine.search({ ...initial, kind: 'event', sort: 'name', audience: 'mature' }), [
+    'event6',
+  ])
+  assert.equal(
+    engine.search({ ...initial, kind: 'event', sort: 'discover', audience: 'kids' }).length,
+    4,
+  )
   assert.deepEqual(
     engine.search({ ...initial, kind: 'event', audience: 'kids', categories: ['Food'] }),
     [],
