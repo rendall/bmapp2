@@ -22,6 +22,8 @@ In portrait, tap the magnifying glass to search, the clock to pick a time, or th
 
 Time applies to events. Camps and art keep your selected time paused until you return to events. Removing the Events pill keeps the time and includes matching camps and art after the schedule when sorted by start time.
 
+When you open an event from a camp or artwork, use **Back** to pick up where you left off in its schedule. Each visit remembers its own scroll position, map view and divider in browser history. Opening the same place through a link starts at the top. **×** takes you straight back to results or Saved.
+
 ## Marking your location
 
 Press and hold a spot on the map for a second, then tap **Yes**. Tap the crosshair to return to the blue dot at your current zoom. Hold a different spot to move it, or tap the dot to remove it. With a keyboard, focus the map, pan with the arrow keys and press Enter to mark the center.

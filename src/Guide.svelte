@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CardVisit, CardPosition, Layout } from './lib/cardHistory.ts'
   import { MediaQuery } from 'svelte/reactivity'
   import { getAbortSignal, onMount, tick, untrack, type Snippet } from 'svelte'
   import {
@@ -61,6 +62,7 @@
     save,
     itinerary,
     id,
+    visit,
     back,
     open,
     explore,
@@ -76,8 +78,9 @@
     save: (entry: Entry, slot?: Slot) => void
     itinerary: boolean
     id?: string
+    visit?: CardVisit
     back: () => void
-    open: (entry: Entry) => void
+    open: (entry: Entry, card: CardPosition) => void
     explore: () => void
     close: () => void
   } = $props()
@@ -131,7 +134,7 @@
   let measuredRow = $state(0)
   let rowHeight = $state(113)
   let focus = $state('')
-  let layout = $state<'split' | 'map' | 'list'>('split')
+  let layout = $state<Layout>(untrack(() => visit?.initial.layout ?? 'split'))
   // The same tools live in the header or sidebar, never both.
   const landscape = new MediaQuery(
     '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
@@ -214,6 +217,21 @@
     filters.text !== '' || experience || filters.kind !== 'all' || filters.at !== null || showPast,
   )
 
+  // The results stay mounted underneath cards. Only restore their offset
+  // on a reload of the same default list, never after a new search or at Now.
+  const resumeList = untrack(() =>
+    !id && !itinerary && visit?.initial.defaultList ? visit.initial.scrollTop : undefined,
+  )
+  function scrollResults() {
+    scroll = scroller.scrollTop
+    if (!id && !itinerary && scroller.clientHeight) {
+      visit?.update({
+        scrollTop: scroll,
+        defaultList: !duringBurn && !filtered && filters.sort === 'time',
+      })
+    }
+  }
+
   function init() {
     worker?.terminate()
     broken = false
@@ -227,7 +245,8 @@
       results = data.sections
       resultTime = data.at
       searching = false
-      positionList(restorePosition(sections, position, rowHeight) ?? target)
+      const resume = data.request === 1 && !duringBurn ? resumeList : undefined
+      positionList(resume ?? restorePosition(sections, position, rowHeight) ?? target)
       hovered = ''
     }
     worker.onerror = () => {
@@ -286,15 +305,34 @@
       worker.terminate()
     }
   })
-  // The split belongs to the guide, independent of which item is open.
-  // A full-screen view can always return to the last partial split.
+  // New cards inherit the divider. Back and Forward restore each visit's
+  // split before the details pane measures its scroll range.
   let guide: HTMLElement
   let sidebar: HTMLElement
-  let split = $state<number>()
+  let split = $state<number | undefined>(untrack(() => visit?.initial.split))
   let preview = $state<number>()
   const fraction = $derived(preview ?? split)
   let drag: { pointer: number; y: number; start: number; total: number } | undefined
   let dragged = false
+
+  $effect.pre(() => {
+    // History navigation can happen while the pointer is still held down.
+    // Discard the old gesture and ignore the click on eventual release.
+    if (drag) {
+      drag = undefined
+      preview = undefined
+      dragged = true
+    }
+    if (visit && id) {
+      layout = visit.initial.layout ?? 'split'
+      split = visit.initial.split
+    }
+  })
+  function setLayout(next: Layout, fraction = split) {
+    layout = next
+    split = fraction
+    visit?.update({ layout, split })
+  }
 
   function gripStart(e: PointerEvent) {
     if (landscape.current || !e.isPrimary || e.button !== 0 || drag) return
@@ -314,12 +352,9 @@
   }
   function resizeList(fraction: number, total: number) {
     // At either edge, avoid leaving a thin strip that can't be used.
-    if (fraction * total <= 48) layout = 'map'
-    else if ((1 - fraction) * total <= 52) layout = 'list'
-    else {
-      layout = 'split'
-      split = fraction
-    }
+    if (fraction * total <= 48) setLayout('map')
+    else if ((1 - fraction) * total <= 52) setLayout('list')
+    else setLayout('split', fraction)
   }
   function gripEnd(e: PointerEvent) {
     if (!drag || drag.pointer !== e.pointerId) return
@@ -335,7 +370,7 @@
   function expandList(e: MouseEvent) {
     // Pointer capture can deliver a click after a drag. Always allow keyboard activation.
     if (dragged && e.detail > 0 && !landscape.current) return
-    layout = layout === 'list' ? 'split' : 'list'
+    setLayout(layout === 'list' ? 'split' : 'list')
   }
   function gripKey(e: KeyboardEvent) {
     if (landscape.current || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -344,13 +379,19 @@
     const current = sidebar.getBoundingClientRect().height / total
     resizeList(current + (e.key === 'ArrowUp' ? 0.1 : -0.1), total)
   }
+  function restoreSaved(panel: HTMLElement) {
+    if (!id && visit?.initial.scrollTop) panel.scrollTop = visit.initial.scrollTop
+  }
   let previousDetail = false
   let previousTab = untrack(() => itinerary)
   $effect(() => {
-    // A pin opened from the full map needs a visible panel. Otherwise
-    // navigation only changes the contents, including on browser Back.
-    if ((id || previousTab !== itinerary) && untrack(() => layout) === 'map') layout = 'split'
+    if (!id && previousTab !== itinerary && untrack(() => layout) === 'map') layout = 'split'
     if (!id && previousDetail) {
+      // Keep the most recent divider adjustment when returning to the list.
+      untrack(() => {
+        if (visit?.initial.layout !== layout || visit?.initial.split !== split)
+          visit?.update({ layout, split })
+      })
       void tick().then(() => document.getElementById('row-' + focus)?.focus({ preventScroll: true }))
     }
     previousDetail = !!id
@@ -389,17 +430,19 @@
     setPast(false)
     query(previous === selectedTime)
   }
-  let opened = $state.raw<{ id: string; slot?: Slot }>()
   function rowId(entry: Entry, start: number | null) {
     return entry.id + (start === null ? '' : '-' + start)
   }
   function openEntry(e: Entry, slot?: Slot) {
     const match = slot ?? (!id && !itinerary ? visible.get(e) : undefined)
-    opened = { id: e.id, slot: match }
     if (!id) {
       focus = rowId(e, grouped ? (match?.start ?? null) : null)
     }
-    open(e)
+    open(e, {
+      layout: layout === 'map' ? 'split' : layout,
+      split,
+      slot: match && { start: match.start, end: match.end },
+    })
   }
   function category(kind: Filters['kind']) {
     change({ kind })
@@ -784,7 +827,7 @@
         aria-busy={searching}
         bind:this={scroller}
         bind:clientHeight={height}
-        onscroll={() => (scroll = scroller.scrollTop)}
+        onscroll={scrollResults}
       >
         <div class="measure" bind:clientHeight={measuredRow}></div>
         {#if broken}
@@ -848,7 +891,14 @@
       </div>
     </div>
     {#if itinerary}
-      <section class="itinerary" inert={!!id}>
+      <section
+        class="itinerary"
+        inert={!!id}
+        {@attach restoreSaved}
+        onscroll={(e) => {
+          if (!id) visit?.update({ scrollTop: e.currentTarget.scrollTop })
+        }}
+      >
         <h1>My itinerary</h1>
         <div class="itinerary-mode">
           {catalog.year} · Black Rock City <TimeSwitch playa={time.playa} toggle={toggleMode} />
@@ -898,8 +948,9 @@
         {/each}
       </section>
     {/if}
-    {#if id}
-      {#key id}<Details
+    {#if id && visit}
+      {#key visit}<Details
+          {visit}
           year={catalog.year}
           {time}
           {toggleMode}
@@ -913,7 +964,6 @@
           {close}
           {save}
           at={itinerary ? null : resultTime}
-          chosen={opened?.id === id ? opened.slot : undefined}
         />{/key}
     {/if}
   </section>
@@ -924,6 +974,7 @@
       {pins}
       {selected}
       {hovered}
+      {visit}
       {id}
       {entries}
       open={(e) => openEntry(e)}
@@ -946,12 +997,12 @@
     class="layout"
     aria-label={layout === 'map' ? 'Minimize map' : 'Expand map'}
     title={layout === 'map' ? 'Minimize map' : 'Expand map'}
-    onclick={() => (layout = layout === 'map' ? 'split' : 'map')}
+    onclick={() => setLayout(layout === 'map' ? 'split' : 'map')}
   >
     {#if layout === 'map'}<Minimize2 size={17} />{:else}<Maximize2 size={17} />{/if}
   </button>
   {#if layout === 'map'}
-    <button class="show-results" aria-label="Show results" onclick={() => (layout = 'split')}>
+    <button class="show-results" aria-label="Show results" onclick={() => setLayout('split')}>
       <List size={17} />Results
     </button>
   {/if}

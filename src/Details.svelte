@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import type { CardVisit } from './lib/cardHistory.ts'
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
@@ -24,7 +25,7 @@
     close,
     save,
     at,
-    chosen,
+    visit,
   }: {
     year: number
     time: TimeDisplay
@@ -38,11 +39,14 @@
     back: () => void
     close: () => void
     save: (e: Entry, t?: Slot) => void
-    chosen?: Slot
+    visit: CardVisit
     at: number | null
   } = $props()
   let pane: HTMLElement
-  onMount(() => pane.focus({ preventScroll: true }))
+  onMount(() => {
+    pane.scrollTop = visit.initial.scrollTop ?? 0
+    pane.focus({ preventScroll: true })
+  })
   let venue = $derived(entry?.venue ? entries.get(entry.venue) : undefined)
   const photoSource = $derived(entry?.kind === 'event' ? venue : entry)
   let events = $derived(
@@ -51,7 +55,9 @@
       .sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity)),
   )
   const program = $derived(entry?.program)
-  const session = $derived(chosen ?? (entry && at !== null ? sessionAt(entry, at) : undefined))
+  const session = $derived(
+    visit.initial.slot ?? (entry && at !== null ? sessionAt(entry, at) : undefined),
+  )
   const schedule = $derived(
     audience === 'kids' || audience === 'exclude'
       ? events.filter((e) => categoryOf(e.category) !== 'Mature')
@@ -74,7 +80,14 @@
     <Bookmark size={17} fill={checked ? 'currentColor' : 'none'} />{checked ? 'Saved' : 'Save'}
   </button>
 {/snippet}
-<section class="details" aria-label="Details" bind:this={pane} tabindex="-1">
+<section
+  class="details"
+  aria-label="Details"
+  bind:this={pane}
+  tabindex="-1"
+  onscroll={(e) => visit.update({ scrollTop: e.currentTarget.scrollTop })}
+  onscrollend={() => visit.flush()}
+>
   <div class="detail-controls">
     <button onclick={back}><ArrowLeft size={18} />Back</button>
     {#if entry && entries.has(entry.id)}<Share {entry} {year} />{/if}

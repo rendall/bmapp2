@@ -807,6 +807,8 @@ dialog::backdrop {
 .itinerary {
   position: absolute;
   inset: 0;
+  /* Keep the restored history offset when the app font replaces the fallback. */
+  overflow-anchor: none;
   background: var(--paper);
   outline: 0;
   overflow-wrap: anywhere;
