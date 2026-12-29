@@ -8,7 +8,8 @@ const executablePath =
 const yoga = 'Yoga Chill Yes Please.'
 const ready = (p: Page) => p.getByRole('button', { name: /Offline ready/ })
 const search = (p: Page) => p.getByRole('searchbox')
-const list = (p: Page) => p.getByRole('list', { name: 'Results' })
+const list = (p: Page) =>
+  p.getByRole('list', { name: 'Results' }).or(p.getByRole('region', { name: 'Results' }))
 const row = (p: Page, title: string) => list(p).getByText(title, { exact: true })
 const mapView = (p: Page) => p.locator('.streets>g').getAttribute('transform')
 const discover = (p: Page) => p.getByLabel('Sort results').selectOption('discover')
