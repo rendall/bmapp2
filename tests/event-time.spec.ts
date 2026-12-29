@@ -265,6 +265,14 @@ test('Now starts at the current minute and reserves the entire track for the rem
     await expect(track).toHaveValue('0')
     await expect(track).toHaveAttribute('max', '421')
     await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:38 PM')
+    // With an odd number of steps the midpoint is between two stops.
+    // A drag from there must still reach the live edge exactly.
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 16)
+    await page.mouse.down()
+    await page.mouse.move(bounds.x + 10, bounds.y + 16, { steps: 4 })
+    await page.mouse.up()
+    await expect(track).toHaveValue('0')
+    await expect(button(page, 'Now')).toHaveAttribute('aria-pressed', 'true')
   } finally {
     await site.stop()
   }
