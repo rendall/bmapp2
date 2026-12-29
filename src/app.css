@@ -312,6 +312,10 @@ nav b {
   flex-direction: column;
   height: 100%;
 }
+/* Keep the list's scroll position for Back without painting sticky headings over details. */
+.explorer[inert] {
+  visibility: hidden;
+}
 .grip,
 .grip svg,
 .toggle-controls,
