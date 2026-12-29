@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { launchStyles } from '../../scripts/launch.ts'
 import { clock, shortDate, weekday, type Catalog, type Entry } from '../../src/lib/catalog.ts'
 import { photoURL } from '../../src/lib/photos.ts'
 import { shareLink } from '../../src/lib/sharing.ts'
@@ -62,7 +63,8 @@ function preview(origin: string, year: number, entry: Entry, image?: string) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffe6bc">
 <title>${title}</title>
 <link rel="canonical" href="${url}">
 <meta name="description" content="${description}">
@@ -79,9 +81,13 @@ ${mapTags}
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${imageURL}">
 <meta name="twitter:image:alt" content="${alt}">
+<style>
+${launchStyles('share')}
+#open:focus-visible { outline: 3px solid #a43515; outline-offset: -5px }
+</style>
 </head>
 <body>
-<a id="open" href="${target}">Open ${title} in BMApp</a>
+<a id="open" href="${target}" aria-label="Open ${title} in BMApp"></a>
 <script>location.replace(document.getElementById('open').href)</script>
 </body>
 </html>`

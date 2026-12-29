@@ -16,7 +16,7 @@ The Share button creates a link like `/share/2025/a2IVI000000yWeZ2AU` for Temple
 
 The response includes the listing title, year and description before any JavaScript runs. Open Graph and Twitter Cards use the same single image. Camps and art with an approved photo URL use that photograph. Events and listings without a photo use the wide map. This avoids replacing a photo with the map in apps like Signal for Android that keep the last `og:image`. The messaging app fetches the image directly, so an unavailable photo can leave a text-only preview.
 
-Browsers open the matching guide entry automatically. With JavaScript disabled, the page offers a direct link. An installed service worker routes shared links straight to the guide so they also work offline for downloaded years.
+The function returns HTTP 200 so preview crawlers can read the listing metadata. A permanent redirect to the app would send crawlers to the generic homepage because the server never receives the URL fragment. Browsers open the listing immediately with `location.replace`. A full-screen link with an accessible name also works by tap or keyboard. The function and the empty app shell inline the same mark and background so the transition needs no additional image request. An installed service worker routes shared links straight to the guide so they also work offline for downloaded years.
 
 ## Feedback on Netlify
 

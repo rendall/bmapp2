@@ -12,4 +12,4 @@
   node_bundler = "esbuild"
 
 [functions.share]
-  included_files = ["public/data/*.json", "public/data/photos/*.json"]
+  included_files = ["public/mark.svg", "public/data/*.json", "public/data/photos/*.json"]
