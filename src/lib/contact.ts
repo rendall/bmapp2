@@ -13,7 +13,7 @@ function website(value: unknown) {
   return url.href
 }
 
-export function campContact(url: unknown, contactEmail: unknown) {
+export function listingContact(url: unknown, contactEmail: unknown) {
   const email = typeof contactEmail === 'string' ? contactEmail.trim() : ''
   return {
     website: website(url),
@@ -22,7 +22,7 @@ export function campContact(url: unknown, contactEmail: unknown) {
   }
 }
 
-export async function fetchCampContact(year: number, id: string, signal: AbortSignal) {
+export async function fetchContact(year: number, id: string, signal: AbortSignal) {
   try {
     const response = await fetch('/data/contacts/' + year + '/' + encodeURIComponent(id), {
       cache: 'no-store',
@@ -32,8 +32,8 @@ export async function fetchCampContact(year: number, id: string, signal: AbortSi
     })
     if (!response.ok) return
     const data = await response.json()
-    if (!signal.aborted) return campContact(data.website, data.email)
+    if (!signal.aborted) return listingContact(data.website, data.email)
   } catch {
-    // A missing connection or contact record should never block camp details.
+    // A missing connection or contact record should never block listing details.
   }
 }

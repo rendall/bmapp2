@@ -2,12 +2,13 @@ import { regions, searchPlaces } from './geography.ts'
 import { matchesExperience } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
-import type { Entry } from './catalog.ts'
-import type { Filters } from './filters.ts'
+import type { Entry, Point } from './catalog.ts'
+import { isPlace, type Filters } from './filters.ts'
 export { initial, type Filters } from './filters.ts'
 
 export interface Query extends Filters {
   request: number
+  origin?: Point
 }
 export type PreviewQuery = Omit<Query, 'at'> & { preview: true }
 export type Response =
@@ -61,8 +62,8 @@ export class SearchEngine {
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })
   }
-  search(filters: Filters) {
-    return this.sections(filters).flatMap((section) => section.ids)
+  search(filters: Filters, origin?: Point) {
+    return this.sections(filters, origin).flatMap((section) => section.ids)
   }
   private matches({ text, kind, categories, audience, at, sort }: Filters) {
     const q = fold(text.trim())
@@ -123,7 +124,7 @@ export class SearchEngine {
     return new Float64Array(ends)
   }
 
-  sections(filters: Filters): SearchSection[] {
+  sections(filters: Filters, origin?: Point): SearchSection[] {
     const { at, sort, kind } = filters
     const matches = this.matches(filters)
     if (sort === 'time') {
@@ -136,7 +137,14 @@ export class SearchEngine {
       }
       return timeline
     }
-    if (sort === 'name') matches.sort((a, b) => this.alphabetical.compare(a.name, b.name))
+    const byName = (a: Entry, b: Entry) => this.alphabetical.compare(a.name, b.name)
+    if (sort === 'name') matches.sort(byName)
+    if (sort === 'distance' && origin && isPlace(kind)) {
+      // Use unrounded map coordinates. Unmapped places follow the mapped ones.
+      const distance = (e: Entry) =>
+        e.point ? Math.hypot(e.point.x - origin.x, e.point.y - origin.y) : Infinity
+      matches.sort((a, b) => distance(a) - distance(b) || byName(a, b))
+    }
     return matches.length ? [{ start: null, ids: matches.map((e) => e.id) }] : []
   }
 }

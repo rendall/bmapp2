@@ -1,3 +1,5 @@
+import type { Entry, Point } from '../src/lib/catalog.ts'
+import { initial, SearchEngine } from '../src/lib/search.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { distanceLabel, localeUnits, mapScale } from '../src/lib/distance.ts'
@@ -32,4 +34,30 @@ test('the scale bar measures a round distance in the selected system', () => {
   const metric = mapScale(0.15, 'metric')
   assert.equal(metric.label, '200 m')
   assert.ok(Math.abs(metric.width * 0.3048 - 30) < 0.001)
+})
+
+test('place sorting uses raw distances, alphabetical ties and keeps unmapped matches last', () => {
+  for (const kind of ['camp', 'art'] as const) {
+    const place = (name: string, point?: Point): Entry => ({
+      kind,
+      name,
+      id: name,
+      category: kind,
+      description: '',
+      address: '',
+      point,
+    })
+    const engine = new SearchEngine([
+      place('Absent'),
+      place('East', { x: 103, y: 4 }),
+      place('Far', { x: 106, y: 0 }),
+      place('Beside', { x: 100, y: 5 }),
+      place('Here', { x: 100, y: 0 }),
+      place('Unknown'),
+    ])
+    const filters = { ...initial, kind, sort: 'distance' as const }
+    const ordered = (x: number) => engine.search(filters, { x, y: 0 })
+    assert.deepEqual(ordered(100), ['Here', 'Beside', 'East', 'Far', 'Absent', 'Unknown'])
+    assert.deepEqual(ordered(106), ['Far', 'East', 'Here', 'Beside', 'Absent', 'Unknown'])
+  }
 })

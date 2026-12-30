@@ -154,3 +154,47 @@ for (const [year, choice, scheme, result, x, y] of [
     }
   })
 }
+
+test('the mystery button silently resets both PORNJ modes for another visit offline', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const mystery = button(page, 'Does this button even do anything?')
+    const choices = page.getByRole('radio', { name: /PORNJ/ })
+    await mark(page, -2423, 1242)
+    await expect(root(page)).toHaveAttribute('data-mode', 'pornj-night')
+    await button(page, 'BMApp settings').tap()
+    await expect(mystery).toHaveCount(0)
+    await button(page, 'About BMApp').tap()
+    await page.getByRole('switch', { name: 'Developer mode' }).tap()
+    await mystery.tap()
+    await expect(root(page)).toHaveAttribute('data-mode', 'dark')
+    await expect(mystery).toBeVisible()
+    await button(page, 'Close developer mode panel').tap()
+    await page.reload()
+    await button(page, 'BMApp settings').tap()
+    await expect(mode(page, 'System')).toBeChecked()
+    await expect(choices).toHaveCount(0)
+    await button(page, 'Close settings').tap()
+    await button(page, 'Your location').tap()
+    await button(page, 'Remove').tap()
+    await mark(page, -2423, 1242)
+    await button(page, 'BMApp settings').tap()
+    await expect(choices).toHaveCount(2)
+    await mode(page, 'Bioluminescence').tap()
+    await button(page, 'About BMApp').tap()
+    await page.getByRole('switch', { name: 'Developer mode' }).tap()
+    await mystery.tap()
+    await button(page, 'Close developer mode panel').tap()
+    await button(page, 'BMApp settings').tap()
+    await expect(mode(page, 'Bioluminescence')).toBeChecked()
+    await expect(choices).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})

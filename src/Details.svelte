@@ -20,7 +20,8 @@
   import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
   import { categoryOf, type Audience } from './lib/experience.ts'
-  import { fetchCampContact } from './lib/campContact.ts'
+  import { relatedPlaces } from './lib/artCamps.ts'
+  import { fetchContact } from './lib/contact.ts'
   import { kinds } from './lib/kinds.ts'
   let {
     year,
@@ -63,8 +64,11 @@
     pane.focus({ preventScroll: true })
   })
   let venue = $derived(entry?.venue ? entries.get(entry.venue) : undefined)
+  const related = $derived(entry ? relatedPlaces(year, entry, entries) : [])
   const contact = $derived(
-    connected && entry?.kind === 'camp' ? fetchCampContact(year, entry.id, getAbortSignal()) : undefined,
+    connected && (entry?.kind === 'camp' || entry?.kind === 'art')
+      ? fetchContact(year, entry.id, getAbortSignal())
+      : undefined,
   )
   const photoSource = $derived(entry?.kind === 'event' ? venue : entry)
   let events = $derived(
@@ -169,7 +173,7 @@
       {#if contact}
         {#await contact then links}
           {#if links?.website || links?.email}
-            <div class="camp-links">
+            <div class="contact-links">
               {#if links.website}
                 <a href={links.website} title={links.website} target="_blank" rel="noopener noreferrer">
                   <Globe size={17} />Website
@@ -205,6 +209,18 @@
         {#if entry.kind === 'event'}<p>Schedule unavailable</p>{/if}
         {@render favorite(entry)}
       {/if}
+      {#each related as { place, label } (place.id)}
+        {const PlaceIcon = $derived(kinds[place.kind].icon)}
+        <button class="link-row related {place.kind}" onclick={() => open(place)}>
+          <PlaceIcon size={20} />
+          <span>
+            <span class="eyebrow">{label}</span>
+            <strong>{place.name}</strong>
+            {@render address(place)}
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      {/each}
       {#if entry.note}<p class="fine">{entry.note}</p>{/if}
       {#if entry.kind === 'art'}{@render description()}{/if}
       {#if events.length}
@@ -239,13 +255,13 @@
 </section>
 
 <style>
-  .camp-links {
+  .contact-links {
     display: flex;
     flex-wrap: wrap;
     gap: 0 24px;
     margin: -6px 0 10px;
   }
-  .camp-links a {
+  .contact-links a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -255,7 +271,7 @@
     font-weight: 650;
     text-underline-offset: 3px;
   }
-  .camp-links a:focus-visible {
+  .contact-links a:focus-visible {
     outline: 3px solid var(--focus);
     border-radius: 6px;
   }

@@ -10,6 +10,6 @@ self.onmessage = ({ data }: MessageEvent<{ entries: Entry[] } | Query | PreviewQ
     self.postMessage({
       request: data.request,
       at: data.at,
-      sections: engine.sections(data),
+      sections: engine.sections(data, data.origin),
     } satisfies Response)
 }
