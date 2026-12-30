@@ -183,3 +183,57 @@ test('resuming a tour skips completed stops after reload and removing the guide 
     await site.stop()
   }
 })
+
+test('headphones follow listening availability in results and Saved without prefetching', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  const stop = silentStop(site)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const headphones = page.getByRole('img', { name: 'Audio tour available' })
+  const tree = page.locator('.results .art').filter({ hasText: 'Resonance Tree' })
+  const other = page
+    .locator('.results .art')
+    .filter({ has: page.getByText('Resonance', { exact: true }) })
+  let requests = 0
+  await page.route(recordings, async (route) => {
+    requests++
+    await route.fulfill({ body: stop, headers, contentType: 'audio/mp4' })
+  })
+  try {
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await button('Filters').tap()
+    await button('Art').tap()
+    await button('Close filters').tap()
+    await button('Search').tap()
+    await page.getByRole('searchbox').fill('Resonance')
+    await expect(tree.locator(headphones)).toBeVisible()
+    await expect(other).toBeVisible()
+    await expect(other.locator(headphones)).toHaveCount(0)
+    await context.setOffline(true)
+    await expect(tree.locator(headphones)).toHaveCount(0)
+    await context.setOffline(false)
+    await expect(tree.locator(headphones)).toBeVisible()
+    await button('Save Resonance Tree').tap()
+    await tree.locator('.result-info').tap()
+    expect(requests).toBe(0)
+    await button('Play audio for Resonance Tree').tap()
+    await expect(button('Pause audio for Resonance Tree')).toBeVisible()
+    await button('Close details').tap()
+    await button('Stop audio').tap()
+    await context.setOffline(true)
+    await expect(tree.locator(headphones)).toBeVisible()
+    await page.getByRole('button', { name: /^Saved/ }).tap()
+    await expect(page.locator('.itinerary').locator(headphones)).toBeVisible()
+    await page.locator('.status.ready').tap()
+    await button('Remove audio tour for 2026').tap()
+    await button('Remove audio').tap()
+    await button('Close downloads').tap()
+    await expect(page.locator('.itinerary').locator(headphones)).toHaveCount(0)
+    expect(requests).toBe(1)
+  } finally {
+    await site.stop()
+  }
+})

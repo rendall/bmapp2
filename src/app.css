@@ -546,6 +546,10 @@ nav b {
   padding-right: calc(var(--pad) - 10px);
   gap: 4px;
 }
+/* Place-only lists omit the category line. Keep the virtual row measurement in sync. */
+.results.places :is(.measure, .result) {
+  height: max(57px, calc(var(--row) - 16px));
+}
 .result:after {
   content: '';
   position: absolute;
@@ -608,6 +612,20 @@ nav b {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
+}
+.audio-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.audio-title strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.audio-title svg {
+  color: var(--ink);
+  stroke-width: 1.75;
 }
 .event-line {
   display: flex;

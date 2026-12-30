@@ -8,6 +8,7 @@
     SlidersHorizontal,
     MapPin,
     Bookmark,
+    Headphones,
     ArrowDownWideNarrow,
     Clock3,
     X,
@@ -30,6 +31,7 @@
     restorePosition,
     windowGroups,
   } from './lib/timeline.ts'
+  import { tours } from './lib/audio.svelte.ts'
   import { kinds } from './lib/kinds.ts'
   import {
     bookmarkId,
@@ -898,6 +900,16 @@
     <span class="street">{entry.address || 'Location not listed'}</span>{@render distance(entry)}
   </span>
 {/snippet}
+{#snippet listingTitle(entry: Entry)}
+  {#if entry.kind === 'art' && tours[catalog.year]?.track(entry.id)?.available(connected)}
+    <span class="audio-title">
+      <strong>{entry.name}</strong>
+      <Headphones size={16} role="img" aria-label="Audio tour available" />
+    </span>
+  {:else}
+    <strong>{entry.name}</strong>
+  {/if}
+{/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
   {const slot = $derived(slotFor(entry, start))}
   {const hint = $derived(
@@ -935,15 +947,17 @@
     >
       <span class="badge"><Icon size={22} /></span>
       <span class="copy">
-        <span class="event-line">
-          <span class="eyebrow">
-            {entry.kind === 'event' ? entry.category : entry.kind}
+        {#if entry.kind === 'event' || filters.kind === 'all'}
+          <span class="event-line">
+            <span class="eyebrow">
+              {entry.kind === 'event' ? entry.category : entry.kind}
+            </span>
+            {#if hint}<span class={['repeat', { last: hint === 'Last chance' }]}>
+                {hint}
+              </span>{/if}
           </span>
-          {#if hint}<span class={['repeat', { last: hint === 'Last chance' }]}>
-              {hint}
-            </span>{/if}
-        </span>
-        <strong>{entry.name}</strong>
+        {/if}
+        {@render listingTitle(entry)}
         <span class="metadata">
           {#if slot}<span class="occurrence">
               <Clock3 />{time.row(slot, grouped, selectedTime)}
@@ -1028,7 +1042,7 @@
     <div class="explorer" hidden={itinerary} inert={!!id}>
       {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{/if}
       <div
-        class={['results', { sticky, distances: marked && !pausedTime }]}
+        class={['results', { sticky, places: isPlace(filters.kind), distances: marked && !pausedTime }]}
         role={grouped ? 'region' : 'list'}
         style:--heading-height={headingHeight + 'px'}
         aria-label="Results"
@@ -1134,7 +1148,7 @@
                       : time.span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
                       · Ended{/if}
                   </b>{:else}<b>{e.category}</b>{/if}
-                <strong>{e.name}</strong>{@render address(e)}
+                {@render listingTitle(e)}{@render address(e)}
                 {#if !entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end))}<small>
                     Saved before a schedule change
                   </small>{/if}
