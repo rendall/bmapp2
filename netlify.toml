@@ -13,3 +13,6 @@
 
 [functions.share]
   included_files = ["public/mark.svg", "public/feedback/appearance.js", "public/data/*.json", "public/data/photos/*.json"]
+
+[functions.contact]
+  included_files = ["generated/contacts/*.json"]

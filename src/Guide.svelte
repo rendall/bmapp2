@@ -61,6 +61,7 @@
     units,
     timeMode,
     selectTimeMode,
+    connected,
     showPhotos,
     header,
     controlsHidden = $bindable(),
@@ -79,6 +80,7 @@
     units: Units
     timeMode: 'playa' | 'default' | null
     selectTimeMode: (playa: boolean) => void
+    connected: boolean
     showPhotos: boolean
     header: Snippet<[toolbar: Snippet | undefined, playa: boolean, clockSettings?: Snippet]>
     controlsHidden: boolean
@@ -1088,6 +1090,7 @@
           {toggleMode}
           audience={itinerary ? 'all' : filters.audience}
           entry={selected}
+          {connected}
           {photoFor}
           {entries}
           {saved}

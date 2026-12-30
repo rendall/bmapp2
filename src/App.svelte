@@ -697,6 +697,7 @@
       {timeMode}
       {selectTimeMode}
       {header}
+      {connected}
       showPhotos={photos.enabled && connected}
       catalog={data}
       bind:controlsHidden

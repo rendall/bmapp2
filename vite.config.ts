@@ -2,11 +2,11 @@ import { defineConfig, type Connect } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { appVersion } from './scripts/app-version.ts'
 import { appearanceScript, launchStyles } from './scripts/launch.ts'
-import { shareRoute } from './scripts/share-route.ts'
+import { functionRoute } from './scripts/function-routes.ts'
 
 function serveLinks({ middlewares }: { middlewares: Connect.Server }) {
   middlewares.use((req, res, next) => {
-    shareRoute(req, res).then((handled) => {
+    functionRoute(req, res).then((handled) => {
       if (!handled) next()
     }, next)
   })
@@ -16,7 +16,7 @@ export default defineConfig({
   plugins: [
     svelte(),
     {
-      name: 'share-links',
+      name: 'bmapp-functions',
       configureServer: serveLinks,
       configurePreviewServer: serveLinks,
       // Keep the handoff visible while a listing opens, including offline.
