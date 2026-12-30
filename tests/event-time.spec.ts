@@ -197,7 +197,7 @@ test('the compact time picker combines the date and time, and spans both landsca
     await open(page, site.origin)
     await select(page, 9)
     const picker = page.locator('.timebar.expanded')
-    await expect(picker.locator('strong')).toHaveText('In about 2¼ hours')
+    await expect(picker.locator('strong')).toHaveText('In 2¼ hours')
     await expect(picker.locator('.time-label small')).toHaveText('Playa Time')
     await button(page, 'Switch to Default Time').tap()
     await expect(picker.locator('strong')).toHaveText('Thu, Sep 3 · 12:00 PM')
@@ -253,13 +253,13 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await select(page, 12)
-    await expect(page.locator('.time-label strong')).toHaveText('In about 3 hours')
+    await expect(page.locator('.time-label strong')).toHaveText('In 3 hours')
     await expect(page.locator('.time-label small')).toHaveText('Playa Time')
     await resume('12:15')
     await expect(slider(page)).toHaveValue('8')
-    await expect(page.locator('.time-label strong')).toHaveText('In about 2 hours')
+    await expect(page.locator('.time-label strong')).toHaveText('In 2 hours')
     await expect(page.locator('.time-label small')).toHaveText('Playa Time')
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In about 2 hours')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 2 hours')
     await button(page, 'Now').tap()
     await resume('14:15')
     await button(page, 'Refresh at Now').tap()
@@ -509,7 +509,7 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await expect(artwork.locator('.venue-time')).toHaveCount(7)
     await expect(artwork.locator('.venue-time.past')).toHaveCount(2)
     await button(page, 'Switch to Playa Time').tap()
-    await expect(artwork).toContainText('Starts in about 1½ hours')
+    await expect(artwork).toContainText('Starts in 1½ hours')
   } finally {
     await site.stop()
   }
@@ -616,11 +616,12 @@ test('browsing is independent of simulated Now, including after sleep and across
     await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await select(page, 12)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 3 hours')
     await wake(5)
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In about 3 hours')
     await expect(page.getByRole('heading', { name: 'Starts at 3:00 PM' })).toBeInViewport()
     await expect(page.locator('.result').filter({ hasText: 'EcoMeditation' }).first()).toContainText(
-      'Ends in about an hour',
+      'Ends in an hour',
     )
     await button(page, 'Switch to Default Time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 3:00 PM')

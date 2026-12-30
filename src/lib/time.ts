@@ -31,7 +31,8 @@ function elapsed(minutes: number) {
   const quarters = Math.round(distance / 15)
   const length =
     quarters === 4 ? 'an hour' : Math.floor(quarters / 4) + fractions[quarters % 4] + ' hours'
-  return minutes > 0 ? 'In about ' + length : 'About ' + length + ' ago'
+  const label = distance === quarters * 15 ? length : 'about ' + length
+  return minutes > 0 ? 'In ' + label : label[0].toUpperCase() + label.slice(1) + ' ago'
 }
 
 function spokenClock(t: number) {
@@ -65,7 +66,7 @@ function phrase(verb: string, label: string) {
   return (
     verb +
     ' ' +
-    label.replace(/^(In |Today |Tonight |Tomorrow |Yesterday |Now$|About |Midnight )/, (s) =>
+    label.replace(/^(In |Today |Tonight |Tomorrow |Yesterday |Now$|An |About |Midnight )/, (s) =>
       s.toLowerCase(),
     )
   )
