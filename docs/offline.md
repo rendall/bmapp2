@@ -2,7 +2,7 @@
 
 Use the [production preview](../README.md#running-locally) for local testing. Keep the same origin and browser profile between sessions. The [2026 guide](guides.md#2026-iburn-snapshot) is about 2.15 MB uncompressed, including the map. Older guides download on demand.
 
-See the [guide data versioning policy](data-versioning.md) for planned major and minor update notices. The sections below describe current behavior.
+See the [guide data versioning policy](data-versioning.md) for release criteria and examples.
 
 ## Offline storage and updates
 
@@ -10,7 +10,7 @@ BMApp checks the small `/data/guides.json` index at launch, on reconnect and whe
 
 You can switch back to a historical year at any time. BMApp remembers the highest year saved on this device. Revising that year, removing it or installing an app update won’t override your choice. On existing installations, BMApp uses the highest downloaded year for this comparison and ignores old deferrals. A shared link to an older entry opens that entry for the visit. The next normal launch can still pick up a newer year.
 
-**Offline ready** means the app and selected guide are saved. If the guide is saved but the app cannot confirm offline startup, the [setup warning](warning.png) explains how to retry and keep browsing. Use **Get updated guide** in Offline guides to add camp classifications and restroom markers to an older download.
+**Offline ready** means the app and selected guide are saved. If the guide is saved but the app cannot confirm offline startup, the [setup warning](warning.png) explains how to retry and keep browsing. A small orange dot marks an update to a historical guide you’re viewing. Major changes to the latest installed Burn guide get a banner. Choose **Update now** or **Skip**. In **Offline guides**, **Check for updates** includes minor and skipped revisions for every installed year. A guide saved before versioning may appear as **Earlier copy** when its checksum differs from the published guide.
 
 ## App updates
 
@@ -18,7 +18,7 @@ A versioned service worker carries the original HTML from the build. It checks t
 
 ## Guide integrity and saved plans
 
-Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. The app saves the new catalog and year preference together in a single IndexedDB transaction. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** BMApp has no accounts, analytics, cloud sync or external map service.
+Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. The app saves the new catalog and its version together in a single IndexedDB transaction. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** BMApp has no accounts, analytics, cloud sync or external map service.
 
 ## Online photos
 

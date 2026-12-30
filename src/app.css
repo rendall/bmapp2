@@ -2128,3 +2128,42 @@ dialog::backdrop {
   padding-inline: 8px;
   text-decoration: underline;
 }
+
+.status.guide-dot {
+  position: relative;
+}
+.guide-dot::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e75417;
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.guide-update {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.guide-update > div:first-child {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.guide-actions {
+  display: flex;
+  gap: 12px;
+}
+.guide-actions .primary {
+  width: auto;
+}
+.manager .guide-update {
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.manager .guide-update p {
+  margin: 3px 0 0;
+  color: inherit;
+}

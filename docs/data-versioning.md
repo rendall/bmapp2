@@ -1,6 +1,6 @@
 # Guide data versioning policy
 
-**Status** — This policy defines how BMApp should announce revisions to downloaded guides. Major and minor notices are planned. See [Offline use and updates](offline.md) for what works today.
+BMApp checks for revisions automatically. People choose whether to replace an installed guide. See [Offline use and updates](offline.md) for download and recovery details.
 
 ## When to interrupt someone
 
@@ -21,6 +21,14 @@ Each year has its own sequence, starting at **1.0**. For a minor revision, incre
 
 Publish embargoed locations only after release is authorized. Keep them out of earlier downloads. For each major release, write a short note explaining why someone would want to update. For example, “Camp placements and event locations are now available.”
 
+## Publishing a revision
+
+In [scripts/prepare.ts](../scripts/prepare.ts), edit the year's entry in `releases`. An unlisted year starts at `1.0`. Use a new version for every change to the guide file. BMApp compares the two numbers separately, so 1.10 follows 1.9. Never reuse a version for different bytes or roll a version backwards. To undo a mistake, publish corrected data with a higher version.
+
+For example, the entry for a placement release could read `2027: { version: '2.0', majorNote: 'Camp placements are available.' }`. Keep that note (up to 240 characters) through 2.x so someone coming from 1.x sees the reason to update. Replace it for 3.0.
+
+Run `npm run build` and `npm run verify`. Publish the generated guide, photo index, `data/guides.json` and matching share function together. For a data-only release, preserve the deployed app shell and service worker so the guide change does not also trigger an app restart prompt. A full rebuild embeds the new index in the app as a fallback.
+
 ## Which versions to check
 
 When BMApp opens, resumes or reconnects online, check for an app update and consult the published guide index. Compare versions on the device. One small index can cover every year without sending the server a list of installed guides or requesting each year separately.
@@ -33,7 +41,7 @@ When BMApp opens, resumes or reconnects online, check for an app update and cons
 | Other installed past guides       | Skip revision checks                                         | Offer the latest major or minor revision |
 | Deleted or never installed guides | Skip revision checks                                         | Leave available for a fresh download     |
 
-The current guide is the year BMApp designates as active in the published index. If 2027 is active and someone is browsing an installed 2017 guide, they can see a major update notice for their installed 2027 guide and a quiet indicator for 2017. Saved items alone do not count as an installed guide.
+The current guide is the newest year in the published index. If 2027 is active and someone is browsing an installed 2017 guide, they can see a major update notice for their installed 2027 guide and a quiet indicator for 2017. Saved items alone do not count as an installed guide.
 
 ## What people see
 

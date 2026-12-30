@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte'
+  import { onMount, tick, type Snippet } from 'svelte'
   import {
     Compass,
     Bookmark,
@@ -29,6 +29,8 @@
     openLibrary,
     handledYear,
     readCatalog,
+    installedGuides,
+    removeCatalog,
     download,
     prepareOffline,
     problem,
@@ -40,7 +42,16 @@
   } from './lib/storage.ts'
 
   import bundled from './catalogs.generated.json'
-  import { editions, openingYear, publishedEditions } from './lib/editions.ts'
+  import {
+    editions,
+    openingYear,
+    publishedEditions,
+    revision,
+    installedVersion,
+    validVersion,
+    type Edition,
+    type Installed,
+  } from './lib/editions.ts'
 
   const shipped = editions(bundled, [])
   let years = $state.raw(shipped)
@@ -85,8 +96,13 @@
   let data = $state.raw<Catalog>()
   let controlsHidden = $state(false)
   let saved = $state.raw(new Map<string, Favorite>())
-  let available = $state<number[]>([])
-  let needsUpdate = $state(false)
+  let installed = $state.raw<Record<number, Installed>>({})
+  const available = $derived(Object.keys(installed).map(Number))
+  let skipped = $state<Record<number, string>>({})
+  let checking = $state(false)
+  let checked = $state(false)
+  let dismissed = $state<number[]>([])
+  let checkFailed = $state(false)
   let offlineReady = $state(false)
   let shellError = $state('')
   let error = $state('')
@@ -111,6 +127,46 @@
   const yearFromRoute = () => Number(location.hash.split('/')[2])
   const ready = $derived(Boolean(data && offlineReady))
   let current = $derived(data?.year ?? selected)
+
+  function noticeFor(e: Edition) {
+    return installed[e.year] && revision(installed[e.year], e, e.year === latest, skipped[e.year])
+  }
+  const majorOffer = $derived(noticeFor(years[0]) === 'major' ? years[0] : undefined)
+  const dot = $derived(years.some((e) => e.year === current && noticeFor(e) === 'historical'))
+  const offers = $derived(
+    years.filter((e) => {
+      if (checked && !dismissed.includes(e.year)) return !!noticeFor(e)
+      return e === majorOffer || (dot && e.year === current)
+    }),
+  )
+
+  function focusOffer() {
+    manager.querySelector<HTMLElement>('.guide-update')?.focus()
+  }
+
+  function readSkips() {
+    try {
+      const values: Record<number, string> = {}
+      for (const year of available) {
+        const value = localStorage.getItem('bmapp.skip.' + year)
+        if (validVersion(value)) values[year] = value
+      }
+      skipped = values
+    } catch {
+      /* Keep this session's choices. */
+    }
+  }
+
+  function skip(e: Edition) {
+    if (!e.version) return
+    skipped[e.year] = e.version
+    if (checked) dismissed.push(e.year)
+    try {
+      localStorage.setItem('bmapp.skip.' + e.year, e.version)
+    } catch {
+      /* Keep this session's choice. */
+    }
+  }
 
   const working = $derived(starting || !!busy || saving > 0)
 
@@ -140,24 +196,41 @@
             : 'Checking…',
   )
 
+  async function syncInstalled() {
+    installed = await installedGuides(db, shipped)
+    readSkips()
+  }
+
   async function checkForGuides() {
-    // The running app may still be served by last year's offline worker.
-    // Never block access to an installed guide on this network request.
-    if (!db || !connected) return
+    // Don't block access to a saved guide while checking the small public index.
+    if (!db || !connected) return false
     try {
       const published = await publishedEditions()
-      // A newly announced year can be revised before the next app release.
-      // Keep bundled checksums pinned and refresh the discovered years.
-      const next = editions(editions(shipped, published), years)
-      if (
-        next.length === years.length &&
-        next.every((e, i) => e.sha === years[i].sha && e.bytes === years[i].bytes)
-      )
-        return
-      years = next
-      await db.put('preferences', next, 'editions')
+      const next = editions(years, published)
+      if (next.length !== years.length || next.some((e, i) => e !== years[i])) {
+        years = next
+        await db.put('preferences', next, 'editions')
+      }
+      return true
     } catch {
-      // The bundled index and previously saved guides remain usable.
+      return false
+    }
+  }
+
+  async function manualCheck() {
+    checking = true
+    checked = checkFailed = false
+    dismissed = []
+    try {
+      await syncInstalled()
+      if (await checkForGuides()) checked = manager.open
+      else checkFailed = true
+    } catch {
+      checkFailed = true
+    } finally {
+      checking = false
+      await tick()
+      if (checked && offers.length) focusOffer()
     }
   }
 
@@ -173,7 +246,7 @@
       // switch from disk, unless the user already changed or removed it.
       handled = await handledYear(db)
       if (!pending) {
-        available = await db.getAllKeys('catalogs')
+        await syncInstalled()
         if (!available.includes(latest) || (await db.get('preferences', 'selected')) !== latest) return
       }
       await load(latest, { automatic: true })
@@ -190,6 +263,7 @@
   async function resume() {
     void updates.check()
     if (starting || !db || !connected || fatal) return
+    await syncInstalled().catch(() => {})
     await checkForGuides()
     await catchUp()
   }
@@ -269,7 +343,7 @@
     void offline()
     try {
       db = await openLibrary()
-      available = await db.getAllKeys('catalogs')
+      await syncInstalled()
       years = editions(bundled, await db.get('preferences', 'editions'))
       const previous = await db.get('preferences', 'selected')
       const preferred = typeof previous === 'number' ? previous : undefined
@@ -314,27 +388,34 @@
     failed = undefined
     confirmDelete = undefined
     const edition = years.find((e) => e.year === year)!
+    const updating = refresh && !!installed[year]
     controller = new AbortController()
     try {
       let result = refresh ? undefined : await readCatalog(db, year)
       const fresh = !result
       if (!result) {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
-        result = await download(db, edition, years, signal, (p) => (percent = p))
+        result = await download(db, edition, years, signal, (p) => (percent = p), updating)
         handled = Math.max(handled, year)
-        available = await db.getAllKeys('catalogs')
+        await syncInstalled()
       } else if (!automatic && !starting) {
         // Only a manual choice should override the selection in another tab.
         await selectYear(db, year).catch(() =>
           flash('Year opened. Could not remember this selection on your device.'),
         )
       }
+      if (updating && year !== current && data) {
+        if (manager.open) manager.close()
+        flash(year + ' guide updated.')
+        return
+      }
+      if (!fresh && !starting && year !== latest) void checkForGuides()
       saved = await savedFor(db, year)
       selected = year
       controlsHidden = false
       data = result.data
-      needsUpdate = result.sha !== edition.sha
-      if (keepRoute) readRoute()
+      if (updating) visit?.flush()
+      if (keepRoute || updating) readRoute()
       else navigate(false, { replace: true })
       manager.close()
       if (fresh || automatic) justDownloaded = true
@@ -354,9 +435,9 @@
   async function remove(year: number) {
     saving++
     try {
-      await db.delete('catalogs', year)
+      await removeCatalog(db, year)
       storeMapLocation(year)
-      available = await db.getAllKeys('catalogs')
+      await syncInstalled()
       confirmDelete = undefined
       error = ''
       failed = undefined
@@ -364,7 +445,6 @@
         data = undefined
         await selectYear(db, 0)
         saved = new Map()
-        needsUpdate = false
         visit?.leave()
         visit = undefined
         history.replaceState({}, '', '/')
@@ -396,6 +476,7 @@
   function manage() {
     confirmDelete = undefined
     manager.showModal()
+    if (offers.length) focusOffer()
   }
 </script>
 
@@ -404,6 +485,7 @@
   onpagehide={() => visit?.flush()}
   onstorage={(event) => {
     photos.refresh()
+    if (!event.key || event.key.startsWith('bmapp.skip.')) readSkips()
     if (!event.key || event.key === unitsKey) units = readUnits()
   }}
   onpageshow={() => photos.refresh()}
@@ -455,10 +537,10 @@
       </button>
     </nav>
     <button
-      class={['status', { ready }]}
+      class={['status', { ready, 'guide-dot': dot }]}
       disabled={starting && !busy}
       onclick={manage}
-      aria-label={status + '. Manage downloads'}
+      aria-label={status + (dot ? '. Guide update available' : '') + '. Manage downloads'}
       title={status + ' · Offline guides'}
     >
       {#if ready}<CloudCheck size={17} />
@@ -504,6 +586,8 @@
     {/if}
     {#if busy}
       <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
+    {:else if majorOffer && !updates.waiting && !shellError}
+      {@render offer(majorOffer)}
     {:else if pending && (!connected || failed === latest)}
       <button class="advisory problem" onclick={manage}>
         <span>
@@ -596,7 +680,33 @@
     </div>
   {/if}
 {/snippet}
-<dialog bind:this={manager} class="manager" aria-label="Downloads">
+{#snippet offer(e: Edition)}
+  <aside class="advisory guide-update" tabindex="-1" aria-label={e.year + ' guide update'}>
+    <div>
+      <strong>{e.year} guide update available</strong>
+      <p>
+        {installedVersion(installed[e.year], e)
+          ? 'v' + installedVersion(installed[e.year], e)
+          : 'Earlier copy'} → v{e.version}
+      </p>
+      {#if e.majorNote && revision(installed[e.year], e, true) === 'major'}<p>{e.majorNote}</p>{/if}
+    </div>
+    <div class="guide-actions">
+      <button class="primary" disabled={working} onclick={() => load(e.year, { refresh: true })}>
+        Update now
+      </button>
+      <button disabled={working} onclick={() => skip(e)}>Skip</button>
+    </div>
+  </aside>
+{/snippet}
+<dialog
+  onclose={() => {
+    checked = checkFailed = false
+  }}
+  bind:this={manager}
+  class="manager"
+  aria-label="Downloads"
+>
   <div class="dialog-head">
     <h2>Offline guides</h2>
     <button aria-label="Close downloads" class="icon" onclick={() => manager.close()}><X /></button>
@@ -629,17 +739,17 @@
     {:else if !data}
       <p>BMApp is saved. Download a year to use the guide offline.</p>
     {/if}
-    {#if needsUpdate}
-      <p>A newer version of the {current} guide is available. Your saved items will stay.</p>
-      <button class="outline" disabled={!!busy} onclick={() => load(current, { refresh: true })}>
-        Get updated guide
-      </button>
+    {#if !busy && !checking}
+      {#each offers as edition}
+        {@render offer(edition)}
+      {/each}
     {/if}
     {#if busy}{@render progress()}{/if}
     {@render failure()}
     {#each years as edition}
       {const y = $derived(edition.year)}
-      {const installed = $derived(available.includes(y))}
+      {const copy = $derived(installed[y])}
+      {const version = $derived(copy && installedVersion(copy, edition))}
       <div class="edition">
         <strong>{y}</strong>
         {#if confirmDelete === y}
@@ -647,8 +757,14 @@
           <button onclick={() => (confirmDelete = undefined)}>Cancel</button>
           <button class="danger" onclick={() => remove(y)}>Remove guide</button>
         {:else}
-          <span>{installed ? 'Saved' : (edition.bytes / 1e6).toFixed(1) + ' MB'}</span>
-          {#if installed}
+          <span>
+            {copy
+              ? version
+                ? 'v' + version
+                : 'Earlier copy'
+              : (edition.bytes / 1e6).toFixed(1) + ' MB'}
+          </span>
+          {#if copy}
             {#if data?.year === y}<strong class="ok"><Check size={16} /> In use</strong>
             {:else}<button class="outline" disabled={!!busy} onclick={() => load(y)}>Open</button>{/if}
             <button
@@ -656,7 +772,12 @@
               aria-label={'Update ' + y}
               title="Update download"
               disabled={!!busy}
-              onclick={() => load(y, { refresh: true })}
+              onclick={() => {
+                if (!noticeFor(edition)) return load(y, { refresh: true })
+                checked = true
+                dismissed = []
+                void tick().then(focusOffer)
+              }}
             >
               <RefreshCw size={17} />
             </button>
@@ -682,6 +803,16 @@
         {/if}
       </div>
     {/each}
+    <button class="outline" disabled={working || checking} onclick={manualCheck}>
+      <RefreshCw size={16} />
+      {checking ? 'Checking guides…' : 'Check for updates'}
+    </button>
+    <div role="status">
+      {#if checkFailed}Couldn’t check guides. Check your connection and try again.
+      {:else if checked && !offers.length && !dismissed.length && available.length}Your saved guides are
+        up to date.
+      {:else if checked && !available.length}No guides installed.{/if}
+    </div>
     <h3><HardDrive size={17} /> On this device</h3>
     <p>
       Removing a guide keeps your itinerary. Clearing site data or device storage eviction can erase
