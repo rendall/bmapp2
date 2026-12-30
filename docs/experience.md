@@ -32,6 +32,31 @@ Each column counts camps. Audience columns can overlap. “With sessions” requ
 | 2025 | 831 | 606 | 6 | 32 |
 | 2026 | 633 | 475 | 8 | 26 |
 
+## What changed in 2026
+
+[Choosing a guide?](choosing-a-guide.md) For a recurring offering, try Camps. To find every listed opportunity in a category, switch to Events and check your audience and time filters.
+
+We compared two ways of classifying the **same 2026 schedule**. The former rule gave each listing one vote. The current rule gives each scheduled session one vote, across all categories. A camp can lose a tag when its other activities repeat more often.
+
+Of 1,184 camps, 633 had linked sessions. Of those, 475 earned at least one tag. The table counts camps with at least one session in each category (Hosts), then compares tags under the two rules with Audience set to Everything. The last column counts matching sessions at camps with that tag under the current rule, out of all matching sessions linked to camps. A camp can appear in several rows.
+
+| Category | Hosts | Former | Gained | Lost | Current | Sessions at tagged camps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arts & Crafts | 116 | 27 | 33 | 6 | 54 | 284 / 417 |
+| Beverages | 186 | 60 | 69 | 5 | 124 | 734 / 880 |
+| Class/Workshop | 244 | 145 | 28 | 20 | 153 | 1,290 / 1,488 |
+| Food | 144 | 42 | 50 | 7 | 85 | 376 / 481 |
+| Kid-friendly | 19 | 4 | 4 | 0 | 8 | 63 / 102 |
+| Mature | 65 | 18 | 9 | 1 | 26 | 180 / 237 |
+| Music/Party | 309 | 150 | 23 | 20 | 153 | 860 / 1,121 |
+| Other | 253 | 0 | 0 | 0 | 0 | 0 / 1,457 |
+
+Food illustrates the tradeoff. Tagged camps hosted **192 of 481 Food sessions (40%)** under the former rule and **376 (78%)** under the current one. Requiring only two Food sessions would include 105 camps hosting 442 sessions (92%). Those extra 20 camps include places where food is a small part of a busy schedule. These figures measure what the filter brings into view. They cannot tell us whether visitors would describe a place as a food camp.
+
+The default Exclude mature setting leaves 79 Food camps. The Mature tag requires a pattern, while exclusion takes effect with a single mature listing. Other contributes to the denominator even though it never earns a tag.
+
+To reproduce the comparison with Node 24, follow the [build instructions](../README.md), run `npm run catalog`, then run `node scripts/audit-camps.mjs`. The [audit](../scripts/audit-camps.mjs) checks the stored counts against normalized sessions, applies the former rule to the same listings and reads current tags through the app’s filter. The counts above use the 2026 guide checked on December 30, 2026. A later guide revision may change them.
+
 ## Examples
 
 - Crepiphany in 2026 lists one Food event with six sessions. It qualifies for Food. With Audience set to Everything, 85 camps now qualify for Food, up from 42. The default Exclude mature view returns 79.
