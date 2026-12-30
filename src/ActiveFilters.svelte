@@ -2,7 +2,6 @@
   import { Clock3, Search, X } from '@lucide/svelte'
   import { kinds } from './lib/kinds.ts'
   import type { TimeDisplay } from './lib/time.ts'
-  import { audiences } from './lib/experience.ts'
   import type { Filters } from './lib/search.ts'
   let {
     filters,
@@ -70,14 +69,6 @@
   {#if filters.kind !== 'all'}
     {const conf = $derived(kinds[filters.kind as keyof typeof kinds])}
     {@render tag(conf.name, () => change({ kind: 'all' }), filters.kind, conf.name, conf.icon)}
-  {/if}
-  {#if filters.audience !== 'all'}
-    {@render tag(
-      audiences[filters.audience],
-      () => change({ audience: 'all' }),
-      filters.kind === 'art' ? 'paused' : 'camp',
-      audiences[filters.audience],
-    )}
   {/if}
   {#each filters.categories as activity (activity)}
     {@render tag(

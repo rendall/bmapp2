@@ -59,7 +59,7 @@ test('land at the next start, scroll up to the soonest ending session and down i
     await select(page, 3 * 96 + 57)
     await button(page, 'Collapse time controls').tap()
     await expect(button(page, 'Remove time Wed 2:15 PM')).toBeVisible()
-    await expect(page.getByText('3,702 sessions')).toBeVisible()
+    await expect(page.getByText('3,553 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe('Cameltopia Hump Day Party')
     await expect(pin(page, 'Cameltopia')).toHaveCount(1)
     await expect(page.getByText(/Starting soon|Already underway/)).toHaveCount(0)
@@ -272,7 +272,7 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await button(page, 'Collapse time controls').tap()
-    await expect(page.getByText('3,702 sessions')).toBeVisible()
+    await expect(page.getByText('3,553 sessions')).toBeVisible()
     await button(page, 'Explore by time').tap()
     await expect.poll(() => first(page)).toBe('EcoMeditation')
     await page.setViewportSize({ width: 320, height: 568 })
@@ -365,7 +365,7 @@ test('an offline guide enters and leaves Burn week on Playa time', async ({ page
     await expect(slider(page)).toBeEnabled()
     await expect(slider(page)).toHaveAttribute('max', '767')
     await button(page, 'Collapse time controls').tap()
-    await expect(page.getByText('8,080 results')).toBeVisible()
+    await expect(page.getByText('7,773 results')).toBeVisible()
   } finally {
     await site.stop()
   }

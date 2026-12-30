@@ -2,6 +2,8 @@
 
 Open **Camps → Experience Filters → Kid-friendly** in 2025 to see three matches. Open Black Rock Cinemas to see the evidence and its mature exception. Switch to Events for 39 individual kids’ listings or Art for all 341 artworks. The choices stay in place as you switch views, type, clear a query or return from details. Saved items are independent of these filters.
 
+**Audience** defaults to **Exclude mature**. Choose **Everything** to include all listings, or select **Kid-friendly** or **Mature**. BMApp remembers the applied choice across years and offline restarts on this device. Clearing a search or other filters leaves Audience unchanged. Change it in Filters.
+
 ## Evidence and thresholds
 
 The [build step](../scripts/programs.ts) uses each year's structured host links and event categories. Each distinct event ID contributes one vote to its host camp, even if it runs every day. Venue links to artwork, descriptions, addresses and unlinked events contribute nothing. A camp with no evidence remains available in unfiltered browsing.
