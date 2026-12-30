@@ -451,6 +451,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
     let page = await context.newPage()
     const update = (p: Page) => p.getByRole('button', { name: 'Update BMApp', exact: true })
     await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
     await page.getByRole('button', { name: 'BMApp settings' }).click()
     await page.getByRole('radio', { name: 'Dark', exact: true }).click()
     await page.getByRole('button', { name: 'Close settings' }).click()
