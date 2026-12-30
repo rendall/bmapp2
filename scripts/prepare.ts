@@ -3,7 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { archive, historyDir, legacy } from './source.ts'
 import { normalize, photoIndex } from './normalize.ts'
+import { validVersion } from '../src/lib/editions.ts'
 import { years } from './cities.ts'
+// Only change a year's version when publishing new guide data.
+// Carry the major release note forward through that major's minor releases.
+const releases: Record<number, { version: string; majorNote?: string }> = {
+  2026: { version: '1.0' },
+}
 const selected = process.env.BMAPP_LEGACY_ONLY === '1' ? [2017] : years
 if (selected.length > 1)
   execFileSync(
@@ -37,7 +43,10 @@ const manifest = selected.map((year) => {
     bytes.length,
     'bytes',
   )
-  return { year, bytes: bytes.length, sha, url }
+  const release = releases[year] ?? { version: '1.0' }
+  if (!validVersion(release.version) || (release.majorNote?.length ?? 0) > 240)
+    throw new Error('Invalid release for ' + year)
+  return { year, bytes: bytes.length, sha, url, ...release }
 })
 writeFileSync('src/catalogs.generated.json', JSON.stringify(manifest))
 // Service workers may be serving a previous build when a new year is published.

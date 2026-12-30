@@ -3,6 +3,41 @@ export interface Edition {
   bytes: number
   sha: string
   url: string
+  version?: string
+  majorNote?: string
+}
+
+export interface Installed {
+  sha: string
+  version?: string
+}
+
+export function validVersion(version: unknown): version is string {
+  return typeof version === 'string' && /^[1-9]\d{0,5}\.(0|[1-9]\d{0,5})$/.test(version)
+}
+
+export function major(version = '1.0') {
+  return Number(version.split('.')[0])
+}
+
+export function compareVersions(a = '1.0', b = '1.0') {
+  return major(a) - major(b) || Number(a.split('.')[1]) - Number(b.split('.')[1])
+}
+
+export function installedVersion(saved: Installed, edition: Edition) {
+  // Before versioning, the only identifier on disk was the content digest.
+  return saved.version ?? (saved.sha === edition.sha ? edition.version : undefined)
+}
+
+export function revision(saved: Installed, edition: Edition, currentBurn: boolean, skipped?: string) {
+  const version = installedVersion(saved, edition)
+  if (version ? compareVersions(edition.version, version) <= 0 : saved.sha === edition.sha) return
+  if (currentBurn) {
+    if (major(edition.version) <= major(version) || major(skipped) >= major(edition.version))
+      return 'manual'
+    return 'major'
+  }
+  return skipped === edition.version ? 'manual' : 'historical'
 }
 
 // Only accept same-origin yearly catalogs in the format this client understands.
@@ -21,9 +56,18 @@ export function editions(bundled: Edition[], extra: unknown): Edition[] {
         typeof e.sha === 'string' &&
         /^[a-f0-9]{64}$/.test(e.sha) &&
         e.url === '/data/' + e.year + '.json' &&
-        !byYear.has(e.year)
+        (e.version === undefined || validVersion(e.version)) &&
+        (e.majorNote === undefined || (typeof e.majorNote === 'string' && e.majorNote.length <= 240)) &&
+        (!byYear.has(e.year) || compareVersions(e.version, byYear.get(e.year)?.version) > 0)
       )
-        byYear.set(e.year, { year: e.year, bytes: e.bytes, sha: e.sha, url: e.url })
+        byYear.set(e.year, {
+          year: e.year,
+          bytes: e.bytes,
+          sha: e.sha,
+          url: e.url,
+          version: e.version ?? '1.0',
+          majorNote: e.majorNote,
+        })
     }
   return [...byYear.values()].sort((a, b) => b.year - a.year)
 }
@@ -33,8 +77,11 @@ export async function publishedEditions() {
     cache: 'no-store',
     signal: AbortSignal.timeout(5000),
   })
-  if (!response.ok) return []
-  return editions([], await response.json())
+  if (!response.ok) throw new Error('Guide check failed')
+  const rows = await response.json()
+  const index = editions([], rows)
+  if (!index.length || index.length !== rows.length) throw new Error('Invalid guide index')
+  return index
 }
 
 export function openingYear(

@@ -69,6 +69,18 @@ test('midnight does not interrupt a nearby countdown or end an overnight session
   }
 })
 
+test('Playa Time distinguishes finished midnight sessions from the next one', () => {
+  const view = timeDisplay(instant('03T17:04'), true)
+  const session = (day: string) => ({
+    start: instant(day + 'T00:00'),
+    end: instant(day + 'T12:00'),
+  })
+  assert.equal(view.start(session('01')), 'Started Tuesday at midnight')
+  assert.equal(view.start(session('02')), 'Started yesterday at midnight')
+  assert.equal(view.summary(session('03')), 'Started midnight this morning · Ended about 5 hours ago')
+  assert.equal(view.start(session('04')), 'Starts tonight at midnight')
+})
+
 test('the chosen time cannot change the status of an occurrence', () => {
   const view = timeDisplay(now, true)
   const slot = { start: instant('02T14:00'), end: instant('02T15:15') }

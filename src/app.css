@@ -1054,7 +1054,6 @@ dialog::backdrop {
 }
 .result.past .copy :is(strong, .metadata, .eyebrow),
 .slot.past,
-.slot.past strong,
 .venue-time.past,
 .plan-row.past .link-row :is(strong, b) {
   color: var(--soft);
@@ -1063,7 +1062,14 @@ dialog::backdrop {
   background: var(--shade);
   color: var(--soft);
 }
-.slot.matched {
+.slot.past > span {
+  color: color-mix(in srgb, var(--soft) 94%, var(--paper));
+}
+.slot.past strong {
+  color: inherit;
+  font-weight: 520;
+}
+.slot.matched:not(.past) {
   color: var(--red);
 }
 .plan-row {
@@ -2121,4 +2127,43 @@ dialog::backdrop {
   min-height: 34px;
   padding-inline: 8px;
   text-decoration: underline;
+}
+
+.status.guide-dot {
+  position: relative;
+}
+.guide-dot::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e75417;
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.guide-update {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.guide-update > div:first-child {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.guide-actions {
+  display: flex;
+  gap: 12px;
+}
+.guide-actions .primary {
+  width: auto;
+}
+.manager .guide-update {
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.manager .guide-update p {
+  margin: 3px 0 0;
+  color: inherit;
 }

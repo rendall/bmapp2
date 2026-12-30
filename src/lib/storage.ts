@@ -1,6 +1,6 @@
 import { openDB, type DBSchema } from 'idb'
 import { validate, type Catalog, type Entry, type Slot, bookmarkId } from './catalog.ts'
-import type { Edition } from './editions.ts'
+import { compareVersions, type Installed, type Edition } from './editions.ts'
 export interface Favorite {
   key: string
   year: number
@@ -9,7 +9,7 @@ export interface Favorite {
 }
 interface Library extends DBSchema {
   catalogs: { key: number; value: { bytes: Uint8Array<ArrayBuffer>; sha: string } }
-  preferences: { key: string; value: number | Edition[] }
+  preferences: { key: string; value: number | Edition[] | Installed }
   saved: { key: [number, string]; value: Favorite }
 }
 export const openLibrary = () =>
@@ -60,6 +60,37 @@ async function parse(bytes: Uint8Array<ArrayBuffer>, sha: string, year: number):
   if (sha !== actual) throw new Error('The catalog is incomplete or damaged.')
   return validate(JSON.parse(new TextDecoder().decode(bytes)), year)
 }
+// Keep the small version records beside the index so checking all guides
+// doesn't read megabytes of catalogs. Backfill pre-versioning installs once.
+export async function installedGuides(db: LibraryDB, bundled: Edition[]) {
+  const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
+  const catalogs = tx.objectStore('catalogs')
+  const preferences = tx.objectStore('preferences')
+  const installed: Record<number, Installed> = {}
+  for (const year of await catalogs.getAllKeys()) {
+    const key = 'installed:' + year
+    const saved = await preferences.get(key)
+    if (saved && typeof saved === 'object' && 'sha' in saved) installed[year] = saved
+    else {
+      const { sha } = (await catalogs.get(year))!
+      const version = bundled.find((e) => e.year === year && e.sha === sha)?.version
+      installed[year] = { sha, version }
+      await preferences.put(installed[year], key)
+    }
+  }
+  await tx.done
+  return installed
+}
+
+export async function removeCatalog(db: LibraryDB, year: number) {
+  const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('catalogs').delete(year),
+    tx.objectStore('preferences').delete('installed:' + year),
+    tx.done,
+  ])
+}
+
 export async function readCatalog(db: LibraryDB, year: number) {
   const record = await db.get('catalogs', year)
   if (record) return { data: await parse(record.bytes, record.sha, year), sha: record.sha }
@@ -70,6 +101,7 @@ export async function download(
   editions: Edition[],
   signal: AbortSignal,
   progress: (percent: number) => void,
+  updating = false,
 ) {
   const { year, bytes: size, sha, url } = edition
   const response = await fetch(url, { cache: 'no-store', signal })
@@ -96,10 +128,24 @@ export async function download(
   const tx = db.transaction(['catalogs', 'preferences'], 'readwrite', { durability: 'strict' })
   const preferences = tx.objectStore('preferences')
   const previous = await preferences.get('handledYear')
+  const key = 'installed:' + year
+  const prior = await preferences.get(key)
+  if (updating && !(await tx.objectStore('catalogs').count(year)))
+    throw new Error('This guide has been removed.')
+  if (
+    prior &&
+    typeof prior === 'object' &&
+    'sha' in prior &&
+    prior.version &&
+    compareVersions(prior.version, edition.version) > 0
+  )
+    throw new Error('A newer guide is already installed.')
+  signal.throwIfAborted()
   await Promise.all([
     tx.objectStore('catalogs').put({ bytes, sha }, year),
     preferences.put(Math.max(year, typeof previous === 'number' ? previous : 0), 'handledYear'),
-    preferences.put(year, 'selected'),
+    preferences.put({ sha, version: edition.version }, key),
+    !updating && preferences.put(year, 'selected'),
     preferences.put(editions, 'editions'),
     tx.done,
   ])

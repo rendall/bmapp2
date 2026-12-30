@@ -100,8 +100,7 @@ export function timeDisplay(now: number, playa: boolean, use24 = false) {
   }
   const ended = (s: Slot) => s.end <= now
   const state = (s: Slot) => (ended(s) ? 'Ended' : active(s, now) ? 'Happening now' : '')
-  const start = (s: Slot) =>
-    active(s, now) ? 'Happening now' : ended(s) ? when(s.start) : full(s.start)
+  const start = (s: Slot) => (active(s, now) ? 'Happening now' : full(s.start))
   const end = (s: Slot) => {
     if (s.end === now) return 'Ended just now'
     return phrase(ended(s) ? 'Ended' : 'Ends', when(s.end))
