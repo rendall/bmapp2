@@ -111,6 +111,7 @@ Found a missing camp, a confusing control or a bug? [Send feedback](https://bmap
 ## Technical documentation
 
 - [Building the guides and maps](docs/guides.md)
+- [Guide data versioning policy](docs/data-versioning.md)
 - [How experience filters work](docs/experience.md)
 - [Offline storage, updates and photos](docs/offline.md)
 - [Deployment, link previews and feedback](docs/deployment.md)

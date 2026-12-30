@@ -2,6 +2,8 @@
 
 Use the [production preview](../README.md#running-locally) for local testing. Keep the same origin and browser profile between sessions. The [2026 guide](guides.md#2026-iburn-snapshot) is about 2.15 MB uncompressed, including the map. Older guides download on demand.
 
+See the [guide data versioning policy](data-versioning.md) for planned major and minor update notices. The sections below describe current behavior.
+
 ## Offline storage and updates
 
 BMApp checks the small `/data/guides.json` index at launch, on reconnect and when you return to the app. A new year downloads and opens automatically once it’s verified and saved. You can keep using your current guide during the download. If the download fails, the previous guide stays available and BMApp retries when you reconnect.
