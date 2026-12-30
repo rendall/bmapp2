@@ -144,7 +144,7 @@ test('landscape search expands in place and retains the query across categories 
       await button('Filters').tap()
       await button(kind).tap()
       await expect(button(kind)).toHaveAttribute('aria-pressed', 'true')
-      await button('Apply filters').tap()
+      await button('Close filters').tap()
       await expect(button('Remove ' + kind)).toBeVisible()
       await expect(button('Remove search for yoga')).toBeVisible()
     }
@@ -353,7 +353,7 @@ test('rotating with a query keeps the same tools, paused time and independent pi
     await button('Filters').tap()
     await expect(slider).toBeHidden()
     await button('Camps').tap()
-    await button('Apply filters').tap()
+    await button('Close filters').tap()
     await expect(pills).toHaveText(['Yoga', 'Fri 9:45 AM · Paused', 'Camps'])
     await button('Remove Camps').tap()
     await button('Explore by time').tap()

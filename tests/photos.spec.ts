@@ -119,7 +119,7 @@ test('online detail photos never enter the offline library, including saved entr
     await setPhotos(page, true)
     await page.getByRole('button', { name: 'Filters', exact: true }).click()
     await page.getByRole('button', { name: 'Art', exact: true }).click()
-    await page.getByRole('button', { name: 'Apply filters' }).click()
+    await page.getByRole('button', { name: 'Close filters' }).click()
     await page.getByRole('button', { name: 'Search', exact: true }).click()
     await page.getByRole('searchbox').fill('Temple of the Deep')
     await expect(page.locator('#row-' + temple)).toBeVisible()

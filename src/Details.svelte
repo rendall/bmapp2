@@ -1,15 +1,26 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte'
+  import { getAbortSignal, onMount, type Snippet } from 'svelte'
   import type { CardVisit } from './lib/cardHistory.ts'
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
-  import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
+  import {
+    ArrowLeft,
+    Bookmark,
+    ChevronRight,
+    MapPin,
+    Globe,
+    Mail,
+    X,
+    CalendarDays,
+    Clock3,
+  } from '@lucide/svelte'
   import { bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
   import TimeSwitch from './TimeSwitch.svelte'
   import type { TimeDisplay } from './lib/time.ts'
   import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
   import { categoryOf, type Audience } from './lib/experience.ts'
+  import { fetchCampContact } from './lib/campContact.ts'
   import { kinds } from './lib/kinds.ts'
   let {
     year,
@@ -18,6 +29,7 @@
     toggleMode,
     audience,
     entry,
+    connected,
     photoFor,
     entries,
     saved,
@@ -34,6 +46,7 @@
     toggleMode: () => void
     audience: Audience
     entry?: Entry
+    connected: boolean
     photoFor?: (entry: Entry) => Promise<string | undefined>
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
@@ -50,6 +63,9 @@
     pane.focus({ preventScroll: true })
   })
   let venue = $derived(entry?.venue ? entries.get(entry.venue) : undefined)
+  const contact = $derived(
+    connected && entry?.kind === 'camp' ? fetchCampContact(year, entry.id, getAbortSignal()) : undefined,
+  )
   const photoSource = $derived(entry?.kind === 'event' ? venue : entry)
   let events = $derived(
     Array.from(entries.values())
@@ -150,6 +166,24 @@
       {#if !entry.point && entry.address}<p class="fine">
           No verified map position for this address.
         </p>{/if}
+      {#if contact}
+        {#await contact then links}
+          {#if links?.website || links?.email}
+            <div class="camp-links">
+              {#if links.website}
+                <a href={links.website} title={links.website} target="_blank" rel="noopener noreferrer">
+                  <Globe size={17} />Website
+                </a>
+              {/if}
+              {#if links.email}
+                <a href={'mailto:' + links.email} title={links.email}>
+                  <Mail size={17} />Email
+                </a>
+              {/if}
+            </div>
+          {/if}
+        {/await}
+      {/if}
       {#if entry.times?.length}
         <h3>
           <CalendarDays size={18} /> Schedule <TimeSwitch playa={time.playa} toggle={toggleMode} />
@@ -205,6 +239,27 @@
 </section>
 
 <style>
+  .camp-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin: -6px 0 10px;
+  }
+  .camp-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 7px;
+    color: var(--success);
+    font-size: 15px;
+    font-weight: 650;
+    text-underline-offset: 3px;
+  }
+  .camp-links a:focus-visible {
+    outline: 3px solid var(--focus);
+    border-radius: 6px;
+  }
+
   .program {
     margin: 12px 0;
     color: var(--success);

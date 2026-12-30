@@ -14,7 +14,7 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 2. If you want a home screen icon, choose **Install app** in Chrome or **Share → Add to Home Screen** in Safari. Open the installed app while you’re still online.
 3. Wait for the **Offline ready** badge in the top right. Confirm: Close BMApp, switch to airplane mode with Wi-Fi off, then reopen it. Check the map and your saved plans. If it works offline, you are ready for the playa. 
 
-The map, schedules, descriptions and itinerary can work offline. Photos and feedback need an internet connection. All times are local to Black Rock City.
+The map, schedules, descriptions and itinerary can work offline. Photos, camp contact links and feedback need an internet connection. All times are local to Black Rock City.
 
 ## Browsing on a phone
 
@@ -89,6 +89,8 @@ Open a camp, artwork or event and tap [**Share** beside the close button](docs/s
 ## Privacy
 
 BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
+
+When you open a camp online, BMApp asks its own server for that camp’s published website and email using the guide year and camp ID. The links appear below the address. **Website** opens a new tab and **Email** opens your mail app. The contact fields stay out of offline guides and bookmarks.
 
 **Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
 

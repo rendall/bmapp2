@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
-import { shareRoute } from '../scripts/share-route.ts'
+import { functionRoute } from '../scripts/function-routes.ts'
 
 const mime: Record<string, string> = {
   '.html': 'text/html',
@@ -29,7 +29,7 @@ export async function serve({ injectComment = false, photos = false } = {}) {
     const file =
       path === '/' ? '/index.html' : /^\/feedback\/?$/.test(path) ? '/feedback/index.html' : path
     try {
-      if (await shareRoute(req, res)) return
+      if (await functionRoute(req, res)) return
       if (req.method === 'POST' && path === '/') {
         if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) {
           res.writeHead(415).end()

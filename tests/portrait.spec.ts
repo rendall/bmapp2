@@ -141,6 +141,50 @@ test('drag cancellation, mouse, keys, rotation and the map shortcut respect the 
   }
 })
 
+test('a short split keeps the grip and a scrollable result after focusing the filter pills', async ({
+  page,
+}) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const grip = button('Expand list')
+  const results = page.locator('.results[aria-busy=false]')
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
+    await page.setViewportSize({ width: 393, height: 772 })
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button('Search').tap()
+    await page.getByRole('searchbox').fill('Ice')
+    await button('Explore by time').tap()
+    await page.getByRole('slider').fill(String(3 * 96 + 57))
+    await button('Collapse time controls').tap()
+    await expect(page.getByRole('heading', { name: '344 sessions' })).toBeVisible()
+
+    // At 11% the old sheet was only 79px high. Focusing a pill scrolled
+    // the entire sheet, clipping the handle and leaving a zero-height list.
+    await drag(page, 0.11)
+    await button('Remove Events').focus()
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.grip span')).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => results.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(36 + 88)
+    const before = await results.evaluate((el) => el.scrollTop)
+    await results.evaluate((el) => el.scrollBy(0, 160))
+    await expect.poll(() => results.evaluate((el) => el.scrollTop)).toBeGreaterThan(before)
+
+    await grip.press('ArrowDown')
+    await button('Show results').tap()
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await expect(results).toBeVisible()
+    await drag(page, 0.7)
+    await expect.poll(() => share(page)).toBeCloseTo(0.7, 2)
+  } finally {
+    await site.stop()
+  }
+})
+
 test('the same tap or Results restores the split and reading position offline', async ({
   page,
   context,
@@ -223,12 +267,13 @@ test('portrait tools keep the query, time and filter pills independent offline',
     expect(await top()).toBe(editing)
     await button('Filters').tap()
     await button('Camps').tap()
-    await button('Apply filters').tap()
+    await expect(page.locator('.portrait-main h2')).toHaveText('42 results')
+    await button('Show 42 camps').tap()
     await expect(pills).toHaveText(['Yoga', 'Fri 9:45 AM · Paused', 'Camps'])
     await expect(page.getByText('42 results')).toBeVisible()
     await button('Filters').tap()
     await button('Events').tap()
-    await button('Apply filters').tap()
+    await button('Close filters').tap()
     await expect(page.getByText('40 sessions')).toBeVisible()
     await button('Remove search for Yoga').tap()
     await expect(page.getByText('1,471 sessions')).toBeVisible()
@@ -265,7 +310,7 @@ test('the last Helsinki result clears the system bar even when only the maximum 
     ).toBeVisible()
     await page.getByRole('button', { name: 'Filters', exact: true }).tap()
     await page.getByRole('button', { name: 'Camps', exact: true }).tap()
-    await page.getByRole('button', { name: 'Apply filters', exact: true }).tap()
+    await page.getByRole('button', { name: 'Close filters', exact: true }).tap()
     await expect(page.getByText('2 results')).toBeVisible()
     const camp = page.locator('.result.camp').last()
     await expect(camp).toContainText('Arctic Court')
@@ -293,6 +338,46 @@ test('the last Helsinki result clears the system bar even when only the maximum 
     expect(
       await page.locator('.details').evaluate((el) => el.getBoundingClientRect().bottom),
     ).toBeLessThanOrEqual(usable)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('filters apply while open and every dismissal keeps the selection', async ({ page }) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button('Filters').tap()
+    const dialog = page.getByRole('dialog', { name: 'Filters' })
+    const summary = page.locator('.portrait-main h2')
+    const food = dialog.getByRole('checkbox', { name: 'Food', exact: true })
+    await button('Events').tap()
+    await expect(dialog.getByRole('button', { name: /^Show [\d,]+ sessions$/ })).toBeInViewport()
+    await dialog.getByRole('radio', { name: 'Kid-friendly' }).check()
+    await expect(button('Show 105 sessions')).toBeInViewport({ ratio: 1 })
+    await expect(summary).toHaveText('105 sessions')
+    await food.check()
+    await expect(button('Show 0 sessions')).toBeVisible()
+    await expect(summary).toHaveText('0 sessions')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('No matches')).toBeVisible()
+    await button('Filters').tap()
+    await expect(food).toBeChecked()
+    await button('Clear filters').tap()
+    await expect(dialog).toBeVisible()
+    await expect(food).not.toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Kid-friendly' })).toBeChecked()
+    await expect(button('All')).toHaveAttribute('aria-pressed', 'true')
+    await button('Events').tap()
+    await page.touchscreen.tap(5, 5)
+    await expect(dialog).toBeHidden()
+    await expect(summary).toHaveText('105 sessions')
   } finally {
     await site.stop()
   }

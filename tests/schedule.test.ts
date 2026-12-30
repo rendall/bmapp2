@@ -200,3 +200,28 @@ test('minute ticks keep each occurrence in place until the next deliberate searc
   assert.deepEqual(advance(tick, slot(16).start)[0].ids, ['twice', 'now', 'twice', 'later'])
   assert.deepEqual(byTime(events, slot(16).start)[0].ids, ['twice', 'later', 'now'])
 })
+
+test('slider previews match the committed list at each end boundary and across sorts', () => {
+  const engine = new SearchEngine([
+    event('Jam', slot(-30), slot(0), slot(120)),
+    event('Jam unscheduled'),
+    { ...event('Jam party', slot(20)), category: 'Party' },
+    { ...event('Jam camp'), kind: 'camp' },
+    { ...event('Art'), kind: 'art' },
+  ])
+  for (const kind of ['all', 'event'] as const) {
+    for (const sort of ['time', 'name', 'discover'] as const) {
+      for (const extra of [{}, { text: 'Jam' }, { categories: ['Workshop'] }]) {
+        const filters = { ...initial, kind, sort, ...extra }
+        const ends = engine.timelineEnds(filters)
+        for (const minutes of [-45, 0, 29, 30, 60, 180]) {
+          const time = slot(minutes).start
+          assert.equal(
+            ends.filter((end) => end > time).length,
+            engine.search({ ...filters, at: time }).length,
+          )
+        }
+      }
+    }
+  }
+})

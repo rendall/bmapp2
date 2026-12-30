@@ -113,7 +113,15 @@ for (const viewport of [
       const mid = r.width / 2
       await gesture('touchStart', 10, 16)
       await expect(page.getByText('Slide up to fine-tune')).toBeVisible()
+      if (viewport.width > viewport.height) {
+        await expect(page.locator('.timebar')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      }
+      const count = page.locator('.time-count')
+      await expect(count).toHaveText(/^[\d,]+ sessions$/)
+      const openingCount = await count.textContent()
       await gesture('touchMove', mid, 16)
+      await expect(count).not.toHaveText(openingCount!)
+      await expect(count).toBeInViewport({ ratio: 1 })
       await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Thursday, Sep 3, 12:00 AM')
       await gesture('touchMove', mid, -27)
       await expect(page.getByText('15-minute steps')).toBeVisible()
@@ -128,6 +136,7 @@ for (const viewport of [
       }
       expect(await results(page).evaluate((el) => el.scrollTop)).toBe(scroll)
       expect(await map.getAttribute('transform')).toBe(transform)
+      const preview = await count.innerText()
       // End with a stationary finger. Chromium suppresses the next tap if the
       // rapid synthetic swipe looks like a fling, even on a captured pointer.
       await page.waitForTimeout(200)
@@ -140,6 +149,7 @@ for (const viewport of [
       await expect(page.getByRole('heading', { name: '11:45 PM Wednesday, Sep 2' })).toBeInViewport()
       await button(page, 'Collapse time controls').tap()
       await expect(button(page, 'Explore by time')).toBeVisible()
+      await expect(page.getByRole('heading', { name: preview, exact: true })).toBeVisible()
       await results(page).evaluate((el) => {
         el.scrollTop += 2 * el.querySelector('.result')!.clientHeight + 36
       })
@@ -172,6 +182,7 @@ test('the compact slider explains fine adjustment only during a touch', async ({
       const gesture = await touchTrack(page, bounds)
       await gesture('touchStart', 10, 16)
       await expect(hint).toHaveText('Slide up to fine-tune')
+      await expect(page.locator('.time-count')).toBeInViewport({ ratio: 1 })
       await expect(hint).toBeInViewport({ ratio: 1 })
       const box = (await hint.boundingBox())!
       expect(box.y + box.height).toBeLessThan(bounds.y)
@@ -352,7 +363,7 @@ test('Now starts at the current minute and reserves the entire track for the rem
     const past = page.getByRole('checkbox', { name: 'Show past events' })
     await expect(past).not.toBeChecked()
     await past.check()
-    await button(page, 'Apply filters').tap()
+    await button(page, 'Close filters').tap()
     await button(page, 'Explore by time').tap()
     await expect(track).toHaveAttribute('max', '767')
     await expect(track).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:38 PM')
@@ -363,7 +374,7 @@ test('Now starts at the current minute and reserves the entire track for the rem
     await button(page, 'Collapse time controls').tap()
     await button(page, 'Filters').tap()
     await past.uncheck()
-    await button(page, 'Apply filters').tap()
+    await button(page, 'Close filters').tap()
     await button(page, 'Explore by time').tap()
     await expect(track).toHaveValue('0')
     await expect(track).toHaveAttribute('max', '421')
@@ -461,7 +472,7 @@ test('the 2026 Kid-friendly timeline counts sessions all the way to opening midn
     await button(page, 'Filters').tap()
     await page.getByRole('checkbox', { name: 'Show past events' }).check()
     await page.getByRole('radio', { name: 'Kid-friendly' }).check()
-    await button(page, 'Apply filters').tap()
+    await button(page, 'Close filters').tap()
     await button(page, 'Explore by time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await button(page, 'Switch to Default Time').tap()
@@ -472,9 +483,20 @@ test('the 2026 Kid-friendly timeline counts sessions all the way to opening midn
     const firstSession = await first(page)
     await page.locator('.result .save').first().tap()
     await button(page, 'Explore by time').tap()
-    await select(page, 4 * 96 + 51)
+    const bounds = (await slider(page).boundingBox())!
+    const drag = await touchTrack(page, bounds)
+    await drag('touchStart', 10, 16)
+    await expect(page.locator('.time-count')).toHaveText('105 sessions')
+    const x = 10 + ((bounds.width - 20) * (4 * 96 + 51)) / 767
+    await drag('touchMove', x, 16)
+    await expect(page.locator('.time-count')).toHaveText('42 sessions')
+    await expect(slider(page)).toHaveAccessibleDescription('42 sessions')
+    // As in the midnight drag, finish stationary so the next tap isn't treated as stopping a fling.
+    await page.waitForTimeout(200)
+    await drag('touchMove', x, 17)
+    await drag('touchEnd')
     await button(page, 'Collapse time controls').tap()
-    await expect(page.getByText('42 sessions')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '42 sessions', exact: true })).toBeVisible()
     await button(page, 'Explore by time').tap()
     await select(page, 0)
     await button(page, 'Collapse time controls').tap()

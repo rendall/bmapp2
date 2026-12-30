@@ -97,13 +97,13 @@
   /* Measure the map in the unobstructed space, but paint the streets beyond
      its left edge so they can slide under the independently scrolling list. */
   .guide {
-    --panel: clamp(272px, 43vw, 410px);
+    --panel-width: clamp(272px, 43vw, 410px);
     flex-direction: row;
   }
   .guide .sidebar {
     position: absolute;
     inset: 0 auto 0 0;
-    width: var(--panel);
+    width: var(--panel-width);
     margin: 0;
     padding: 0;
     border-radius: 0;
@@ -120,7 +120,7 @@
     background: var(--paper);
   }
   .guide:not(.mapOnly) .cartography {
-    left: var(--panel);
+    left: var(--panel-width);
     width: auto;
     overflow: visible;
   }
@@ -128,16 +128,16 @@
     overflow: visible;
   }
   .guide:not(.mapOnly) :is(.sky, .texture, .contours) {
-    left: calc(-1 * var(--panel));
-    width: calc(100% + var(--panel));
+    left: calc(-1 * var(--panel-width));
+    width: calc(100% + var(--panel-width));
   }
   /* Extend both sides equally so the sun remains above the Man. */
   .guide:not(.mapOnly) .sky {
-    width: calc(100% + 2 * var(--panel));
+    width: calc(100% + 2 * var(--panel-width));
   }
   /* Keep the same tap target when the map expands behind the results pane. */
   .layout {
-    left: calc(var(--panel) + 10px);
+    left: calc(var(--panel-width) + 10px);
   }
   .grip {
     left: auto;
@@ -423,7 +423,7 @@
   }
   .guide:not(.mapOnly) .timebar:not(.expanded) {
     bottom: 10px;
-    left: calc(var(--panel) + 10px);
+    left: calc(var(--panel-width) + 10px);
   }
   .guide:not(.mapOnly) .when svg:last-child {
     display: none;
@@ -435,13 +435,13 @@
   .timebar.scrubbing {
     display: flex;
     align-items: center;
-    width: min(386px, 100% - var(--panel) - 20px);
+    width: min(386px, 100% - var(--panel-width) - 20px);
     padding-right: 10px;
   }
   .scrubbing .time-track input {
     height: 32px;
   }
-  .scrubbing .time-hint {
+  .scrubbing .quick-preview {
     position: absolute;
     bottom: calc(100% + 5px);
     left: 0;

@@ -15,6 +15,8 @@ interface RawEntry {
   event_type?: { label: string }
   artist?: string
   images?: ({ thumbnail_url?: string | null } | null)[] | null
+  url?: string | null
+  contact_email?: string | null
   hometown?: string
   hosted_by_camp?: string
   located_at_art?: string

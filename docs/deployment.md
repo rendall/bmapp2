@@ -29,6 +29,10 @@ The function returns HTTP 200 so preview crawlers can read the listing metadata.
 
 The function and the empty app shell inline the same mark and background so the transition needs no additional image request. The entire share page works as a link from the first paint. If the browser stays on that page for 1.5 seconds, **Welcome Home** appears beneath the logo. This fallback works without JavaScript and skips the fade for people who prefer reduced motion.
 
+## Camp contact links
+
+The build writes each year’s camp contact fields to `generated/contacts/`, outside the public site. Deploy the [contact function](../netlify/functions/contact.mts) alongside the share function. It serves one camp at a time at `/data/contacts/<year>/<camp-id>` with caching disabled. Vite development and preview use the same handler. When the endpoint is unavailable, the camp details still work without the links.
+
 ## Feedback on Netlify
 
 The static form in [public/feedback/index.html](../public/feedback/index.html) is copied to `dist/feedback/index.html`. Both `/feedback` and `/feedback/` should reach it. The feedback page and submissions go straight to the network. The service worker excludes this directory from offline verification because Netlify rewrites the form during deployment.

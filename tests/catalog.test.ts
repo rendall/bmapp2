@@ -5,6 +5,7 @@ import { localTime, normalize, photoIndex, type Raw } from '../scripts/normalize
 import { campLocation2026, cityFor } from '../scripts/cities.ts'
 import { bookmarkId, active, validate, span, clock } from '../src/lib/catalog.ts'
 import { initial, SearchEngine } from '../src/lib/search.ts'
+import { campContact } from '../src/lib/campContact.ts'
 import { campPoint, polar } from '../src/lib/geometry.ts'
 
 function fixture(): Raw {
@@ -367,4 +368,30 @@ test('ignore malformed and untrusted thumbnail links', () => {
     'ftp://embed.widencdn.net/a.jpg',
   ].map((thumbnail_url) => ({ thumbnail_url }))
   assert.deepEqual(Object.keys(photoIndex(raw)), [])
+})
+
+test('camp contacts accept web links and single email addresses and stay out of offline guides', () => {
+  const raw = fixture()
+  const url = 'www.example.org/welcome'
+  const email = 'camp+info@example.org'
+  Object.assign(raw.camps[0], { url, contact_email: email })
+  assert.doesNotMatch(JSON.stringify(normalize(raw, 2024)), /example\.org/)
+  assert.deepEqual(campContact(url, email), { website: 'https://www.example.org/welcome', email })
+  assert.equal(campContact('http://example.org, www.example.com', null).website, 'http://example.org/')
+  assert.equal(
+    campContact('https://example.org/snow cone', null).website,
+    'https://example.org/snow%20cone',
+  )
+  for (const unsafe of [
+    'javascript:alert(1)',
+    'https://user@example.com',
+    'ftp://example.org',
+    'page title',
+    null,
+  ]) {
+    assert.equal(campContact(unsafe, email).website, undefined)
+  }
+  for (const unsafe of [email + '?bcc=someone@example.org', email + '%0A', 'mailto:' + email, null]) {
+    assert.equal(campContact(url, unsafe).email, undefined)
+  }
 })

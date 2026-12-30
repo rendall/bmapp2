@@ -1,6 +1,6 @@
 <script lang="ts">
   import { kinds } from './lib/kinds.ts'
-  import { X, Check } from '@lucide/svelte'
+  import { X } from '@lucide/svelte'
   import { audiences, type Audience } from './lib/experience.ts'
   import type { Filters } from './lib/search.ts'
 
@@ -9,46 +9,43 @@
     withKind = false,
     showPast,
     activities,
-    apply,
+    change,
+    count,
     hasProfiles,
   }: {
     filters: Filters
     withKind?: boolean
     showPast: boolean
     activities: string[]
-    apply: (
-      next: Pick<Filters, 'categories' | 'audience'> & Partial<Pick<Filters, 'kind'>>,
-      past: boolean,
-    ) => void
+    change: (next: Partial<Filters>, past?: boolean) => void
+    count: string
     hasProfiles: boolean
   } = $props()
-  let type = $state<Filters['kind']>('all')
   let dialog: HTMLDialogElement
-  let past = $state(false)
-  let choices = $state<string[]>([])
-  let audience = $state<Audience>('all')
+  let open = $state(false)
+  const { kind: type, categories: choices, audience } = $derived(filters)
+
   export function show() {
-    past = showPast
-    type = filters.kind
-    choices = [...filters.categories]
-    audience = filters.audience
+    open = true
     dialog.showModal()
     const area = dialog.querySelector('.dialog-content')
     if (area) area.scrollTop = 0
   }
-  function finish(clear = false) {
-    apply(
-      {
-        ...(withKind ? { kind: clear ? 'all' : type } : {}),
-        ...(clear ? { categories: [], audience: filters.audience } : { categories: choices, audience }),
-      },
-      !clear && past,
-    )
-    dialog.close()
+  function toggleActivity(activity: string) {
+    change({
+      categories: choices.includes(activity)
+        ? choices.filter((item) => item !== activity)
+        : [...choices, activity],
+    })
   }
 </script>
 
-<dialog bind:this={dialog} aria-label={withKind ? 'Filters' : 'Experience Filters'}>
+<dialog
+  bind:this={dialog}
+  closedby="any"
+  onclose={() => (open = dialog.open)}
+  aria-label={withKind ? 'Filters' : 'Experience Filters'}
+>
   <div class="dialog-head">
     <h2>{withKind ? 'Filters' : 'Experience Filters'}</h2>
     <button class="icon" aria-label="Close filters" onclick={() => dialog.close()}><X /></button>
@@ -58,13 +55,13 @@
       <fieldset class="listing-options">
         <legend>Show</legend>
         <div class="chips">
-          <button aria-pressed={type === 'all'} onclick={() => (type = 'all')}>All</button>
+          <button aria-pressed={type === 'all'} onclick={() => change({ kind: 'all' })}>All</button>
           {#each Object.entries(kinds) as [kind, config]}
             {const Icon = $derived(config.icon)}
             <button
               class={kind}
               aria-pressed={type === kind}
-              onclick={() => (type = kind as Filters['kind'])}
+              onclick={() => change({ kind: kind as Filters['kind'] })}
             >
               <Icon size={15} /><span>{config.name}</span>
             </button>
@@ -79,8 +76,14 @@
     {:else}
       <p>Filter events and camps by their listed activities. Art stays visible.</p>
     {/if}
-    <label class="show-past"><input type="checkbox" bind:checked={past} />Show past events</label>
-    {#if past}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
+    <label class="show-past">
+      <input
+        type="checkbox"
+        checked={showPast}
+        onchange={(e) => change({}, e.currentTarget.checked)}
+      />Show past events
+    </label>
+    {#if showPast}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
     {#if !hasProfiles}
       <p class="failure">Update this year in Offline guides to include camp matches.</p>
     {/if}
@@ -90,7 +93,13 @@
         <div class="audiences">
           {#each Object.entries(audiences) as [key, label]}
             <label>
-              <input type="radio" name="audience" value={key} bind:group={audience} />
+              <input
+                type="radio"
+                name="audience"
+                value={key}
+                checked={audience === key}
+                onchange={() => change({ audience: key as Audience })}
+              />
               {label}
             </label>
           {/each}
@@ -112,7 +121,12 @@
         <div class="activities">
           {#each activities as activity}
             <label>
-              <input type="checkbox" value={activity} bind:group={choices} />
+              <input
+                type="checkbox"
+                value={activity}
+                checked={choices.includes(activity)}
+                onchange={() => toggleActivity(activity)}
+              />
               {activity}
             </label>
           {/each}
@@ -121,12 +135,25 @@
     {/if}
   </div>
   <div class="dialog-foot">
-    <button onclick={() => finish(true)}>Clear filters</button>
-    <button class="primary" onclick={() => finish()}><Check size={16} />Apply filters</button>
+    <button onclick={() => change({ kind: withKind ? 'all' : type, categories: [] }, false)}>
+      Clear filters
+    </button>
+    <button class="primary" onclick={() => dialog.close()} aria-live="polite">
+      {open && count ? 'Show ' + count : 'Show results'}
+    </button>
   </div>
 </dialog>
 
 <style>
+  @media (max-width: 370px) {
+    .dialog-foot {
+      padding-inline: 12px;
+    }
+    .dialog-foot button {
+      font-size: 13px;
+      padding-inline: 8px;
+    }
+  }
   .show-past {
     font-weight: 650;
     margin-bottom: 10px;
