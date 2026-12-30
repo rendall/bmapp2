@@ -256,7 +256,7 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     await button('Events').tap()
     await page.getByRole('checkbox', { name: 'Care/Support' }).tap()
     await button('Close filters').tap()
-    await expect(page.getByText('490 sessions')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '490 sessions', exact: true })).toBeVisible()
     await button('Remove Care/Support').tap()
     await button('Remove Events').tap()
     await page.getByLabel('Sort results').selectOption('time')
