@@ -234,6 +234,9 @@
   }
 
   const working = $derived(starting || !!busy || saving > 0)
+  const restartBlocked = $derived(
+    working || player.loading || Object.values(tours).some((tour) => tour.controller),
+  )
 
   // Avoid flashing the latest year's header while resolving a shared year.
   // Reveal progress and Cancel for slower downloads without delaying the guide.
@@ -247,7 +250,7 @@
 
   // An update accepted in another window must not interrupt this tab's writes.
   $effect(() => {
-    if (updates.replaced && !working) location.reload()
+    if (updates.replaced && !restartBlocked) location.reload()
   })
   const status = $derived(
     ready
@@ -644,7 +647,7 @@
       </div>
       <button
         class="primary"
-        disabled={working || updates.restarting}
+        disabled={restartBlocked || updates.restarting}
         onclick={() => (appPreview ? finishPreview() : updates.activate())}
       >
         {updates.restarting ? 'Restarting…' : 'Update BMApp'}
