@@ -183,3 +183,36 @@ test('blocked storage still allows a temporary point and explains why it cannot 
     await site.stop()
   }
 })
+
+test('zooming out progressively returns a displaced city to its original center', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const map = page.locator('.frame')
+    const offset = () => page.locator('.streets>g').evaluate((g) =>
+      (g as SVGGElement).transform.baseVal.getItem(0).matrix.e,
+    )
+    const home = await offset()
+    await map.press('ArrowLeft')
+    await map.press('ArrowLeft')
+    const displaced = await offset()
+    expect(displaced).toBeGreaterThan(home)
+    await button(page, 'Zoom out').tap()
+    expect(await offset()).toBeGreaterThan(home)
+    expect(await offset()).toBeLessThan(displaced)
+    await button(page, 'Zoom out').tap()
+    expect(await offset()).toBeCloseTo(home)
+    await map.press('Home')
+    await map.press('ArrowLeft')
+    const touch = await touches(page)
+    await touch('touchStart', [80, 190], [300, 190])
+    await touch('touchMove', [150, 190], [220, 190])
+    await touch('touchEnd')
+    await expect(button(page, 'Zoom out')).toBeDisabled()
+    expect(await offset()).toBeCloseTo(home)
+  } finally {
+    await site.stop()
+  }
+})
