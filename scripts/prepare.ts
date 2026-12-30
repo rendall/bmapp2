@@ -1,3 +1,4 @@
+import { hometownPlaces } from './hometowns.ts'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -8,7 +9,16 @@ import { years } from './cities.ts'
 // Only change a year's version when publishing new guide data.
 // Carry the major release note forward through that major's minor releases.
 const releases: Record<number, { version: string; majorNote?: string }> = {
-  2026: { version: '1.0' },
+  2015: { version: '1.1' },
+  2016: { version: '1.1' },
+  2017: { version: '1.1' },
+  2018: { version: '1.1' },
+  2019: { version: '1.1' },
+  2022: { version: '1.1' },
+  2023: { version: '1.1' },
+  2024: { version: '1.1' },
+  2025: { version: '1.1' },
+  2026: { version: '1.1' },
 }
 const selected = process.env.BMAPP_LEGACY_ONLY === '1' ? [2017] : years
 if (selected.length > 1)
@@ -24,9 +34,13 @@ if (selected.length > 1)
     { stdio: ['ignore', 'inherit', 'inherit'] },
   )
 mkdirSync('public/data/photos', { recursive: true })
+const unreviewed = new Set<string>()
 const manifest = selected.map((year) => {
   const raw = year === 2017 ? legacy() : archive(year)
   const data = normalize(raw, year)
+  for (const camp of data.entries)
+    if (camp.kind === 'camp' && camp.hometown && !hometownPlaces(camp.hometown))
+      unreviewed.add(camp.hometown)
   writeFileSync('public/data/photos/' + year + '.json', JSON.stringify(photoIndex(raw)))
   const bytes = Buffer.from(JSON.stringify(data))
   const sha = createHash('sha256').update(bytes).digest('hex')
@@ -51,3 +65,5 @@ const manifest = selected.map((year) => {
 writeFileSync('src/catalogs.generated.json', JSON.stringify(manifest))
 // Service workers may be serving a previous build when a new year is published.
 writeFileSync('public/data/guides.json', JSON.stringify(manifest))
+if (unreviewed.size)
+  console.warn('Review new camp hometowns in scripts/hometowns.json:', [...unreviewed].sort())

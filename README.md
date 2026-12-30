@@ -80,7 +80,7 @@ The previews work offline. The simulated buttons never download a guide, save a 
 
 BMApp opens the newest guide on first launch. The 2026 guide includes 1,184 camps, 332 artworks and 3,412 events. Tap the year to choose from ten guides covering 2015–2019 and 2022–2026. Each has its own map and itinerary.
 
-Looking for a camp from back home? Try searching for **Helsinki** under **Camps** in the 2019 guide to find Steam of Life.
+Looking for a camp from back home? Search for **Helsinki**, **Suomi**, **Finland** or **Nordic** in the 2019 guide to find Steam of Life and its events. Choose **Camps** to see just the camps. A camp can list several hometowns and show up for each of them. These searches work offline with guide v1.1 or later. For an older download, open **Offline guides** and choose **Check for updates**.
 
 ## Sharing a listing
 

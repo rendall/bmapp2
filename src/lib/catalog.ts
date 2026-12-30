@@ -12,6 +12,7 @@ export interface Entry {
   venue?: string
   artist?: string
   hometown?: string
+  places?: number[]
   note?: string
   times?: Slot[]
   hasUnscheduledMature?: boolean
@@ -86,6 +87,12 @@ export function validate(data: Catalog, year: number) {
         ['event', 'art', 'camp'].includes(entry.kind),
     )
     ids.add(entry.id)
+    if (entry.places !== undefined)
+      check(
+        entry.kind === 'camp' &&
+          Array.isArray(entry.places) &&
+          entry.places.every((id) => Number.isSafeInteger(id) && id > 0),
+      )
     if (entry.program !== undefined) {
       const program = entry.program
       check(entry.kind === 'camp' && program && program.counts && !Array.isArray(program.counts))

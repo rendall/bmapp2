@@ -237,6 +237,43 @@ test('the compact time picker combines the date and time, and spans both landsca
   }
 })
 
+test('Now follows the clock without a filter pill, while other times remain removable', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T11:15:00-07:00'))
+    await open(page, site.origin)
+    await button(page, 'Collapse time controls').tap()
+    await expect(button(page, 'Remove Events')).toBeVisible()
+    await expect(page.locator('.active-tag.time')).toHaveCount(0)
+    await button(page, 'Remove Events').tap()
+    await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0)
+    await button(page, 'Explore by time').tap()
+    await select(page, 4)
+    await button(page, 'Collapse time controls').tap()
+    await expect(button(page, 'Remove time In an hour')).toBeVisible()
+    await page.setViewportSize({ width: 807, height: 382 })
+    await button(page, 'Remove time In an hour').tap()
+    await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0)
+    await button(page, 'Explore by time').tap()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await select(page, 4)
+    await button(page, 'Now').tap()
+    await button(page, 'Collapse time controls').tap()
+    await expect(page.locator('.active-tag.time')).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 850 })
+    await expect(page.locator('.applied')).toHaveCount(0)
+    await button(page, 'Explore by time').tap()
+    await select(page, 4)
+    await expect(page.locator('.applied')).toContainText('In an hour')
+    await button(page, 'Now').tap()
+    await expect(page.locator('.applied')).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})
+
 test('Now follows Playa time after sleep, respects scrolling and releases a pinned time', async ({
   page,
 }) => {

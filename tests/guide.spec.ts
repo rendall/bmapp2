@@ -956,7 +956,7 @@ test('old deferred offers are not successful downloads and shared links stay on 
   }
 })
 
-test('2019 hometown searches find their camps in All and Camps online and after offline relaunch', async ({
+test('2019 hometown searches find camps and their events online and after offline relaunch', async ({
   page,
   context,
 }) => {
@@ -970,15 +970,20 @@ test('2019 hometown searches find their camps in All and Camps online and after 
         await context.setOffline(true)
         expect((await page.reload())?.fromServiceWorker()).toBe(true)
       }
+      await discover(page)
       for (const kind of ['All', 'Camps']) {
         await page.getByRole('button', { name: kind, exact: true }).click()
         for (const [place, camp] of [
           ['Helsinki', 'Steam of Life'],
+          ['Suomi', 'Steam of Life'],
           ['Ibiza', 'Diver UP Camp'],
+          ['Balearic Islands', 'Diver UP Camp'],
         ]) {
           await search(page).fill(place)
           await expect(row(page, camp)).toHaveCount(1)
           await expect(row(page, camp)).toBeVisible()
+          if (place === 'Suomi')
+            await expect(row(page, 'Public Engraving Station')).toHaveCount(kind === 'All' ? 1 : 0)
         }
       }
     }
