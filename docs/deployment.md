@@ -6,7 +6,7 @@ After deployment, check [offline startup and updates](../CHECKLIST.md#physical-p
 
 ## App versions
 
-Use the version in `package.json` for the app. Before building a release, run one of these commands and commit the updated package and lock files together.
+Use the version in `package.json` for the app. Default to a minor release. Reserve major releases for urgent fixes that warrant interrupting someone on the playa. Before building a release, run the appropriate command and commit the updated package and lock files together.
 
 - `npm version minor --no-git-tag-version` for routine releases. A change from 2.0 to 2.1 downloads quietly.
 - `npm version major --no-git-tag-version` when people should see an immediate restart notice. A change from 2.1 to 3.0 qualifies. Someone still on 2.1 who next sees 3.2 also gets the notice.
