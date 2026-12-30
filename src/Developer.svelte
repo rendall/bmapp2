@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { Download, X } from '@lucide/svelte'
+  import { resetDisorient } from './lib/appearance.svelte.ts'
 
   let {
     clockSettings,
@@ -63,6 +64,7 @@
         <button class="reset" onclick={() => simulate()}>Reset update simulation</button>
       {/if}
     </section>
+    <button class="outline mystery" onclick={resetDisorient}>Does this button even do anything?</button>
     <button
       class="off"
       onclick={() => {
@@ -114,6 +116,7 @@
     color: var(--success);
   }
   .reset,
+  .mystery,
   .off {
     width: 100%;
     min-height: 44px;
@@ -122,6 +125,7 @@
   .reset {
     color: var(--success);
   }
+  .mystery,
   .off {
     margin-top: 16px;
     color: var(--secondary);

@@ -35,6 +35,16 @@ export function selectMode(mode: Mode) {
   }
 }
 
+export function resetDisorient() {
+  appearance.unlocked = false
+  if (appearance.mode.startsWith('pornj')) selectMode('system')
+  try {
+    localStorage.removeItem(unlockKey)
+  } catch {
+    // The reset still applies for this session.
+  }
+}
+
 export function checkDisorient(point: Point, entries: Iterable<Entry>) {
   if (appearance.unlocked) return
   // Published locations are in feet. Older guides may only have an intersection.
