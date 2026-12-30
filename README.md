@@ -20,6 +20,10 @@ The map, schedules, descriptions and itinerary can work offline. Photos, camp an
 
 In portrait, tap the magnifying glass to search, the clock to pick a time, or the sliders to choose All, Events, Camps or Art and refine your filters. Switching tools keeps your search. Tap × on a pill to remove just that choice. Swipe across the pills if they don't all fit.
 
+BMApp remembers your listing type, activities, audience and **Show past events** on this device. Each type keeps its own sort order across guides. A fresh launch clears the search and returns the timeline to Now.
+
+**All** and **Events** offer **Start time**. **Camps** and **Art** offer **Distance**. All four include **Name** and **Discover**, which becomes **Relevance** when searching.
+
 Time applies to events. Camps and art keep your selected time paused until you return to events. Removing the Events pill keeps the time and includes matching camps and art after the schedule when sorted by start time.
 
 When you open an event from a camp or artwork, use **Back** to pick up where you left off in its schedule. Each visit remembers its own scroll position, map view and divider in browser history. Opening the same place through a link starts at the top. **×** takes you straight back to results or Saved.
@@ -32,7 +36,9 @@ Zoom out with two fingers or tap **−** to bring the city back toward the middl
 
 The dot stays where you put it. BMApp saves one point per guide year on this device, works offline and never requests GPS access. Removing a downloaded guide also clears its point.
 
-Once you mark a spot, blue numbers beside addresses in Explore, details and Saved show approximate straight-line distances from your dot. Moving the dot updates the distances immediately and keeps the same result order. Unmapped places have no distance.
+Once you mark a spot, blue numbers beside addresses in Explore, details and Saved show approximate straight-line distances from your dot. Moving the dot updates the distances immediately. Unmapped places have no distance.
+
+Choose **Distance** in Camps or Art to see the nearest places first, with unmapped places at the end. If you haven't marked a spot, BMApp opens the map so you can set one. Cancel to keep your previous sort. If you remove the dot or switch to a guide without one, BMApp uses Discover until you mark a spot or choose another sort.
 
 ## Settings
 

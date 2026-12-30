@@ -302,6 +302,12 @@ nav b {
   min-height: 0;
   flex: 1;
 }
+.guide.choosingDistance {
+  grid-template-columns: 1fr;
+}
+.guide.choosingDistance :is(.sidebar, .layout, .locate, .maptools > .map-button:first-child) {
+  display: none;
+}
 .sidebar {
   background: var(--paper);
   position: relative;

@@ -19,7 +19,7 @@
     CalendarDays,
     SearchX,
   } from '@lucide/svelte'
-  import { initial, type Filters } from './lib/filters.ts'
+  import { initial, isPlace, readPreferences, savePreferences, type Filters } from './lib/filters.ts'
   import type { PreviewQuery, Response } from './lib/search.ts'
   import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
@@ -38,6 +38,7 @@
     shortDate,
     weekday,
     type Entry,
+    type Point,
     type Slot,
     type Catalog,
   } from './lib/catalog.ts'
@@ -123,12 +124,28 @@
     timeDisplay(now, timeMode === null ? duringBurn : timeMode === 'playa', clockFormat.use24),
   )
   const toggleMode = () => selectTimeMode(!time.playa)
-  let showPast = $state(false)
+  const preferences = $state(readPreferences(activities))
+  let showPast = $state(untrack(() => preferences.showPast))
   const leftEdge = $derived(showPast ? opening : now)
-  let filters = $state<Filters>({ ...initial, audience: readAudience() })
-  function countLabel(count: number, kind: Filters['kind'], specific = false) {
+  function sortFor(kind: Filters['kind']) {
+    const sort = preferences.sorts[kind]
+    return sort === 'distance' && !marked ? 'discover' : sort
+  }
+  let filters = $state<Filters>(
+    untrack(() => {
+      const kind = preferences.kind ?? (duringBurn ? 'event' : 'all')
+      return {
+        ...initial,
+        kind,
+        categories: preferences.categories,
+        audience: readAudience(),
+        sort: sortFor(kind),
+      }
+    }),
+  )
+  function countLabel(count: number, kind: Filters['kind'], specific = false, sort = filters.sort) {
     const unit =
-      kind === 'event' && filters.sort === 'time'
+      kind === 'event' && sort === 'time'
         ? 'session'
         : specific && kind !== 'all'
           ? kind === 'art'
@@ -161,17 +178,21 @@
   const landscape = new MediaQuery(
     '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
   )
-  const compact = $derived(landscape.current && !id && !itinerary && layout !== 'map')
+  let choosingDistance = $state(false)
+  const compact = $derived(
+    !choosingDistance && landscape.current && !id && !itinerary && layout !== 'map',
+  )
   const minimal = $derived(controlsHidden && compact && layout === 'split')
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
   const mobile = $derived(landscape.current || portrait.current)
-  const pausedTime = $derived(filters.kind === 'camp' || filters.kind === 'art')
+  const pausedTime = $derived(isPlace(filters.kind))
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
   $effect(() => {
     if (!mobile || minimal || id || itinerary || layout === 'map') editing = false
     if (id || itinerary || minimal) picking = false
+    if (id || itinerary) choosingDistance = false
   })
   let hovered = $state('')
   let listSize = $state(0)
@@ -293,6 +314,7 @@
     const run = () =>
       worker?.postMessage({
         ...$state.snapshot(filters),
+        origin: filters.sort === 'distance' ? marked : undefined,
         at: pausedTime ? null : filters.sort === 'time' ? selectedTime : filters.at,
         request,
       })
@@ -332,11 +354,11 @@
     const previous = selectedTime
     const wasLive = live
     minute = Math.floor(timestamp / 60000) * 60000
-    if (!wasDuringBurn && duringBurn && !filtered) {
-      setTime(minute)
+    if (!wasDuringBurn && duringBurn && !filtered && !preferences.kind) {
+      change({ at: minute, kind: 'event' }, false)
     } else if (wasDuringBurn && !duringBurn) {
       // Reset the automatic live view, keeping a deliberate selection of places.
-      change({ at: null, kind: wasLive && filters.kind === 'event' ? 'all' : filters.kind })
+      change({ at: null, kind: wasLive && !preferences.kind ? 'all' : filters.kind }, false)
     } else if (jump) {
       change({ at: now })
     } else if (duringBurn) {
@@ -349,10 +371,7 @@
     minuteTimer = setTimeout(refreshClock, 60000 - (timestamp % 60000))
   }
   onMount(() => {
-    if (duringBurn) {
-      filters.kind = 'event'
-      filters.at = minute
-    }
+    if (duringBurn) filters.at = minute
     init()
     refreshClock()
     return () => {
@@ -464,9 +483,49 @@
       controlsHidden = false
     }
   })
-  function change(partial: Partial<Filters>) {
+  // Remember deliberate browsing choices only. Search text, the slider and
+  // automatic changes to the live view belong to this session.
+  function updateFilters(partial: Partial<Filters>, remember = true) {
     Object.assign(filters, partial)
+    if (partial.audience) saveAudience(partial.audience)
+    if (partial.kind) filters.sort = sortFor(partial.kind)
+    if (!remember) return
+    const kindChanged = partial.kind && preferences.kind !== partial.kind
+    if (kindChanged) preferences.kind = partial.kind
+    if (partial.sort) preferences.sorts[filters.kind] = partial.sort
+    if (partial.categories) preferences.categories = partial.categories
+    if (kindChanged || partial.sort || partial.categories || preferences.showPast !== showPast) {
+      preferences.showPast = showPast
+      savePreferences(preferences)
+    }
+  }
+  function change(partial: Partial<Filters>, remember = true) {
+    updateFilters(partial, remember)
     query()
+  }
+  function selectSort(select: HTMLSelectElement) {
+    const sort = select.value as Filters['sort']
+    if (sort === 'distance' && !marked) {
+      select.value = filters.sort
+      picking = editing = false
+      choosingDistance = true
+    } else change({ sort })
+  }
+  function finishDistance() {
+    choosingDistance = false
+    void tick().then(() =>
+      document.querySelector<HTMLSelectElement>('.sorting select')?.focus({ preventScroll: true }),
+    )
+  }
+  function locationChanged(point?: Point) {
+    marked = point
+    if (choosingDistance) {
+      finishDistance()
+      if (point) change({ sort: 'distance' })
+    } else if (preferences.sorts[filters.kind] === 'distance') {
+      filters.sort = sortFor(filters.kind)
+      query()
+    }
   }
   function setPast(past: boolean) {
     if (past === showPast) return
@@ -485,8 +544,7 @@
       (partial.kind ?? filters.kind) === filters.kind &&
       (partial.audience ?? filters.audience) === filters.audience &&
       (!partial.categories || (!partial.categories.length && !filters.categories.length))
-    if (partial.audience) saveAudience(partial.audience)
-    Object.assign(filters, partial)
+    updateFilters(partial)
     query(keepPosition)
   }
   function removePast() {
@@ -530,14 +588,14 @@
       text: filters.text,
       categories: [...filters.categories],
       audience: filters.audience,
-      sort: filters.sort,
+      sort: sortFor(timelineKind),
     } satisfies PreviewQuery)
   })
   function previewCount(at: number) {
     if (!previewEnds) return '…'
     let count = 0
     for (const end of previewEnds) if (end > at) count++
-    return countLabel(count, timelineKind)
+    return countLabel(count, timelineKind, false, sortFor(timelineKind))
   }
   function setTime(at: number) {
     change({ at, kind: timelineKind })
@@ -565,6 +623,10 @@
     } else input?.blur()
   }
   function key(e: KeyboardEvent) {
+    if (choosingDistance) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) finishDistance()
+      return
+    }
     if (
       e.key === '/' &&
       !id &&
@@ -625,16 +687,19 @@
           : 'Discover'
         : filters.sort === 'name'
           ? 'Name'
-          : 'Start time'}
+          : filters.sort === 'distance'
+            ? 'Distance'
+            : 'Start time'}
     </span><ChevronDown size={14} />
-    <select
-      aria-label="Sort results"
-      value={filters.sort}
-      onchange={(e) => change({ sort: e.currentTarget.value as Filters['sort'] })}
-    >
+    <select aria-label="Sort results" value={filters.sort} onchange={(e) => selectSort(e.currentTarget)}>
       <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option value="name">
         Name
-      </option><option value="time">Start time</option>
+      </option>
+      {#if pausedTime}
+        <option value="distance">Distance</option>
+      {:else}
+        <option value="time">Start time</option>
+      {/if}
     </select>
   </label>
 {/snippet}
@@ -942,7 +1007,12 @@
   bind:this={guide}
   class={[
     'guide',
-    { mapOnly: layout === 'map', listOnly: layout === 'list' && preview === undefined, minimal },
+    {
+      choosingDistance,
+      mapOnly: choosingDistance || layout === 'map',
+      listOnly: !choosingDistance && layout === 'list' && preview === undefined,
+      minimal,
+    },
   ]}
 >
   <section
@@ -981,7 +1051,7 @@
                 class="outline"
                 onclick={() => {
                   showPast = false
-                  change({ ...initial, audience: filters.audience })
+                  change({ kind: 'all', categories: [], text: '', at: null })
                 }}
               >
                 Clear all filters
@@ -1105,11 +1175,14 @@
   <section class="map" aria-label="Black Rock City map">
     <CityMap
       city={catalog.city}
-      bind:marked
+      {marked}
+      {choosingDistance}
+      {locationChanged}
+      cancelDistance={finishDistance}
       {units}
       {distance}
       timeSlider={compact && minimal && filters.at !== null}
-      {pins}
+      pins={choosingDistance ? [] : pins}
       {selected}
       {hovered}
       {visit}
@@ -1119,7 +1192,7 @@
       highlight={(v) => (hovered = v)}
     />
     <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
-    {#if !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
+    {#if !choosingDistance && !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
         show={picking}
         {setPicker}
         start={leftEdge}

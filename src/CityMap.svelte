@@ -13,7 +13,10 @@
 
   let {
     city,
-    marked = $bindable(),
+    marked,
+    choosingDistance,
+    locationChanged,
+    cancelDistance,
     units,
     distance,
     timeSlider = false,
@@ -28,6 +31,9 @@
   }: {
     city: City
     marked?: Point
+    choosingDistance: boolean
+    locationChanged: (point?: Point) => void
+    cancelDistance: () => void
     units: Units
     distance: Snippet<[entry: Entry]>
     timeSlider?: boolean
@@ -119,9 +125,8 @@
     const delta = 1 / scale - 1 / (base * z)
     // Reduce the offset in proportion to the zoom range still available.
     // Ratios telescope across small pinch steps, independent of event frequency.
-    const retain = z < view.zoom && z < home.zoom
-      ? (z - minZoom) / (Math.min(view.zoom, home.zoom) - minZoom)
-      : 1
+    const retain =
+      z < view.zoom && z < home.zoom ? (z - minZoom) / (Math.min(view.zoom, home.zoom) - minZoom) : 1
     update({
       x: (view.x + (x - origin.x) * delta + dx / (base * z)) * retain,
       y: (view.y + (y - origin.y) * delta + dy / (base * z)) * retain,
@@ -165,14 +170,23 @@
     message('')
     pending = { action: marked ? 'move' : 'set', point }
   }
+  $effect(() => {
+    if (choosingDistance) {
+      showLayers = false
+      group = []
+      message('')
+      frame?.focus({ preventScroll: true })
+    }
+  })
   function finishLocation(confirmed: boolean) {
     if (confirmed && pending) {
-      marked = pending.action === 'remove' ? undefined : pending.point
-      if (marked) checkDisorient(marked, entries.values())
-      if (!storeMapLocation(city.year, marked)) {
+      const point = pending.action === 'remove' ? undefined : pending.point
+      locationChanged(point)
+      if (point) checkDisorient(point, entries.values())
+      if (!storeMapLocation(city.year, point)) {
         message('Couldn’t save this change on your device.')
       }
-    }
+    } else if (choosingDistance) cancelDistance()
     pending = undefined
   }
   function locate() {
@@ -547,6 +561,7 @@
       {#if temple?.point && scale > 0.018 && !((showPins || id) && pins.includes(temple))}
         <button
           class="landmark temple"
+          inert={choosingDistance}
           style:left={cx + temple.point.x * scale + 'px'}
           style:top={cy + temple.point.y * scale + 'px'}
           onclick={() => open(temple!)}
@@ -629,7 +644,12 @@
       finish={finishLocation}
     />
   {/if}
-  {#if hint}<div class="location-hint" role="status">{hint}</div>{/if}
+  {#if choosingDistance && !pending}
+    <div class="distance-prompt">
+      <span role="status">Press and hold where you are to sort by distance.</span>
+      <button onclick={cancelDistance}>Cancel</button>
+    </div>
+  {:else if hint}<div class="location-hint" role="status">{hint}</div>{/if}
   <div class="compass" aria-hidden="true">
     <span>N</span>
     <svg viewBox="0 0 44 44" width="100%">
@@ -794,6 +814,30 @@
     to {
       stroke-dashoffset: 0;
     }
+  }
+  .distance-prompt {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    top: 12px;
+    left: max(12px, 50% - 195px);
+    width: min(390px, calc(100% - 68px));
+    z-index: 4;
+    padding: 6px 6px 6px 16px;
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    font-size: 14px;
+    font-weight: 600;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .distance-prompt button {
+    pointer-events: auto;
+    color: var(--red);
+    font-weight: 700;
+    padding: 0 12px;
+    min-height: 44px;
   }
   .location-hint {
     position: absolute;
