@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getAbortSignal, onMount, type Snippet } from 'svelte'
   import type { CardVisit } from './lib/cardHistory.ts'
+  import ArtAudio from './ArtAudio.svelte'
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
   import {
@@ -188,6 +189,7 @@
           {/if}
         {/await}
       {/if}
+      {#if entry.kind === 'art'}<ArtAudio {year} {entry} {connected} />{/if}
       {#if entry.times?.length}
         <h3>
           <CalendarDays size={18} /> Schedule <TimeSwitch playa={time.playa} toggle={toggleMode} />

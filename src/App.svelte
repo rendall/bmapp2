@@ -23,6 +23,9 @@
   import Developer, { type UpdatePreview } from './Developer.svelte'
   import Settings from './Settings.svelte'
   import { readUnits, unitsKey, type Units } from './lib/distance.ts'
+  import { connectAudio, tours, player } from './lib/audio.svelte.ts'
+  import TourDownload from './TourDownload.svelte'
+  import ArtAudio from './ArtAudio.svelte'
   import Guide from './Guide.svelte'
   import { storeMapLocation } from './lib/mapLocation.ts'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
@@ -157,6 +160,7 @@
   let about: About
   let manager: HTMLDialogElement
   let confirmDelete = $state<number>()
+  let removingAudio = $state<number>()
   let route = $state(location.hash)
   let visit = $state.raw<CardVisit>()
   let closing = false
@@ -408,6 +412,7 @@
     void offline()
     try {
       db = await openLibrary()
+      connectAudio(db)
       await syncInstalled()
       years = editions(bundled, await db.get('preferences', 'editions'))
       const previous = await db.get('preferences', 'selected')
@@ -501,7 +506,9 @@
   async function remove(year: number) {
     saving++
     try {
+      tours[year]?.stop()
       await removeCatalog(db, year)
+      await tours[year]?.refresh()
       storeMapLocation(year)
       await syncInstalled()
       confirmDelete = undefined
@@ -731,6 +738,9 @@
     {/if}
   </main>
 {/if}
+{#if player.track && (current !== player.track.year || id !== player.track.id)}
+  <ArtAudio year={player.track.year} {connected} />
+{/if}
 {#if notice}<div class="notice" role="status"><Check size={17} />{notice}</div>{/if}
 
 {#snippet progress()}
@@ -789,6 +799,7 @@
 <dialog
   onclose={() => {
     checked = checkFailed = false
+    removingAudio = undefined
   }}
   bind:this={manager}
   class="manager"
@@ -840,7 +851,9 @@
       <div class="edition">
         <strong>{y}</strong>
         {#if confirmDelete === y}
-          <span>Saved items stay.</span>
+          <span>
+            {tours[y]?.saved.size ? 'Audio is removed. Saved items stay.' : 'Saved items stay.'}
+          </span>
           <button onclick={() => (confirmDelete = undefined)}>Cancel</button>
           <button class="danger" onclick={() => remove(y)}>Remove guide</button>
         {:else}
@@ -890,6 +903,9 @@
           {/if}
         {/if}
       </div>
+      {#if copy && tours[y] && confirmDelete !== y}
+        <TourDownload year={y} {connected} bind:removing={removingAudio} />
+      {/if}
     {/each}
     {#if guidePreview}<small class="preview-label">Simulation · {current} guide update</small>{/if}
     <button bind:this={checkButton} class="outline" disabled={working || checking} onclick={manualCheck}>
