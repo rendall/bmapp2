@@ -1,3 +1,4 @@
+import { appVersion } from './app-version.ts'
 import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -23,6 +24,9 @@ const assets = readdirSync('dist', { recursive: true, withFileTypes: true })
 // so offline navigation always references this version's scripts and styles.
 const indexHTML = readFileSync('dist/index.html', 'utf8')
 const source =
+  'const appVersion = ' +
+  JSON.stringify(appVersion) +
+  '\n' +
   'const indexHTML = ' +
   JSON.stringify(indexHTML) +
   '\n' +

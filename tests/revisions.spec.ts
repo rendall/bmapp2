@@ -145,3 +145,33 @@ test('an unversioned download opens offline without another download', async ({ 
     await site.stop()
   }
 })
+
+test('resetting a guide simulation restores the published update without saving a skip', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin)
+    await ready(page).waitFor()
+    publish(site, { 2026: '3.0' })
+    await resume(page)
+    const banner = page.getByRole('complementary', { name: '2026 guide update' })
+    await expect(banner).toContainText('v1.0 → v3.0')
+    await button(page, 'BMApp settings').tap()
+    await button(page, 'About BMApp').tap()
+    await page.getByRole('switch', { name: 'Developer mode' }).tap()
+    await page.getByRole('button', { name: /Major guide/ }).tap()
+    await expect(banner).toContainText('v1.0 → v2.0')
+    await button(page, 'Skip').tap()
+    await button(page, 'BMApp settings').tap()
+    await button(page, 'Developer mode').tap()
+    await button(page, 'Reset update simulation').tap()
+    await button(page, 'Close developer mode panel').tap()
+    await expect(banner).toContainText('v1.0 → v3.0')
+    await expect(banner).not.toContainText('Simulation')
+    expect(await page.evaluate(() => localStorage.getItem('bmapp.skip.2026'))).toBeNull()
+    expect(site.state.count).toBe(1)
+  } finally {
+    await site.stop()
+  }
+})

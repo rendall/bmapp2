@@ -62,13 +62,19 @@ For events running at a future time you pick, the list shows how much time you w
 
 While you read, countdowns update and finished sessions turn gray without changing the order. Tap the refresh arrow beside Now to bring the list up to date. Moving the slider, searching or changing filters also refreshes the list.
 
-### Trying a different Now
+### Developer mode
 
-Open **Settings → About BMApp** and turn on **Developer mode** at the bottom. Close About and tap the BMApp logo again. Under **Simulate Now**, pick a day and a Black Rock City time, then tap **Set**. To see countdowns, choose **Playa Time** if you previously selected **Default Time**.
+Open **Settings → About BMApp** and turn on **Developer mode** at the bottom. The Developer mode panel opens immediately. To reopen it, tap the BMApp logo and choose **Developer mode**. Reloading BMApp turns Developer mode off.
+
+Under **Simulate Now**, pick a day and a Black Rock City time, then tap **Set**. To see countdowns, choose **Playa Time** if you previously selected **Default Time**.
 
 The simulated clock runs at normal speed, even offline. Set it to Wednesday at noon and five minutes later it will be 12:05 PM. You can still browse ahead and tap **Now** to return. The banner shows the simulated time. Tap **Reset** there to restore the normal guide clock.
 
-Changing years, reaching the end of the guide week or turning off Developer mode also clears the simulation. Developer mode starts off on every page load. The simulation only changes the guide display. Your phone clock, downloads, update checks and shared links stay unchanged.
+Changing years, reaching the end of the guide week or turning off Developer mode also clears the simulation. Your phone clock and shared links stay unchanged.
+
+Under **Simulate an update**, pick one of three previews. A major guide update shows a banner for the latest year. A minor guide update opens **Offline guides** so you can tap **Check for updates**. For a past year, both show an orange dot on **Offline ready**. Tap **Major app update** to show the restart banner. Tapping **Update BMApp** dismisses the preview without restarting. Minor app updates stay quiet.
+
+The previews work offline. The simulated buttons never download a guide, save a skip or restart BMApp. Choose **Reset update simulation** to clear a preview without stopping the clock.
 
 ## Exploring past years
 

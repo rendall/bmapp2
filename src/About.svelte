@@ -1,17 +1,20 @@
 <script lang="ts">
   import { Copy, ExternalLink, X } from '@lucide/svelte'
-  import type { AppUpdates } from './lib/updates.svelte.ts'
+  import { appVersion, type AppUpdates } from './lib/updates.svelte.ts'
 
   let {
-    developer = $bindable(),
+    developer,
+    toggleDeveloper,
     updates,
     connected,
   }: {
     developer: boolean
+    toggleDeveloper: () => void
     updates: AppUpdates
     connected: boolean
   } = $props()
   let checked = $state(false)
+  const failed = $derived(!updates.quietReady && updates.failed)
 
   const repo = 'https://github.com/rendall/bmapp2'
   let dialog: HTMLDialogElement
@@ -74,26 +77,25 @@
     </a>
     {#if updates.build}
       <section>
-        <p>App build {updates.build.replace('bmapp-', '')}</p>
-        {#if updates.waiting}
+        {#if updates.majorReady}
           <p>Update ready. Close About and choose Update BMApp to restart.</p>
+        {:else if checked && updates.quietReady}
+          <p role="status">
+            An update is ready. It will take effect after you close all BMApp windows and tabs.
+          </p>
         {:else}
-          {#if !connected}<p>Connect to check for app updates.</p>
-          {:else if updates.failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
+          {#if !connected && !updates.quietReady}<p>Connect to check for app updates.</p>
+          {:else if failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
           {:else if checked && !updates.checking}<p>BMApp is up to date.</p>{/if}
           <button
             class="outline"
-            disabled={!connected || updates.checking}
+            disabled={(!connected && !updates.quietReady) || updates.checking}
             onclick={() => {
               checked = true
               void updates.check()
             }}
           >
-            {updates.checking
-              ? 'Checking…'
-              : updates.failed
-                ? 'Retry app update'
-                : 'Check for app updates'}
+            {updates.checking ? 'Checking…' : failed ? 'Retry app update' : 'Check for app updates'}
           </button>
         {/if}
       </section>
@@ -103,13 +105,20 @@
         class="setting-switch"
         role="switch"
         aria-checked={developer}
-        onclick={() => (developer = !developer)}
+        onclick={() => {
+          if (!developer) dialog.close()
+          checked = false
+          toggleDeveloper()
+        }}
       >
         Developer mode <span aria-hidden="true"></span>
       </button>
-      <p>Adds Simulate Now to Settings for this session.</p>
+      <p>Simulate Now and preview updates for this session.</p>
     </section>
-    <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
+    <small>
+      This app is not affiliated, endorsed, or verified by Burning Man Project.
+      {#if appVersion}<span class="version">BMApp {appVersion}</span>{/if}
+    </small>
   </div>
 </dialog>
 
@@ -121,7 +130,7 @@
     align-items: center;
     gap: 8px;
   }
-  strong {
+  p strong {
     white-space: nowrap;
     color: var(--text);
   }
@@ -166,6 +175,12 @@
     margin-top: 10px;
     padding-top: 14px;
     border-top: 1px solid var(--line);
+  }
+  .version {
+    display: block;
+    margin-top: 6px;
+    color: var(--secondary);
+    font-size: 12px;
   }
   @media (max-width: 364px) {
     .dialog-content {

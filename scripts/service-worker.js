@@ -1,4 +1,4 @@
-// version, assets and indexHTML come from the finished build. Each version installs in
+// The build supplies version, appVersion, assets and indexHTML. Each build installs in
 // isolation and waits for an explicit restart or for all clients to close.
 async function installShell() {
   const page = assets.find(({ url }) => url === '/index.html')
@@ -28,6 +28,7 @@ self.addEventListener('activate', (event) =>
   ),
 )
 self.addEventListener('message', (event) => {
+  if (event.data === 'app-version') event.ports[0]?.postMessage(appVersion)
   if (event.data === 'activate-update') event.waitUntil(self.skipWaiting())
   if (event.data === 'verify')
     event.waitUntil(
