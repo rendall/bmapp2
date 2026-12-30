@@ -1,10 +1,12 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { ChevronRight, Clock3, Image, Info, Palette, Ruler, X } from '@lucide/svelte'
   import { appearance, modes, selectMode, type Mode } from './lib/appearance.svelte.ts'
   import type { Units } from './lib/distance.ts'
   import type { PhotoPreference } from './lib/photoPreference.svelte.ts'
 
   let {
+    clockSettings,
     units,
     selectUnits,
     playa,
@@ -12,6 +14,7 @@
     photos,
     about,
   }: {
+    clockSettings?: Snippet
     units: Units
     selectUnits: (units: Units) => void
     playa: boolean
@@ -34,6 +37,7 @@
     <button class="icon" aria-label="Close settings" onclick={() => dialog.close()}><X /></button>
   </div>
   <div class="dialog-content" bind:this={content}>
+    {@render clockSettings?.()}
     <fieldset class="appearance">
       <legend><Palette size={18} /> Appearance</legend>
       <div class="options">
@@ -89,7 +93,12 @@
       </div>
     </fieldset>
     <div class="photos">
-      <button role="switch" aria-checked={photos.enabled} onclick={() => photos.set(!photos.enabled)}>
+      <button
+        class="setting-switch"
+        role="switch"
+        aria-checked={photos.enabled}
+        onclick={() => photos.set(!photos.enabled)}
+      >
         <Image size={18} /> Show photographs when online <span aria-hidden="true"></span>
       </button>
       {#if photos.failed}
@@ -221,8 +230,7 @@
     line-height: 1.4;
     margin: 8px 0 0;
   }
-  .about,
-  .photos button {
+  .about {
     justify-content: flex-start;
     gap: 9px;
     width: 100%;
@@ -230,8 +238,7 @@
     font-size: 15px;
     text-align: left;
   }
-  .about :global(svg:last-child),
-  .photos span {
+  .about :global(svg:last-child) {
     margin-left: auto;
   }
   .dialog-content :global(svg) {
@@ -242,30 +249,6 @@
     padding: 5px 0;
     margin-bottom: 4px;
     border-block: 1px solid var(--line);
-  }
-  .photos button {
-    font-weight: 720;
-  }
-  .photos span {
-    flex: none;
-    width: 40px;
-    padding: 3px;
-    border-radius: 20px;
-    background: var(--soft);
-  }
-  .photos span::before {
-    content: '';
-    display: block;
-    width: 17px;
-    height: 17px;
-    background: var(--paper);
-    border-radius: 50%;
-  }
-  [aria-checked='true'] span {
-    background: var(--success);
-  }
-  [aria-checked='true'] span::before {
-    margin-left: auto;
   }
   .dialog-content [role='alert'] {
     color: var(--alert);

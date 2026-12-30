@@ -754,6 +754,36 @@ dialog::backdrop {
   background: #2c261e66;
   backdrop-filter: blur(3px);
 }
+.setting-switch {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+  text-align: left;
+  font-weight: 720;
+  gap: 9px;
+}
+.setting-switch span {
+  margin-left: auto;
+  flex: none;
+  width: 40px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--soft);
+}
+.setting-switch span::before {
+  content: '';
+  display: block;
+  width: 17px;
+  height: 17px;
+  background: var(--paper);
+  border-radius: 50%;
+}
+.setting-switch[aria-checked='true'] span {
+  background: var(--success);
+}
+.setting-switch[aria-checked='true'] span::before {
+  margin-left: auto;
+}
 .dialog-head,
 .dialog-foot {
   display: flex;
@@ -2038,4 +2068,53 @@ dialog::backdrop {
   .edition {
     gap: 3px;
   }
+}
+
+.simulation {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.simulation h3 {
+  grid-column: 1 / -1;
+  font-size: 16px;
+}
+.simulation small {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.simulation input,
+.simulation select {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  font-size: 14px;
+  padding: 0 6px;
+}
+@media (max-width: 359px) {
+  .simulation {
+    grid-template-columns: 1fr auto;
+  }
+  .simulation select {
+    grid-column: 1 / -1;
+    min-height: 40px;
+  }
+}
+.simulation-status {
+  min-height: 34px;
+  padding-block: 0;
+  font-size: 13px;
+  font-weight: 650;
+  flex-wrap: nowrap;
+}
+.simulation-status button {
+  min-height: 34px;
+  padding-inline: 8px;
+  text-decoration: underline;
 }

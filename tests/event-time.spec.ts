@@ -540,3 +540,127 @@ test('mode choice survives relaunch and year changes, with a fixed opening Sunda
     await site.stop()
   }
 })
+
+async function toggleDeveloper(page: Page, enable: boolean) {
+  await button(page, 'BMApp settings').tap()
+  if (enable) await expect(page.getByLabel('Burn week day')).toHaveCount(0)
+  await button(page, 'About BMApp').tap()
+  const toggle = page.getByRole('switch', { name: 'Developer mode' })
+  await expect(toggle).toHaveAttribute('aria-checked', String(!enable))
+  await toggle.tap()
+  await button(page, 'Close About').tap()
+}
+
+async function simulate(page: Page, time: string, day = 'Wed, Sep 2') {
+  await button(page, 'BMApp settings').tap()
+  await page.getByLabel('Burn week day').selectOption({ label: day })
+  await page.getByLabel('Black Rock City time').fill(time)
+  await button(page, 'Set').tap()
+  await expect(button(page, 'Reset simulated time')).toBeVisible()
+}
+
+test('simulated Now follows elapsed minutes offline across event, venue and Saved schedules', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.install({ time: new Date('2026-07-01T10:00:37Z') })
+    await page.goto(site.origin + '/#/explore/2026/R3RNzgtkDY73NyAjhX4t')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await toggleDeveloper(page, true)
+    await simulate(page, '12:00')
+    const status = page.locator('.simulation-status')
+    await expect(status).toContainText('Wed, Sep 2 · 12:00 PM')
+    await expect(page.locator('.slot.past')).toHaveCount(2)
+    await button(page, 'Save Happening now · Ends in 30 minutes').tap()
+    await page.clock.fastForward(5 * 60000)
+    await expect(status).toContainText('12:05 PM')
+    await expect(page.locator('.slot').nth(2)).toContainText('Ends in 25 minutes')
+    await page.locator('.detail-intro .link-row').tap()
+    const talks = page.locator('.venue-event').filter({ hasText: 'Disorient Talks' })
+    await expect(talks).toContainText('Happening now · Ends in 25 minutes')
+    await button(page, 'Close details').tap()
+    await page.getByRole('button', { name: /^Saved/ }).tap()
+    await expect(page.locator('.plan-row')).toContainText('Ends in 25 minutes')
+    await page.clock.fastForward(25 * 60000)
+    await expect(page.locator('.plan-row.past')).toContainText('Ended just now')
+    await button(page, 'Reset simulated time').tap()
+    await expect(status).toHaveCount(0)
+    await expect(page.locator('.itinerary h3')).toContainText('Wednesday, Sep 2')
+    await expect(page.locator('.plan-row.past')).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('browsing is independent of simulated Now, including after sleep and across midnight', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    const start = Date.parse('2026-07-01T10:00:37Z')
+    const wake = async (minutes: number) => {
+      await page.clock.setFixedTime(new Date(start + minutes * 60000))
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    }
+    await page.clock.setFixedTime(new Date(start))
+    await open(page, site.origin)
+    await toggleDeveloper(page, true)
+    await simulate(page, '12:00')
+    await expect(slider(page)).toHaveValue('0')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await select(page, 12)
+    await wake(5)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 2 hr 55 min')
+    await button(page, 'Switch to Default Time').tap()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 3:00 PM')
+    await button(page, 'Now').tap()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 12:05 PM')
+    await button(page, 'Switch to Playa Time').tap()
+    await simulate(page, '23:58')
+    await wake(10)
+    await expect(page.locator('.simulation-status')).toContainText('Thu, Sep 3 · 12:03 AM')
+    await select(page, 1)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 12 minutes')
+    await toggleDeveloper(page, false)
+    await expect(page.locator('.simulation-status')).toHaveCount(0)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await button(page, 'Switch to Default Time').tap()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:00 AM')
+  } finally {
+    await site.stop()
+  }
+})
+
+test('the test clock belongs to one guide and resets at week end, year change and reload', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T14:30:00-07:00'))
+    await open(page, site.origin)
+    await toggleDeveloper(page, true)
+    await simulate(page, '23:59', 'Sun, Sep 6')
+    await page.clock.setFixedTime(new Date('2026-09-02T14:31:00-07:00'))
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+    const status = page.locator('.simulation-status')
+    await expect(status).toHaveCount(0)
+    await button(page, 'Switch to Default Time').tap()
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:31 PM')
+    await simulate(page, '00:00', 'Sun, Aug 30')
+    await expect(status).toContainText('Sun, Aug 30 · 12:00 AM')
+    await page.context().setOffline(false)
+    await open(page, site.origin, 2017)
+    await expect(status).toHaveCount(0)
+    await simulate(page, '12:00', 'Wed, Aug 30')
+    await expect(status).toContainText('Wed, Aug 30 · 12:00 PM')
+    await page.reload()
+    await page.locator('.status.ready').waitFor()
+    await expect(status).toHaveCount(0)
+    await button(page, 'BMApp settings').tap()
+    await expect(page.getByLabel('Burn week day')).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})

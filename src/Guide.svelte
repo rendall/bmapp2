@@ -33,6 +33,7 @@
     bookmarkId,
     active,
     day,
+    shortDate,
     weekday,
     clock,
     span,
@@ -55,6 +56,7 @@
 
   let {
     catalog,
+    developer,
     units,
     timeMode,
     selectTimeMode,
@@ -72,11 +74,12 @@
     close,
   }: {
     catalog: Catalog
+    developer: boolean
     units: Units
     timeMode: 'playa' | 'default' | null
     selectTimeMode: (playa: boolean) => void
     showPhotos: boolean
-    header: Snippet<[toolbar: Snippet | undefined, playa: boolean]>
+    header: Snippet<[toolbar: Snippet | undefined, playa: boolean, clockSettings?: Snippet]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
     save: (entry: Entry, slot?: Slot) => void
@@ -277,11 +280,27 @@
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
     else run()
   }
+  // This offset lives only as long as this guide. A change to Now jumps the
+  // timeline to it, but a normal tick must leave a future selection alone.
+  let simulatedOffset = $state<number>()
+  function simulate(at?: number) {
+    simulatedOffset = at === undefined ? undefined : at - Date.now()
+    refreshClock(true)
+  }
+  $effect(() => {
+    if (!developer && simulatedOffset !== undefined) untrack(() => simulate())
+  })
+
   // Refresh at minute boundaries and immediately after waking from sleep.
   let minuteTimer: ReturnType<typeof setTimeout>
-  function refreshClock() {
+  function refreshClock(jump = false) {
     clearTimeout(minuteTimer)
-    const timestamp = Date.now()
+    const real = Date.now()
+    if (simulatedOffset !== undefined && !inWeek(real + simulatedOffset, opening, catalog.lastDay)) {
+      simulatedOffset = undefined
+      jump = true
+    }
+    const timestamp = real + (simulatedOffset ?? 0)
     const wasDuringBurn = duringBurn
     const previous = selectedTime
     const wasLive = live
@@ -291,6 +310,8 @@
     } else if (wasDuringBurn && !duringBurn) {
       // Reset the automatic live view, keeping a deliberate selection of places.
       change({ at: null, kind: wasLive && filters.kind === 'event' ? 'all' : filters.kind })
+    } else if (jump) {
+      change({ at: now })
     } else if (duringBurn) {
       if (wasLive || (filters.at !== null && filters.at < leftEdge)) filters.at = minute
       if (previous !== selectedTime && !pausedTime) query(true)
@@ -491,7 +512,7 @@
   }
 </script>
 
-<svelte:window onkeydown={key} onpageshow={refreshClock} />
+<svelte:window onkeydown={key} onpageshow={() => refreshClock()} />
 <svelte:document
   onvisibilitychange={() => {
     if (!document.hidden) refreshClock()
@@ -821,7 +842,36 @@
   </div>
 {/snippet}
 
-{@render header(compact ? toolbar : undefined, time.playa)}
+{#snippet clockSettings()}
+  <form
+    class="simulation"
+    method="dialog"
+    onsubmit={(e) => {
+      const fields = e.currentTarget.elements
+      const date = fields.namedItem('day') as HTMLSelectElement
+      const time = fields.namedItem('time') as HTMLInputElement
+      simulate(Number(date.value) + time.valueAsNumber)
+    }}
+  >
+    <h3><Clock3 size={18} /> Simulate Now <small>Black Rock City · {catalog.year}</small></h3>
+    <select aria-label="Burn week day" name="day">
+      {#each Array.from({ length: 1 + (catalog.lastDay - opening) / day }, (_, i) => opening + i * day) as date}
+        <option value={date} selected={weekday(date) === 'Wed'}>
+          {weekday(date)}, {shortDate(date)}
+        </option>
+      {/each}
+    </select>
+    <input type="time" aria-label="Black Rock City time" name="time" value="12:00" required />
+    <button class="primary" type="submit">Set</button>
+  </form>
+{/snippet}
+{@render header(compact ? toolbar : undefined, time.playa, developer ? clockSettings : undefined)}
+{#if simulatedOffset !== undefined}
+  <div class="advisory simulation-status">
+    Simulated · {weekday(now)}, {shortDate(now)} · {clock(now)}
+    <button aria-label="Reset simulated time" onclick={() => simulate()}>Reset</button>
+  </div>
+{/if}
 <main
   bind:this={guide}
   class={[

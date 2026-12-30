@@ -50,6 +50,7 @@
   const updates = new AppUpdates()
   const photos = new PhotoPreference()
   let settings: Settings
+  let developer = $state(false)
   let units = $state<Units>(readUnits())
   function selectUnits(value: Units) {
     units = value
@@ -419,7 +420,7 @@
     else void resume()
   }}
 />
-{#snippet header(toolbar?: Snippet, playa = timeMode === 'playa')}
+{#snippet header(toolbar?: Snippet, playa = timeMode === 'playa', clockSettings?: Snippet)}
   <header class="topbar">
     <button
       class="brand"
@@ -516,6 +517,7 @@
   {/if}
   <Settings
     bind:this={settings}
+    {clockSettings}
     {units}
     {selectUnits}
     {playa}
@@ -527,6 +529,7 @@
 {#if data}
   {#key data}
     <Guide
+      {developer}
       {units}
       {timeMode}
       {selectTimeMode}
@@ -703,4 +706,4 @@
   </div>
 </dialog>
 
-<About bind:this={about} {updates} {connected} />
+<About bind:this={about} bind:developer {updates} {connected} />

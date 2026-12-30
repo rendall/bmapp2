@@ -3,9 +3,11 @@
   import type { AppUpdates } from './lib/updates.svelte.ts'
 
   let {
+    developer = $bindable(),
     updates,
     connected,
   }: {
+    developer: boolean
     updates: AppUpdates
     connected: boolean
   } = $props()
@@ -96,6 +98,17 @@
         {/if}
       </section>
     {/if}
+    <section>
+      <button
+        class="setting-switch"
+        role="switch"
+        aria-checked={developer}
+        onclick={() => (developer = !developer)}
+      >
+        Developer mode <span aria-hidden="true"></span>
+      </button>
+      <p>Adds Simulate Now to Settings for this session.</p>
+    </section>
     <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>
 </dialog>

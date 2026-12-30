@@ -52,6 +52,14 @@ To browse the whole schedule, check **Show past events** in Filters and drag all
 
 With **Start time** selected, each session has its own row and bookmark. The list opens at the next start, including sessions starting exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. **Name** and **Discover** list each matching event once.
 
+### Trying a different Now
+
+Open **Settings → About BMApp** and turn on **Developer mode** at the bottom. Close About and tap the BMApp logo again. Under **Simulate Now**, pick a day and a Black Rock City time, then tap **Set**. To see countdowns, choose **Playa Time** if you previously selected **Default Time**.
+
+The simulated clock runs at normal speed, even offline. Set it to Wednesday at noon and five minutes later it will be 12:05 PM. You can still browse ahead and tap **Now** to return. The banner shows the simulated time. Tap **Reset** there to restore the normal guide clock.
+
+Changing years, reaching the end of the guide week or turning off Developer mode also clears the simulation. Developer mode starts off on every page load. The simulation only changes the guide display. Your phone clock, downloads, update checks and shared links stay unchanged.
+
 ## Exploring past years
 
 BMApp opens the newest guide on first launch. The 2026 guide includes 1,184 camps, 332 artworks and 3,412 events. Tap the year to choose from ten guides covering 2015–2019 and 2022–2026. Each has its own map and itinerary.
