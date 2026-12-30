@@ -312,7 +312,7 @@ test('explicit links and installed preferences take priority over the newest ava
   )
 })
 
-test('hometown-only camp matches include multi-place listings and never duplicate other matches', () => {
+test('hometowns expand to parent regions and linked events keep their individual sessions', () => {
   const raw = fixture()
   raw.camps[0].hometown = 'New York City and Ibiza'
   raw.camps.push(
@@ -324,9 +324,14 @@ test('hometown-only camp matches include multi-place listings and never duplicat
   const engine = new SearchEngine(validate(guide, 2024).entries)
   for (const kind of ['all', 'camp'] as const) {
     const find = (text: string) => engine.search({ ...initial, kind, text }).sort()
-    assert.deepEqual(find('iBiZa'), ['C', 'also', 'none'])
+    const sessions = kind === 'all' ? ['E', 'E'] : []
+    assert.deepEqual(find('iBiZa'), ['C', ...sessions, 'also', 'none'])
     assert.deepEqual(find('york city'), ['C'])
-    assert.deepEqual(find('Japan'), [])
+    assert.deepEqual(find('Japan'), ['tokyo'])
+    for (const place of ['Balearic Islands', 'España', 'Southern Europe', 'European'])
+      assert.deepEqual(find(place), ['C', ...sessions, 'also'])
+    for (const place of ['New York', 'NYC', 'Big Apple', 'USA', 'America', 'North America'])
+      assert.deepEqual(find(place), ['C', ...sessions])
   }
 })
 

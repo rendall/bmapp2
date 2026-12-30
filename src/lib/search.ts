@@ -1,24 +1,11 @@
-import { matchesExperience, type Audience } from './experience.ts'
+import { placeId, regions } from './geography.ts'
+import { matchesExperience } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
-import type { Entry, Kind } from './catalog.ts'
+import type { Entry } from './catalog.ts'
+import type { Filters } from './filters.ts'
+export { initial, type Filters } from './filters.ts'
 
-export interface Filters {
-  text: string
-  kind: 'all' | Kind
-  categories: string[]
-  audience: Audience
-  at: number | null
-  sort: 'discover' | 'name' | 'time'
-}
-export const initial: Filters = {
-  text: '',
-  kind: 'all',
-  categories: [],
-  audience: 'all',
-  at: null,
-  sort: 'time',
-}
 export interface Query extends Filters {
   request: number
 }
@@ -55,13 +42,18 @@ export class SearchEngine {
   private readonly fuse
   private readonly alphabetical = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
   constructor(entries: Entry[]) {
+    // Share one set per camp. Resolve links before sorting, regardless of venue
+    // order or whether the camp itself passes the current filters.
+    const camps = new Map<string, Set<number>>()
+    for (const entry of entries)
+      if (entry.kind === 'camp' && entry.places) camps.set(entry.id, regions(entry.places))
     this.rows = discover(entries).map((entry) => ({
       entry,
+      regions: camps.get(entry.kind === 'event' ? (entry.venue ?? '') : entry.id),
+      hometown: fold(entry.hometown ?? ''),
       name: fold(entry.name),
       artist: fold(entry.artist ?? ''),
-      body: fold(
-        [entry.description, entry.hometown, entry.category, entry.address, entry.kind].join('\n'),
-      ),
+      body: fold([entry.description, entry.category, entry.address, entry.kind].join('\n')),
     }))
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })
@@ -77,6 +69,11 @@ export class SearchEngine {
       (at === null || e.kind !== 'event' || sort === 'time' || e.times?.some((t) => t.end > at))
     const matches: Entry[] = []
     if (q) {
+      const place = placeId(q)
+      // Keep abbreviated place searches like LA or US from matching
+      // every mention of "playa" or "dust" in the guide.
+      const abbreviation = place && /^[a-z]{2,3}$/.test(q) ? new RegExp('\\b' + q + '\\b') : null
+      const contains = (value: string) => (abbreviation ? abbreviation.test(value) : value.includes(q))
       const exact: Entry[] = [],
         prefix: Entry[] = [],
         partial: Entry[] = [],
@@ -84,12 +81,18 @@ export class SearchEngine {
       for (const row of this.rows) {
         if (!eligible(row.entry)) continue
         if (row.name === q) exact.push(row.entry)
-        else if (row.name.startsWith(q)) prefix.push(row.entry)
-        else if (row.name.includes(q) || row.artist.includes(q)) partial.push(row.entry)
-        else if (row.body.includes(q)) body.push(row.entry)
+        else if (row.name.startsWith(q) && contains(row.name)) prefix.push(row.entry)
+        else if (contains(row.name) || contains(row.artist)) partial.push(row.entry)
+        else if (
+          (q === 'us' ? /\bUS\b/.test(row.entry.description) : contains(row.body)) ||
+          (place && row.regions ? row.regions.has(place) : contains(row.hometown))
+        )
+          body.push(row.entry)
       }
       matches.push(...exact, ...prefix, ...partial, ...body)
-      if (q.length >= 5 && q.length <= 64) {
+      // A known place is already resolved. Fuzzy matching "Ibiza" against
+      // listing names also returns every event about "civilization".
+      if (!place && q.length >= 5 && q.length <= 64) {
         const seen = new Set(matches)
         for (const {
           item: { entry },

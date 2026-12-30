@@ -19,7 +19,8 @@
     CalendarDays,
     SearchX,
   } from '@lucide/svelte'
-  import { initial, type Filters, type Response } from './lib/search.ts'
+  import { initial, type Filters } from './lib/filters.ts'
+  import type { Response } from './lib/search.ts'
   import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
     advance,

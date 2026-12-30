@@ -260,7 +260,13 @@ test('the last Helsinki result clears the system bar even when only the maximum 
     await context.setOffline(true)
     await page.getByRole('button', { name: 'Search', exact: true }).tap()
     await page.getByRole('searchbox').fill('Helsinki')
-    await expect(page.getByText('3 results')).toBeVisible()
+    await expect(
+      page.getByText('Authentic Finnish sauna & "loyly"', { exact: true }).first(),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Filters', exact: true }).tap()
+    await page.getByRole('button', { name: 'Camps', exact: true }).tap()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).tap()
+    await expect(page.getByText('2 results')).toBeVisible()
     const camp = page.locator('.result.camp').last()
     await expect(camp).toContainText('Arctic Court')
     for (const bottom of [navigation, 0]) {

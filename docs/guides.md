@@ -37,6 +37,19 @@ For a smaller build, run `BMAPP_LEGACY_ONLY=1 npm run build` in a fresh checkout
 
 Generated files live in `public/data/` and `src/catalogs.generated.json`. Git ignores both. Each year carries its own street dimensions, venue references and schedules. The [build script](../scripts/prepare.ts) also writes `public/data/guides.json` so an installed app can [discover new guides](offline.md#offline-storage-and-updates).
 
+## Hometown search
+
+Each camp keeps its original hometown text. Starting with guide v1.1, the build also stores a short array of place IDs for recognizable hometowns. Events use their existing camp link. The offline search worker follows each ID up the shared [place tree](../src/lib/place-tree.ts) and counts each listing once, even when two cities lead to the same region. Start time still shows each scheduled occurrence. Older downloads retain ordinary text search.
+
+The tree defines search connections. For example, Ibiza leads to the Balearic Islands, Spain, Southern Europe and Europe. Helsinki leads to Finland, the Nordic region and Europe. A listing that says only “Europe” stays at that level. “America” is an alias for the United States. “North America” and “South America” are independent queries. Names and descriptions still match literal text. Only the hometown field contributes inherited geography.
+
+### Updating the lookup
+
+1. Run `npm run catalog`. The build reports any unrecognized hometowns. Review the original text in the source guide. Leave the published wording intact.
+2. Use [the place tree](../src/lib/place-tree.ts) for unambiguous single places and aliases. Each row gives the permanent ID, its one parent (0 for a continent) and names separated by `|`. Append IDs without renumbering existing ones. A place can have one browsing path even when several would be reasonable.
+3. For prose or exceptions, add a normalized key to [hometowns.json](../scripts/hometowns.json). Use [placeKey](../src/lib/geography.ts) to get the key. List the most specific supported name for each connection. An empty array records that the answer was reviewed and no reliable connection was found. Reviewed phrases take precedence over aliases and simple lists of known places. The full review file stays out of the app.
+4. Run `npm test` to check aliases, IDs and parent paths. Rebuild and [increment the version](data-versioning.md) for each published guide whose bytes change. No external geocoding service or AI model is needed for builds or searches.
+
 ## Map geometry
 
 The 2017 map uses the original BMApp street measurements. Other years use [iBurn’s archived layouts](https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data). The SVG is a schematic measured in feet from the Golden Spike. It uses clock and street intersections, supported plaza addresses and recorded art bearings and distances. Events inherit a linked venue’s point. Free text and ambiguous locations remain searchable with no guessed pin. There is no GPS tracking.

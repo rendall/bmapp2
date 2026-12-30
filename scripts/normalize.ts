@@ -1,3 +1,4 @@
+import { hometownPlaces } from './hometowns.ts'
 import { photoURL } from '../src/lib/photos.ts'
 import { classifyCamps } from './programs.ts'
 import { TZDateMini } from '@date-fns/tz'
@@ -129,6 +130,10 @@ export function normalize(raw: Raw, year: number) {
         const label = (r.location_string || loc?.string || '').trim()
         e.address = label === '&' ? '' : label
         if (kind === 'camp') {
+          if (e.hometown) {
+            const ids = hometownPlaces(e.hometown)
+            if (ids?.length) e.places = ids
+          }
           if (year === 2026) e.point = campLocation2026(loc?.gps_latitude, loc?.gps_longitude)
           e.point ??= campPoint(city, loc?.frontage || '', loc?.intersection || '')
         } else if (
