@@ -50,6 +50,7 @@ export function matchesExperience(e: Entry, audience: Audience, activities: stri
   const has = (tag: string) => (e.kind === 'event' ? published === tag : e.program?.tags.includes(tag))
   if (audience === 'kids' && !has('Kid-friendly')) return false
   if (audience === 'mature' && !has('Mature')) return false
-  if (audience === 'exclude' && (has('Mature') || e.program?.counts.Mature)) return false
+  if (audience === 'exclude' && (has('Mature') || e.program?.counts.Mature || e.hasUnscheduledMature))
+    return false
   return !activities.length || activities.some(has)
 }

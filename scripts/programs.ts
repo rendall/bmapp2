@@ -2,24 +2,35 @@ import type { Entry } from '../src/lib/catalog.ts'
 import { categoryOf } from '../src/lib/experience.ts'
 
 // Called once per year, after resolving hosts and deduplicating by event ID.
-// A recurring listing counts once regardless of the number of dates.
+// Normalization has already removed invalid and duplicate time slots.
 export function classifyCamps(entries: Entry[]) {
   const camps = new Map(entries.filter((e) => e.kind === 'camp').map((e) => [e.id, e]))
   for (const event of entries) {
     if (event.kind !== 'event' || !event.venue) continue
     const camp = camps.get(event.venue)
     if (!camp) continue
-    const program = (camp.program ??= { total: 0, counts: Object.create(null), tags: [] })
     const label = categoryOf(event.category)
-    program.total++
-    program.counts[label] = (program.counts[label] ?? 0) + 1
+    const sessions = event.times?.length ?? 0
+    if (!sessions) {
+      // Exclude mature also covers listings whose times could not be parsed.
+      if (label === 'Mature') camp.hasUnscheduledMature = true
+      continue
+    }
+    const program = (camp.program ??= {
+      unit: 'session',
+      total: 0,
+      counts: Object.create(null),
+      tags: [],
+    })
+    program.total += sessions
+    program.counts[label] = (program.counts[label] ?? 0) + sessions
   }
   for (const { program } of camps.values()) {
     if (!program) continue
     const { counts, total } = program
     const largest = Math.max(...Object.values(counts))
     // Retain tied leaders and substantial secondary categories. Never assign
-    // an identity on the strength of a single event or a catch-all label.
+    // an identity on the strength of a single session or a catch-all label.
     program.tags = Object.keys(counts)
       .filter(
         (tag) =>

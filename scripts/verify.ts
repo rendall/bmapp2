@@ -86,6 +86,10 @@ function verify2026() {
   const byId = new Map(guide.entries.map((e) => [e.id, e]))
   assert.deepEqual([camps.length, art!.length, events.length], [1184, 332, 3412])
   assert.equal(guide.entries.length, 4928)
+  const crepes = byId.get('a1XVI00000FCGRl2AP')
+  assert.equal(crepes?.program?.counts.Food, 6)
+  assert.deepEqual(crepes?.program?.tags, ['Food'])
+  assert.equal(guide.entries.filter((e) => e.program?.tags.includes('Food')).length, 85)
   assert.equal(byId.size, 4928)
   for (const [kind, rows] of [
     ['camp', camps],

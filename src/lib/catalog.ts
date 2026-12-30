@@ -14,7 +14,8 @@ export interface Entry {
   hometown?: string
   note?: string
   times?: Slot[]
-  program?: { total: number; counts: Record<string, number>; tags: string[] }
+  hasUnscheduledMature?: boolean
+  program?: { unit?: 'session'; total: number; counts: Record<string, number>; tags: string[] }
 }
 export interface City {
   year: number
