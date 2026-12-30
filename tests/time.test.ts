@@ -7,15 +7,15 @@ const now = instant('02T14:30')
 test('Playa Time uses the Black Rock City calendar and six hours of relative time on both sides', () => {
   for (const [local, label] of [
     ['01T16:00', 'Yesterday at 4 PM'],
-    ['02T08:30', '6 hours ago'],
-    ['02T10:00', '4½ hours ago'],
+    ['02T08:30', 'About 6 hours ago'],
+    ['02T10:00', 'About 4½ hours ago'],
     ['02T14:15', '15 minutes ago'],
     ['02T14:30', 'Now'],
     ['02T14:45', 'In 15 minutes'],
-    ['02T15:30', 'In an hour'],
-    ['02T17:30', 'In 3 hours'],
-    ['02T18:00', 'In 3½ hours'],
-    ['02T20:30', 'In 6 hours'],
+    ['02T15:30', 'In about an hour'],
+    ['02T17:30', 'In about 3 hours'],
+    ['02T18:00', 'In about 3½ hours'],
+    ['02T20:30', 'In about 6 hours'],
     ['02T22:00', 'Tonight at 10 PM'],
     ['03T00:00', 'Tonight at midnight'],
     ['03T09:00', 'Tomorrow at 9 AM'],
@@ -23,11 +23,39 @@ test('Playa Time uses the Black Rock City calendar and six hours of relative tim
   ])
     assert.equal(relativeTime(instant(local), now), label)
 })
+
+test('Playa Time keeps minutes below an hour and rounds halfway up to the next quarter', () => {
+  const view = timeDisplay(now, true)
+  for (const [minutes, label] of [
+    [55, '55 minutes'],
+    [59, '59 minutes'],
+    [60, 'about an hour'],
+    [67.5, 'about 1¼ hours'],
+    [112.5, 'about 2 hours'],
+    [127.49, 'about 2 hours'],
+    [127.5, 'about 2¼ hours'],
+    [142.49, 'about 2¼ hours'],
+    [142.5, 'about 2½ hours'],
+    [157.5, 'about 2¾ hours'],
+    [235, 'about 4 hours'],
+    [247, 'about 4 hours'],
+    [248, 'about 4¼ hours'],
+    [255, 'about 4¼ hours'],
+  ] as const) {
+    const distance = minutes * 60000
+    assert.equal(view.full(now + distance), 'Starts in ' + label)
+    assert.equal(view.end({ start: now, end: now + distance }), 'Ends in ' + label)
+    assert.equal(view.full(now - distance), 'Started ' + label + ' ago')
+    assert.equal(view.end({ start: now - 86400000, end: now - distance }), 'Ended ' + label + ' ago')
+  }
+})
+
 test('midnight does not interrupt a nearby countdown or end an overnight session', () => {
   const start = instant('02T23:45'),
     end = instant('03T00:15')
   assert.equal(relativeTime(end, start), 'In 30 minutes')
   assert.equal(relativeTime(start, end), '30 minutes ago')
+  assert.equal(relativeTime(instant('03T03:40'), start), 'In about 4 hours')
   for (const mode of [true, false]) {
     const slot = { start, end }
     assert.equal(timeDisplay(start, mode).state(slot), 'Happening now')
@@ -55,7 +83,7 @@ test('Playa Time names both sides of the event without changing the slider label
   assert.equal(time.full(start), 'Starts in 45 minutes')
   assert.equal(time.stamp(start), 'In 45 minutes')
   assert.equal(time.row(session, false), 'Starts in 45 minutes')
-  assert.equal(time.summary(session), 'Starts in 45 minutes · Ends in 1½ hours')
+  assert.equal(time.summary(session), 'Starts in 45 minutes · Ends in about 1½ hours')
   assert.equal(time.full(instant('02T22:00')), 'Starts tonight at 10 PM')
   assert.equal(time.full(instant('04T15:00')), 'Starts Friday at 3 PM')
   assert.equal(timeDisplay(start, true).row(session, true), 'Ends in 45 minutes')
@@ -66,10 +94,10 @@ test('a projected end uses the selected time in Explore without changing the gui
   const view = timeDisplay(instant('02T10:45'), true)
   const talks = { start: instant('02T11:30'), end: instant('02T12:30') }
   assert.equal(view.row(talks, true, instant('02T11:00')), '1h')
-  assert.equal(view.row(talks, true, talks.start), 'Ends in an hour')
+  assert.equal(view.row(talks, true, talks.start), 'Ends in about an hour')
   assert.equal(view.row(talks, true, instant('02T12:00')), 'Ends in 30 minutes')
   assert.equal(view.row(talks, true, instant('02T12:15')), 'Ends in 15 minutes')
-  assert.equal(view.summary(talks), 'Starts in 45 minutes · Ends in 1 hr 45 min')
+  assert.equal(view.summary(talks), 'Starts in 45 minutes · Ends in about 1¾ hours')
   assert.equal(view.ended(talks), false)
   assert.equal(timeDisplay(talks.end, true).row(talks, true, talks.start), 'Ended just now')
 })

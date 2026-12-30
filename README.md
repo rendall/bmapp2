@@ -52,7 +52,9 @@ To browse the whole schedule, check **Show past events** in Filters and drag all
 
 With **Start time** selected, each session has its own row and bookmark. The list opens at the first start at or after your chosen time, with shorter sessions first at each start. Scroll up into **Underway** to find the sessions ending soonest first. Scroll down for later starts. **Name** and **Discover** list each matching event once.
 
-In Playa Time, “Starts in 15 minutes” counts from Now. For events running at a future time you pick, the list shows how much time you would have left then. A workshop from 11:30 AM to 12:30 PM says “Ends in 30 minutes” when you drag to noon. Schedules and Saved always use Now.
+In Playa Time, “Starts in 15 minutes” counts from Now. Within an hour, countdowns show minutes. From one to six hours away, they round to the nearest quarter hour, like “Starts in about 4¼ hours”. Switch to Default Time to see exact clock times.
+
+For events running at a future time you pick, the list shows how much time you would have left then. A workshop from 11:30 AM to 12:30 PM says “Ends in 30 minutes” when you drag to noon. Schedules and Saved always use Now.
 
 While you read, countdowns update and finished sessions turn gray without changing the order. Tap the refresh arrow beside Now to bring the list up to date. Moving the slider, searching or changing filters also refreshes the list.
 
