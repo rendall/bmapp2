@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type UpdatePreview = 'guide-major' | 'guide-minor' | 'app-major' | 'app-minor'
+  export type UpdatePreview = 'guide-major' | 'guide-minor' | 'app-major'
 </script>
 
 <script lang="ts">
@@ -55,11 +55,8 @@
             Minor guide <small>{current} · {historical ? 'Orange dot' : 'Manual check'}</small>
           </button>
         {/if}
-        <button aria-pressed={preview === 'app-major'} onclick={() => start('app-major')}>
-          Major app <small>Restart banner</small>
-        </button>
-        <button aria-pressed={preview === 'app-minor'} onclick={() => start('app-minor')}>
-          Minor app <small>Quiet update</small>
+        <button class="app" aria-pressed={preview === 'app-major'} onclick={() => start('app-major')}>
+          Major app update
         </button>
       </div>
       {#if preview}
@@ -106,6 +103,10 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 6px;
+  }
+  .choices .app {
+    grid-column: 1 / -1;
+    min-height: 48px;
   }
   [aria-pressed='true'] {
     background: var(--mint);

@@ -67,7 +67,7 @@
   let preview = $state<UpdatePreview>()
   let previewSkipped = $state(false)
   let checkButton: HTMLButtonElement
-  const appPreview = $derived(preview === 'app-major' || preview === 'app-minor' ? preview : undefined)
+  const appPreview = $derived(preview === 'app-major')
   const guidePreview = $derived(preview === 'guide-major' || preview === 'guide-minor')
 
   async function toggleDeveloper() {
@@ -87,7 +87,6 @@
     dismissed = []
     notice = ''
     await tick()
-    if (scenario === 'app-minor') about.show()
     if (scenario === 'guide-minor' && current === latest) {
       manage()
       checkButton.focus()
@@ -629,7 +628,7 @@
       </button>
     {/if}
   </header>
-  {#if preview === 'app-major' || (!preview && updates.majorReady)}
+  {#if appPreview || (!preview && updates.majorReady)}
     <aside class="advisory" aria-label="App update">
       <div>
         {#if appPreview}<small>Simulation · Major app update</small>{/if}
@@ -920,14 +919,4 @@
   </div>
 </dialog>
 
-<About
-  bind:this={about}
-  {developer}
-  {toggleDeveloper}
-  {appPreview}
-  endMinorPreview={() => {
-    if (preview === 'app-minor') preview = undefined
-  }}
-  {updates}
-  {connected}
-/>
+<About bind:this={about} {developer} {toggleDeveloper} {updates} {connected} />

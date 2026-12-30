@@ -14,7 +14,7 @@ async function developer(page: Page, first = false) {
   await expect(panel(page)).toBeVisible()
 }
 
-test('developer tools simulate all four updates offline with no writes, downloads or restarts', async ({
+test('developer tools preview guide updates and the major app banner offline without installing', async ({
   page,
 }) => {
   const site = await serve()
@@ -48,16 +48,13 @@ test('developer tools simulate all four updates offline with no writes, download
     await expect(guide).toContainText('v1.0 → v1.1')
     await button(page, 'Update now').tap()
     await developer(page)
-    await button(page, /Major app/).tap()
-    await expect(page.getByLabel('App update', { exact: true })).toContainText('Simulation')
-    await button(page, 'Update BMApp').tap()
-    await developer(page)
     await page.setViewportSize({ width: 320, height: 568 })
-    await button(page, /Minor app/).tap()
-    await expect(button(page, 'Check for app updates')).toBeInViewport()
-    await button(page, 'Check for app updates').tap()
-    await expect(page.getByText(/after you close all BMApp windows/)).toBeVisible()
-    await button(page, 'Close About').tap()
+    await expect(button(page, /Minor app/)).toHaveCount(0)
+    await button(page, 'Major app update').tap()
+    await expect(panel(page)).toBeHidden()
+    await expect(page.getByLabel('App update', { exact: true })).toContainText('Simulation')
+    await expect(button(page, 'Update BMApp')).toBeInViewport()
+    await button(page, 'Update BMApp').tap()
     await expect(button(page, 'Update BMApp')).toHaveCount(0)
     await expect(page.locator('.simulation-status')).toBeVisible()
     await page.locator('.status.ready').tap()

@@ -72,7 +72,7 @@ The simulated clock runs at normal speed, even offline. Set it to Wednesday at n
 
 Changing years, reaching the end of the guide week or turning off Developer mode also clears the simulation. Your phone clock and shared links stay unchanged.
 
-Under **Simulate an update**, pick one of four previews. A major guide update shows a banner for the latest year. A minor guide update opens **Offline guides** so you can tap **Check for updates**. For a past year, both show an orange dot on **Offline ready**. A major app update shows the restart banner. A minor app update stays quiet. Its preview opens **About BMApp** so you can tap **Check for app updates** to see what happens when an update is waiting.
+Under **Simulate an update**, pick one of three previews. A major guide update shows a banner for the latest year. A minor guide update opens **Offline guides** so you can tap **Check for updates**. For a past year, both show an orange dot on **Offline ready**. Tap **Major app update** to show the restart banner. Tapping **Update BMApp** dismisses the preview without restarting. Minor app updates stay quiet.
 
 The previews work offline. The simulated buttons never download a guide, save a skip or restart BMApp. Choose **Reset update simulation** to clear a preview without stopping the clock.
 

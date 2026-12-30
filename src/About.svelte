@@ -5,22 +5,16 @@
   let {
     developer,
     toggleDeveloper,
-    appPreview,
-    endMinorPreview,
     updates,
     connected,
   }: {
     developer: boolean
     toggleDeveloper: () => void
-    appPreview?: 'app-minor' | 'app-major'
-    endMinorPreview: () => void
     updates: AppUpdates
     connected: boolean
   } = $props()
   let checked = $state(false)
-  const quietReady = $derived(appPreview === 'app-minor' || (!appPreview && updates.quietReady))
-  const checking = $derived(!appPreview && updates.checking)
-  const failed = $derived(!appPreview && !quietReady && updates.failed)
+  const failed = $derived(!updates.quietReady && updates.failed)
 
   const repo = 'https://github.com/rendall/bmapp2'
   let dialog: HTMLDialogElement
@@ -31,10 +25,6 @@
     message = ''
     checked = false
     dialog.showModal()
-    if (appPreview === 'app-minor') {
-      dialog.addEventListener('close', endMinorPreview, { once: true })
-      dialog.querySelector<HTMLButtonElement>('.check-app')?.focus()
-    }
   }
 
   async function copyAddress() {
@@ -85,30 +75,27 @@
     <a href="/feedback" target="_blank" rel="noopener noreferrer">
       Send feedback <ExternalLink size={15} /> <span>Online only</span>
     </a>
-    {#if appPreview || updates.build}
+    {#if updates.build}
       <section>
-        {#if appPreview}
-          <p>Simulation · {appPreview === 'app-major' ? 'Major' : 'Minor'} app update</p>
-        {/if}
-        {#if appPreview === 'app-major' || (!appPreview && updates.majorReady)}
+        {#if updates.majorReady}
           <p>Update ready. Close About and choose Update BMApp to restart.</p>
-        {:else if checked && quietReady}
+        {:else if checked && updates.quietReady}
           <p role="status">
             An update is ready. It will take effect after you close all BMApp windows and tabs.
           </p>
         {:else}
-          {#if !connected && !quietReady}<p>Connect to check for app updates.</p>
+          {#if !connected && !updates.quietReady}<p>Connect to check for app updates.</p>
           {:else if failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
-          {:else if checked && !checking}<p>BMApp is up to date.</p>{/if}
+          {:else if checked && !updates.checking}<p>BMApp is up to date.</p>{/if}
           <button
-            class="outline check-app"
-            disabled={(!connected && !quietReady) || checking}
+            class="outline"
+            disabled={(!connected && !updates.quietReady) || updates.checking}
             onclick={() => {
               checked = true
-              if (!appPreview) void updates.check()
+              void updates.check()
             }}
           >
-            {checking ? 'Checking…' : failed ? 'Retry app update' : 'Check for app updates'}
+            {updates.checking ? 'Checking…' : failed ? 'Retry app update' : 'Check for app updates'}
           </button>
         {/if}
       </section>
