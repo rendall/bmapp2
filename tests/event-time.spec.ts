@@ -15,6 +15,8 @@ const results = (page: Page) => page.locator('.results[aria-busy=false]')
 
 async function open(page: Page, origin: string, year = 2026) {
   await page.goto(origin + '/#/explore/' + year)
+  // Hash navigation can leave the previous guide's ready indicator visible.
+  await button(page, 'Black Rock City ' + year + ', manage years').waitFor()
   await page.locator('.status.ready').waitFor()
   await page.context().setOffline(true)
   await button(page, 'Explore by time').tap()
@@ -48,7 +50,7 @@ function first(page: Page) {
   })
 }
 
-test('land at the next start, scroll up to the shortest running session and down into the future', async ({
+test('land at the next start, scroll up to the soonest ending session and down into the future', async ({
   page,
 }) => {
   const site = await serve()
@@ -65,10 +67,10 @@ test('land at the next start, scroll up to the shortest running session and down
     await list.evaluate((el) => {
       el.scrollTop -= el.querySelector('.result')!.clientHeight
     })
-    await expect.poll(() => first(page)).toBe('Connect Deeper Because It Feels Good')
+    await expect.poll(() => first(page)).toBe('AA Meeting (Alcoholics Anonymous)')
     await page.setViewportSize({ width: 807, height: 382 })
     await button(page, 'Hide controls').tap()
-    await expect.poll(() => first(page)).toBe('Connect Deeper Because It Feels Good')
+    await expect.poll(() => first(page)).toBe('AA Meeting (Alcoholics Anonymous)')
     await expect(slider(page)).toBeInViewport()
     await slider(page).press('ArrowRight')
     await expect.poll(() => first(page)).toBe('Watts and Harps')
@@ -260,6 +262,7 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 2 hours')
     await button(page, 'Now').tap()
     await resume('14:15')
+    await button(page, 'Refresh at Now').tap()
     await expect.poll(() => first(page)).toBe('Cameltopia Hump Day Party')
     await results(page).evaluate((el) => {
       el.scrollTop += 10 * el.querySelector('.result')!.clientHeight + 72
@@ -269,7 +272,7 @@ test('Now follows Playa time after sleep, respects scrolling and releases a pinn
     await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await button(page, 'Collapse time controls').tap()
-    await expect(page.getByText('3,691 sessions')).toBeVisible()
+    await expect(page.getByText('3,702 sessions')).toBeVisible()
     await button(page, 'Explore by time').tap()
     await expect.poll(() => first(page)).toBe('EcoMeditation')
     await page.setViewportSize({ width: 320, height: 568 })
@@ -464,7 +467,7 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await button(page, 'Expand list').tap()
     await expect(page.getByText('4 sessions')).toBeVisible()
     await expect(page.locator('.result.past')).toHaveCount(0)
-    await expect(page.locator('.underway')).toContainText('Ends tonight at 9')
+    await expect(page.locator('.underway')).toContainText('Ends tonight at 9 PM')
     await page.locator('.result-info').first().tap()
     const slots = page.locator('.slot')
     await expect(slots).toHaveCount(6)
@@ -473,11 +476,11 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await expect(page.locator('.details')).not.toContainText(/Aug |Sep /)
     await slots
       .nth(1)
-      .getByRole('button', { name: /Save Yesterday/ })
+      .getByRole('button', { name: /Save session\. Yesterday/ })
       .tap()
     await slots
       .nth(3)
-      .getByRole('button', { name: /Save Tomorrow/ })
+      .getByRole('button', { name: /Save session\. Starts tomorrow/ })
       .tap()
     await button(page, 'Switch to Default Time').tap()
     await expect(page.locator('.slot.matched')).toContainText('Wednesday, Sep 2')
@@ -488,7 +491,7 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await expect(camp.locator('.past')).toHaveCount(2)
     await button(page, 'Switch to Playa Time').tap()
     await camp.locator('.venue-time').nth(3).tap()
-    await expect(page.locator('.slot.matched')).toContainText('Tomorrow at 9 AM')
+    await expect(page.locator('.slot.matched')).toContainText('Starts tomorrow at 9 AM')
     await expect(page.locator('.slot.matched .booked')).toBeVisible()
     await button(page, 'Close details').tap()
     await expect(button(page, 'Remove search for Giant Ladder Ball')).toBeVisible()
@@ -506,7 +509,7 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await expect(artwork.locator('.venue-time')).toHaveCount(7)
     await expect(artwork.locator('.venue-time.past')).toHaveCount(2)
     await button(page, 'Switch to Playa Time').tap()
-    await expect(artwork).toContainText('In 1½ hours')
+    await expect(artwork).toContainText('Starts in 1½ hours')
   } finally {
     await site.stop()
   }
@@ -527,6 +530,8 @@ test('mode choice survives relaunch and year changes, with a fixed opening Sunda
     await page.context().setOffline(false)
     await open(page, site.origin, 2015)
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await expect(button(page, 'Now')).toHaveCount(0)
+    await expect(button(page, 'Refresh at Now')).toHaveCount(0)
     await select(page, 96 + 9 * 4)
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Tomorrow at 9 AM')
     await page.clock.setFixedTime(new Date('2026-09-05T05:30:00-07:00'))
@@ -573,7 +578,7 @@ test('simulated Now follows elapsed minutes offline across event, venue and Save
     const status = page.locator('.simulation-status')
     await expect(status).toContainText('Wed, Sep 2 · 12:00 PM')
     await expect(page.locator('.slot.past')).toHaveCount(2)
-    await button(page, 'Save Happening now · Ends in 30 minutes').tap()
+    await button(page, 'Save session. Happening now · Ends in 30 minutes').tap()
     await page.clock.fastForward(5 * 60000)
     await expect(status).toContainText('12:05 PM')
     await expect(page.locator('.slot').nth(2)).toContainText('Ends in 25 minutes')
@@ -613,6 +618,10 @@ test('browsing is independent of simulated Now, including after sleep and across
     await select(page, 12)
     await wake(5)
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 2 hr 55 min')
+    await expect(page.getByRole('heading', { name: 'Starts at 3:00 PM' })).toBeInViewport()
+    await expect(page.locator('.result').filter({ hasText: 'EcoMeditation' }).first()).toContainText(
+      'Ends in an hour',
+    )
     await button(page, 'Switch to Default Time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 3:00 PM')
     await button(page, 'Now').tap()
@@ -660,6 +669,50 @@ test('the test clock belongs to one guide and resets at week end, year change an
     await expect(status).toHaveCount(0)
     await button(page, 'BMApp settings').tap()
     await expect(page.getByLabel('Burn week day')).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('a live start stays in place, updating until it ends or the reader refreshes at Now', async ({
+  page,
+}) => {
+  const site = await serve()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await page.clock.install({ time: new Date('2026-09-02T14:30:00-07:00') })
+    await open(page, site.origin)
+    const watts = page.locator('.result').filter({ hasText: 'Watts and Harps' }).first()
+    await expect.poll(() => first(page)).toBe('Watts and Harps')
+    await expect(page.getByRole('heading', { name: 'Starts now' })).toBeInViewport()
+    const before = (await watts.boundingBox())!.y
+    await page.clock.fastForward(60000)
+    await expect(watts).toContainText('Ends in 29 minutes')
+    await expect(page.getByRole('heading', { name: 'Underway' })).toBeInViewport()
+    expect((await watts.boundingBox())!.y).toBe(before)
+    await button(page, 'Refresh at Now').tap()
+    await expect(page.getByRole('heading', { name: 'Starts in 29 minutes' })).toBeInViewport()
+    await expect.poll(() => first(page)).toBe('EcoMeditation')
+    await results(page).evaluate((el) => {
+      el.scrollTop -= 2 * el.querySelector('.result')!.clientHeight
+    })
+    await expect.poll(() => first(page)).toBe('Watts and Harps')
+    const soonest = page
+      .locator('.result')
+      .filter({ hasText: 'Connect Deeper Because It Feels Good' })
+      .first()
+    await expect(soonest).toBeInViewport()
+    await expect(soonest).toContainText('Ends in 14 minutes')
+    await page.clock.fastForward(14 * 60000)
+    await expect(soonest).toHaveClass(/past/)
+    await expect(soonest).toContainText('Ended just now')
+    await expect(watts).toContainText('Ends in 15 minutes')
+    await expect(page.getByRole('heading', { name: 'Starts in 15 minutes' })).toBeInViewport()
+    await button(page, 'Refresh at Now').tap()
+    await results(page).waitFor()
+    await expect(soonest).toHaveCount(0)
+    expect(errors).toEqual([])
   } finally {
     await site.stop()
   }

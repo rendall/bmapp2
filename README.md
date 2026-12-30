@@ -42,15 +42,19 @@ You can also switch between **Default Time** and **Playa Time**, turn online pho
 
 ## Finding events by time
 
-During Burn week the guide opens at **Now** in **Playa Time**. A workshop might start “In 3½ hours” or be “Happening now” and end in 45 minutes. The clock follows Black Rock City even offline. Outside that guide’s Burn week, **Default Time** shows calendar dates and local clock times. You can try Playa Time in any guide, with Now fixed at midnight on its opening Sunday.
+During Burn week the guide opens at **Now** in **Playa Time**. The clock follows Black Rock City even offline. Outside that guide’s Burn week, **Default Time** shows calendar dates and local clock times. You can try Playa Time in any guide, with Now fixed at midnight on its opening Sunday.
 
-Tap **Playa Time** or **Default Time** beside the slider, in a schedule or in Saved to switch how times read throughout the app. BMApp remembers your choice on this device across guides. Moving the slider changes where you land in the list. A countdown always measures from Now.
+Tap **Playa Time** or **Default Time** beside the slider, in a schedule or in Saved to switch how times read throughout the app. BMApp remembers your choice on this device across guides.
 
 Drag right to browse across midnight and through the rest of the week. For finer control, slide your finger up from the track, then move sideways in 15-minute steps. Tap **Now** to follow the clock again.
 
 To browse the whole schedule, check **Show past events** in Filters and drag all the way left. Otherwise the slider starts at Now. Finished sessions appear in gray. Event, camp and art schedules and Saved always include past sessions.
 
-With **Start time** selected, each session has its own row and bookmark. The list opens at the next start, including sessions starting exactly at your chosen time. Scroll up for sessions you can still join or down through the rest of the week. **Name** and **Discover** list each matching event once.
+With **Start time** selected, each session has its own row and bookmark. The list opens at the first start at or after your chosen time, with shorter sessions first at each start. Scroll up into **Underway** to find the sessions ending soonest first. Scroll down for later starts. **Name** and **Discover** list each matching event once.
+
+In Playa Time, “Starts in 15 minutes” counts from Now. For events running at a future time you pick, the list shows how much time you would have left then. A workshop from 11:30 AM to 12:30 PM says “Ends in 30 minutes” when you drag to noon. Schedules and Saved always use Now.
+
+While you read, countdowns update and finished sessions turn gray without changing the order. Tap the refresh arrow beside Now to bring the list up to date. Moving the slider, searching or changing filters also refreshes the list.
 
 ### Trying a different Now
 

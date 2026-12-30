@@ -76,7 +76,9 @@
   <button
     class={['outline', { booked: checked }]}
     aria-pressed={checked}
-    aria-label={(checked ? 'Unsave ' : 'Save ') + (t ? time.summary(t) : e.name)}
+    aria-label="{checked ? 'Unsave' : 'Save'}{t && time.playa ? ' session.' : ''} {t
+      ? time.summary(t)
+      : e.name}"
     onclick={() => save(e, t)}
   >
     <Bookmark size={17} fill={checked ? 'currentColor' : 'none'} />{checked ? 'Saved' : 'Save'}

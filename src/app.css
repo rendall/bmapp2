@@ -1421,6 +1421,9 @@ dialog::backdrop {
   white-space: nowrap;
   color: var(--red);
 }
+.time-options .now {
+  min-width: 36px;
+}
 .time-options button[aria-pressed='true'] {
   background: var(--wash-red);
 }

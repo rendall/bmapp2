@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { day, type Entry, type Slot } from '../src/lib/catalog.ts'
 import {
+  advance,
   landing,
   layoutGroups,
   readingPosition,
@@ -20,10 +21,11 @@ function event(id: string, ...times: Slot[]): Entry {
   return { id, name: id, kind: 'event', description: '', category: 'Workshop', address: '', times }
 }
 
-test('keep sessions through the rest of the week, with the shortest closest in either direction', () => {
+test('order Underway by end across different starts and upcoming groups by shortest duration', () => {
   const entries = [
     event('past', slot(-60)),
     event('all week', slot(-3 * 1440, 7 * 1440)),
+    event('ending first', slot(-120, 130)),
     event('short', slot(-30, 45)),
     event('late bar', slot(-30, 660)),
     event('hour', slot(-30)),
@@ -34,14 +36,21 @@ test('keep sessions through the rest of the week, with the shortest closest in e
     event('unscheduled'),
   ]
   assert.deepEqual(byTime(entries, at), [
-    { start: slot(-3 * 1440).start, ids: ['all week'] },
-    { start: slot(-30).start, ids: ['late bar', 'hour', 'short'] },
+    {
+      start: 'underway',
+      ids: ['all week', 'late bar', 'hour', 'short', 'ending first'],
+      starts: [-3 * 1440, -30, -30, -30, -120].map((m) => slot(m).start),
+    },
     { start: at, ids: ['first', 'second', 'long'] },
     { start: at + day, ids: ['tomorrow'] },
   ])
-  assert.deepEqual(byTime(entries, slot(15).start).slice(1, 3), [
-    { start: slot(-30).start, ids: ['late bar', 'hour'] },
-    { start: at, ids: ['long', 'first', 'second'] },
+  assert.deepEqual(byTime(entries, slot(15).start)[0].ids, [
+    'all week',
+    'late bar',
+    'long',
+    'hour',
+    'first',
+    'second',
   ])
 })
 
@@ -50,12 +59,15 @@ test('crossing Playa midnight keeps an overnight event until its exclusive end',
   const night = event('night', { start: midnight - 3600000, end: midnight + 3600000 })
   const morning = event('morning', { start: midnight, end: midnight + 3600000 })
   const entries = [night, morning]
-  for (const time of [midnight - 900000, midnight, midnight + 900000]) {
+  for (const time of [midnight - 900000, midnight]) {
     assert.deepEqual(byTime(entries, time), [
-      { start: midnight - 3600000, ids: ['night'] },
+      { start: 'underway', ids: ['night'], starts: [midnight - 3600000] },
       { start: midnight, ids: ['morning'] },
     ])
   }
+  assert.deepEqual(byTime(entries, midnight + 900000), [
+    { start: 'underway', ids: ['night', 'morning'], starts: [midnight - 3600000, midnight] },
+  ])
   assert.deepEqual(byTime(entries, midnight + 3600000), [])
 })
 
@@ -107,7 +119,7 @@ test('the selected occurrence determines the hint, including later sessions that
   assert.equal(sessionAt(twice, at), first)
   assert.equal(recurrence(twice, first), 'Also 2:45 PM')
   assert.deepEqual(byTime([twice], at), [
-    { start: first.start, ids: ['twice'] },
+    { start: 'underway', ids: ['twice'], starts: [first.start] },
     { start: second.start, ids: ['twice'] },
   ])
   assert.equal(sessionAt(twice, first.end), second)
@@ -123,7 +135,10 @@ test('search and experience criteria apply to every group, even when only upcomi
   ])
   const engine = new SearchEngine(entries)
   const filters = { ...initial, at, text: 'jam' }
-  const groups = (name: string) => [-30, 0, 10].map((n) => ({ start: slot(n).start, ids: [name + n] }))
+  const groups = (name: string) => [
+    { start: 'underway', ids: [name + '-30'], starts: [slot(-30).start] },
+    ...[0, 10].map((n) => ({ start: slot(n).start, ids: [name + n] })),
+  ]
   assert.deepEqual(engine.sections({ ...filters, categories: ['Workshop'] }), groups('Jam '))
   assert.deepEqual(engine.sections({ ...filters, audience: 'mature' }), groups('Jam late '))
   assert.deepEqual(engine.sections({ ...filters, text: '10', categories: ['Workshop'] }), [
@@ -160,4 +175,28 @@ test('Start time always shows occurrences while Name and Discover show each list
     'Zen jam',
     'Art jam',
   ])
+})
+
+test('minute ticks keep each occurrence in place until the next deliberate search', () => {
+  const events = [
+    event('twice', slot(-45, 50), slot(0, 450)),
+    event('now', slot(0, 30)),
+    event('later', slot(15)),
+    event('tomorrow', slot(1440)),
+  ]
+  const results = byTime(events, at)
+  const groups = layoutGroups(results, 100, 36)
+  const pos = readingPosition(groups, groups[1].top + 115, 100)
+  assert.equal(pos?.id, 'twice')
+  assert.equal(pos?.start, at)
+  const tick = advance(results, slot(1).start)
+  assert.deepEqual(tick[0], {
+    start: 'underway',
+    ids: ['twice', 'now', 'twice'],
+    starts: [slot(-45).start, at, at],
+  })
+  assert.equal(restorePosition(layoutGroups(tick, 100, 36), pos, 100), 215)
+  assert.equal(advance(tick, slot(15).start), tick)
+  assert.deepEqual(advance(tick, slot(16).start)[0].ids, ['twice', 'now', 'twice', 'later'])
+  assert.deepEqual(byTime(events, slot(16).start)[0].ids, ['twice', 'later', 'now'])
 })

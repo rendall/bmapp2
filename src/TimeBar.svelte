@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Check, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
+  import { Check, RefreshCw, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
   import { day, quarter, clock, shortDate } from './lib/catalog.ts'
   import type { TimeDisplay } from './lib/time.ts'
   import TimeSwitch from './TimeSwitch.svelte'
@@ -12,6 +12,7 @@
     toggleMode,
     duringBurn,
     change,
+    refresh,
     quick = false,
     show = $bindable(false),
     controls,
@@ -26,6 +27,7 @@
     controls?: Snippet
     quick?: boolean
     change: (n: number) => void
+    refresh: () => void
   } = $props()
   const last = $derived(lastDay + day - quarter)
   let preview = $state<number>()
@@ -112,7 +114,16 @@
         </div>
       {:else}
         <TimeSwitch playa={time.playa} toggle={toggleMode} headline={label} />
-        {#if time.playa ? !following : duringBurn}
+        {#if time.playa && following && duringBurn}
+          <button
+            class="now"
+            aria-label="Refresh at Now"
+            title="Refresh at Now"
+            onclick={() => refresh()}
+          >
+            <RefreshCw size={17} />
+          </button>
+        {:else if time.playa ? !following : duringBurn}
           <button class="now" aria-pressed={following} onclick={() => change(time.now)}>Now</button>
         {/if}
       {/if}
