@@ -629,7 +629,7 @@
       </button>
     {/if}
   </header>
-  {#if preview === 'app-major' || (!preview && updates.waiting)}
+  {#if preview === 'app-major' || (!preview && updates.majorReady)}
     <aside class="advisory" aria-label="App update">
       <div>
         {#if appPreview}<small>Simulation · Major app update</small>{/if}
@@ -655,7 +655,7 @@
     {/if}
     {#if busy}
       <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
-    {:else if majorOffer && !appPreview && (guidePreview || !updates.waiting) && !shellError}
+    {:else if majorOffer && !appPreview && (guidePreview || !updates.majorReady) && !shellError}
       {@render offer(majorOffer)}
     {:else if pending && (!connected || failed === latest)}
       <button class="advisory problem" onclick={manage}>
@@ -925,7 +925,9 @@
   {developer}
   {toggleDeveloper}
   {appPreview}
-  {finishPreview}
+  endMinorPreview={() => {
+    if (preview === 'app-minor') preview = undefined
+  }}
   {updates}
   {connected}
 />

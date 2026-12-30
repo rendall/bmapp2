@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { test, expect, chromium, type Page } from '@playwright/test'
+import { appVersion } from '../scripts/app-version.ts'
 import { serve } from './server.ts'
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -418,16 +419,30 @@ test('itinerary orders saved occurrences, removes one date independently and kee
   }
 })
 
+const [currentMajor, currentMinor] = appVersion.split('.').map(Number)
+const nextMinor = currentMajor + '.' + (currentMinor + 1)
+const nextMajor = currentMajor + 1 + '.0'
+
 // Publish a second shell at the same origin. Give it a distinct document,
 // module URL, integrity manifest and cache so a stale navigation is visible.
-function publishApp(site: Awaited<ReturnType<typeof serve>>) {
+function publishApp(site: Awaited<ReturnType<typeof serve>>, release = nextMajor) {
   const page = readFileSync('dist/index.html', 'utf8')
   const script = page.match(/src="(\/assets\/index-[^"]+\.js)"/)![1]
   const newScript = '/assets/index-release-b.js'
-  const html = page.replace(script, newScript).replace('<title>', '<title>Release B · ')
+  const html = page
+    .replace(script, newScript)
+    .replace('<title>', '<title>Release B · ')
+    .replace(
+      'name="application-version" content="' + appVersion + '"',
+      'name="application-version" content="' + release + '"',
+    )
   const hash = (value: string) => createHash('sha256').update(value).digest('base64')
   const worker = readFileSync('dist/sw.js', 'utf8')
-    .replace(/bmapp-[a-f0-9]{16}/, 'bmapp-bbbbbbbbbbbbbbbb')
+    .replace(
+      /bmapp-[a-f0-9]{16}/,
+      'bmapp-' + createHash('sha256').update(release).digest('hex').slice(0, 16),
+    )
+    .replace('const appVersion = "' + appVersion + '"', 'const appVersion = "' + release + '"')
     .replace(JSON.stringify(page), JSON.stringify(html))
     .replace(hash(page), hash(html))
     .replace(script, newScript)
@@ -435,6 +450,71 @@ function publishApp(site: Awaited<ReturnType<typeof serve>>) {
   site.state.published.set('/index.html', Buffer.from(html))
   site.state.published.set(newScript, readFileSync('dist' + script))
 }
+
+async function stageMinor(page: Page, site: Awaited<ReturnType<typeof serve>>) {
+  publishApp(site, nextMinor)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect
+    .poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state))
+    .toBe('installed')
+  await page.getByRole('button', { name: 'BMApp settings' }).click()
+  await page.getByRole('button', { name: 'About BMApp' }).click()
+  await expect(page.getByText('BMApp ' + appVersion, { exact: true })).toBeVisible()
+  await expect(page.getByText(/An update is ready/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Check for app updates' }).click()
+  await expect(page.getByText(/after you close all BMApp windows/)).toBeVisible()
+  await page.getByRole('button', { name: 'Close About' }).click()
+  await expect(page.locator('aside[aria-label="App update"]')).toHaveCount(0)
+  await expect(page).not.toHaveTitle(/Release B/)
+}
+
+test('minor updates stay quiet until all tabs close, then launch offline with the new version', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
+    const other = await context.newPage()
+    await other.goto(site.origin)
+    await expect(ready(other)).toBeVisible()
+    await stageMinor(page, site)
+    await context.setOffline(true)
+    await page.close()
+    await other.reload()
+    await expect(ready(other)).toBeVisible()
+    await expect(other).not.toHaveTitle(/Release B/)
+    await expect(other.locator('aside[aria-label="App update"]')).toHaveCount(0)
+    await other.close()
+    const reopened = await context.newPage()
+    expect((await reopened.goto(site.origin))?.fromServiceWorker()).toBe(true)
+    await expect(reopened).toHaveTitle(/Release B/)
+    await expect(ready(reopened)).toBeVisible()
+    await reopened.getByRole('button', { name: 'BMApp settings' }).click()
+    await reopened.getByRole('button', { name: 'About BMApp' }).click()
+    await expect(reopened.getByText('BMApp ' + nextMinor, { exact: true })).toBeVisible()
+    expect(site.state.count).toBe(1)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('a later major update replaces a waiting minor update without closing the app', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
+    await stageMinor(page, site)
+    publishApp(site, currentMajor + 1 + '.3')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(page.getByRole('button', { name: 'Update BMApp', exact: true })).toBeVisible()
+  } finally {
+    await site.stop()
+  }
+})
 
 test('restart two tabs once on a verified app update and finish an in-flight download', async ({}, info) => {
   test.setTimeout(80000)
@@ -503,7 +583,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
       await expect(tab.getByRole('button', { name: /Black Rock City 2017/ })).toBeVisible()
       await tab.getByRole('button', { name: 'BMApp settings' }).click()
       await tab.getByRole('button', { name: 'About BMApp' }).click()
-      await expect(tab.getByText('App build bbbbbbbbbbbbbbbb')).toBeVisible()
+      await expect(tab.getByText('BMApp ' + nextMajor, { exact: true })).toBeVisible()
     }
     expect(navigations).toHaveLength(2)
     expect(page.url()).toBe(route)
@@ -936,7 +1016,7 @@ for (const phone of [false, true]) {
           '/feedback',
         )
         await expect(about).toContainText('Online only')
-        await expect(about).toContainText(/App build [0-9a-f]{16}/)
+        await expect(about).toContainText('BMApp ' + appVersion)
         await expect(about.getByLabel('Repository address', { exact: true })).toHaveValue(repo)
         await button('Copy repository address').click()
         await expect(about.getByRole('status')).toHaveText('Address copied')

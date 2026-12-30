@@ -4,6 +4,15 @@
 
 After deployment, check [offline startup and updates](../CHECKLIST.md#physical-phone-checks) on a phone.
 
+## App versions
+
+Use the version in `package.json` for the app. Before building a release, run one of these commands and commit the updated package and lock files together.
+
+- `npm version minor --no-git-tag-version` for routine releases. A change from 2.0 to 2.1 downloads quietly.
+- `npm version major --no-git-tag-version` when people should see an immediate restart notice. A change from 2.1 to 3.0 qualifies. Someone still on 2.1 who next sees 3.2 also gets the notice.
+
+The build embeds the release number in the page and its service worker. **About BMApp** shows the running version, omitting a trailing zero patch number. The separate content hash still identifies the exact offline files. Same-version rebuilds and patch releases stay quiet. App versions are independent of [guide versions](data-versioning.md).
+
 ## Link previews
 
 The Open Graph tags in [index.html](../index.html) offer a [wide map screenshot](../public/share/bmapp.jpg) first and a [square version](../public/share/bmapp-square.jpg) second. The Twitter Card uses the wide image. The homepage and links copied from the address bar share these previews because the part after `#` stays in the browser. Neither image is part of the offline install.

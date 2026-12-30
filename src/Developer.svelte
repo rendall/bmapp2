@@ -59,7 +59,7 @@
           Major app <small>Restart banner</small>
         </button>
         <button aria-pressed={preview === 'app-minor'} onclick={() => start('app-minor')}>
-          Minor app <small>Manual check</small>
+          Minor app <small>Quiet update</small>
         </button>
       </div>
       {#if preview}

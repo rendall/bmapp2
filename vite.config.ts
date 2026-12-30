@@ -1,5 +1,6 @@
 import { defineConfig, type Connect } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { appVersion } from './scripts/app-version.ts'
 import { appearanceScript, launchStyles } from './scripts/launch.ts'
 import { shareRoute } from './scripts/share-route.ts'
 
@@ -24,6 +25,11 @@ export default defineConfig({
         order: 'pre',
         handler() {
           return [
+            {
+              tag: 'meta',
+              attrs: { name: 'application-version', content: appVersion },
+              injectTo: 'head',
+            },
             { tag: 'script', children: appearanceScript, injectTo: 'head' },
             {
               tag: 'style',

@@ -35,7 +35,7 @@ When BMApp opens, resumes or reconnects online, check for an app update and cons
 
 | Item                              | Automatic check                                              | Manual check                             |
 | --------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| BMApp                             | Use the existing app update notice when a new build is ready | Check under **Settings → About BMApp**   |
+| BMApp                             | Show a restart banner only for a higher [major app version](deployment.md#app-versions) | Check under **Settings → About BMApp**   |
 | Current Burn’s installed guide    | Announce major revisions only                                | Offer the latest major or minor revision |
 | Past guide being browsed          | Check on opening and show a small dot for any revision       | Offer the latest major or minor revision |
 | Other installed past guides       | Skip revision checks                                         | Offer the latest major or minor revision |

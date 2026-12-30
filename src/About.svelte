@@ -1,23 +1,26 @@
 <script lang="ts">
   import { Copy, ExternalLink, X } from '@lucide/svelte'
-  import type { AppUpdates } from './lib/updates.svelte.ts'
+  import { appVersion, type AppUpdates } from './lib/updates.svelte.ts'
 
   let {
     developer,
     toggleDeveloper,
     appPreview,
-    finishPreview,
+    endMinorPreview,
     updates,
     connected,
   }: {
     developer: boolean
     toggleDeveloper: () => void
     appPreview?: 'app-minor' | 'app-major'
-    finishPreview: () => void
+    endMinorPreview: () => void
     updates: AppUpdates
     connected: boolean
   } = $props()
   let checked = $state(false)
+  const quietReady = $derived(appPreview === 'app-minor' || (!appPreview && updates.quietReady))
+  const checking = $derived(!appPreview && updates.checking)
+  const failed = $derived(!appPreview && !quietReady && updates.failed)
 
   const repo = 'https://github.com/rendall/bmapp2'
   let dialog: HTMLDialogElement
@@ -28,7 +31,10 @@
     message = ''
     checked = false
     dialog.showModal()
-    if (appPreview) dialog.querySelector<HTMLButtonElement>('.preview-check')?.focus()
+    if (appPreview === 'app-minor') {
+      dialog.addEventListener('close', endMinorPreview, { once: true })
+      dialog.querySelector<HTMLButtonElement>('.check-app')?.focus()
+    }
   }
 
   async function copyAddress() {
@@ -79,54 +85,30 @@
     <a href="/feedback" target="_blank" rel="noopener noreferrer">
       Send feedback <ExternalLink size={15} /> <span>Online only</span>
     </a>
-    {#if appPreview === 'app-major'}
+    {#if appPreview || updates.build}
       <section>
-        <p>Simulation · Major app update</p>
-        <p>Update ready. Close About and choose Update BMApp to restart.</p>
-      </section>
-    {:else if appPreview === 'app-minor'}
-      <section>
-        <p>Simulation · Minor app update</p>
-        {#if checked}
-          <strong role="status">A new version of BMApp is ready</strong>
-          <p>Improved map labels and search.</p>
-          <button
-            class="primary"
-            onclick={() => {
-              dialog.close()
-              finishPreview()
-            }}
-          >
-            Update BMApp
-          </button>
-        {:else}
-          <button class="outline preview-check" onclick={() => (checked = true)}>
-            Check for app updates
-          </button>
+        {#if appPreview}
+          <p>Simulation · {appPreview === 'app-major' ? 'Major' : 'Minor'} app update</p>
         {/if}
-      </section>
-    {:else if updates.build}
-      <section>
-        <p>App build {updates.build.replace('bmapp-', '')}</p>
-        {#if updates.waiting}
+        {#if appPreview === 'app-major' || (!appPreview && updates.majorReady)}
           <p>Update ready. Close About and choose Update BMApp to restart.</p>
+        {:else if checked && quietReady}
+          <p role="status">
+            An update is ready. It will take effect after you close all BMApp windows and tabs.
+          </p>
         {:else}
-          {#if !connected}<p>Connect to check for app updates.</p>
-          {:else if updates.failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
-          {:else if checked && !updates.checking}<p>BMApp is up to date.</p>{/if}
+          {#if !connected && !quietReady}<p>Connect to check for app updates.</p>
+          {:else if failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
+          {:else if checked && !checking}<p>BMApp is up to date.</p>{/if}
           <button
-            class="outline"
-            disabled={!connected || updates.checking}
+            class="outline check-app"
+            disabled={(!connected && !quietReady) || checking}
             onclick={() => {
               checked = true
-              void updates.check()
+              if (!appPreview) void updates.check()
             }}
           >
-            {updates.checking
-              ? 'Checking…'
-              : updates.failed
-                ? 'Retry app update'
-                : 'Check for app updates'}
+            {checking ? 'Checking…' : failed ? 'Retry app update' : 'Check for app updates'}
           </button>
         {/if}
       </section>
@@ -146,7 +128,10 @@
       </button>
       <p>Simulate Now and preview updates for this session.</p>
     </section>
-    <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
+    <small>
+      This app is not affiliated, endorsed, or verified by Burning Man Project.
+      {#if appVersion}<span class="version">BMApp {appVersion}</span>{/if}
+    </small>
   </div>
 </dialog>
 
@@ -203,6 +188,12 @@
     margin-top: 10px;
     padding-top: 14px;
     border-top: 1px solid var(--line);
+  }
+  .version {
+    display: block;
+    margin-top: 6px;
+    color: var(--secondary);
+    font-size: 12px;
   }
   @media (max-width: 364px) {
     .dialog-content {
