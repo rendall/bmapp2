@@ -64,6 +64,7 @@
     x: width / 2,
     y: midline - outer * 0.25 * base,
   })
+  const minZoom = 0.55
   const home = { x: 0, y: 0, zoom: 1 }
   let main = $state({ ...home })
   let detail = $state({ ...home })
@@ -109,11 +110,23 @@
     visit?.update({ map: v })
     group = []
   }
-  function zoom(factor: number, x = origin.x, y = origin.y) {
+  function zoom(factor: number, x = origin.x, y = origin.y, dx = 0, dy = 0) {
     interrupt()
-    const z = Math.min(12, Math.max(0.55, view.zoom * factor))
+    const z = Math.min(12, Math.max(minZoom, view.zoom * factor))
+    // The second finger can still be closing after the first reaches the limit.
+    // Ignore its half of the translation. A separate pan still works at minimum zoom.
+    if (factor < 1 && view.zoom === minZoom) return
     const delta = 1 / scale - 1 / (base * z)
-    update({ x: view.x + (x - origin.x) * delta, y: view.y + (y - origin.y) * delta, zoom: z })
+    // Reduce the offset in proportion to the zoom range still available.
+    // Ratios telescope across small pinch steps, independent of event frequency.
+    const retain = z < view.zoom && z < home.zoom
+      ? (z - minZoom) / (Math.min(view.zoom, home.zoom) - minZoom)
+      : 1
+    update({
+      x: (view.x + (x - origin.x) * delta + dx / (base * z)) * retain,
+      y: (view.y + (y - origin.y) * delta + dy / (base * z)) * retain,
+      zoom: z,
+    })
   }
   // Store points in feet relative to the Golden Spike. Panning, changing the
   // split and rotating the phone all change the map-to-screen transform.
@@ -237,12 +250,16 @@
     if (other) {
       const rect = frame!.getBoundingClientRect()
       const before = Math.hypot(old.x - other.x, old.y - other.y)
-      if (before > 0)
+      if (before > 0) {
         zoom(
           Math.hypot(e.clientX - other.x, e.clientY - other.y) / before,
           (old.x + other.x) / 2 - rect.x,
           (old.y + other.y) / 2 - rect.y,
+          (old.x - e.clientX) / 2,
+          (old.y - e.clientY) / 2,
         )
+        return
+      }
     }
     const divisor = scale * (other ? 2 : 1)
     update({
@@ -657,7 +674,7 @@
       <button
         class="map-button"
         aria-label="Zoom out"
-        disabled={view.zoom <= 0.55}
+        disabled={view.zoom <= minZoom}
         onclick={() => zoom(1 / 1.4)}
       >
         <Minus size={21} />
