@@ -56,16 +56,17 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 
 ### Layout and controls
 
-- Tap the logo to open [About BMApp](docs/about.png). Check the running build and copy the repository address offline. Reconnect to open [Send feedback](docs/feedback.png). Close About and confirm the search, scroll position and map are unchanged.
+- Tap the logo to open **Settings**, then choose **About BMApp**. Check the running build and copy the repository address offline. Reconnect to open [Send feedback](docs/feedback.png). Close About and confirm the search, scroll position and map are unchanged.
 - In [portrait](docs/phone.png), drag the gray handle above the list. Tap it to fill the screen with the list, then tap it again to restore the split. Open an item, resize the split and go back. The new split should persist. With the handle focused, use the up and down arrow keys to resize.
 - In portrait, search for **Yoga**, open the clock and pick a time. Tap the checkmark. Open **Filters** and switch to Camps, then back to Events. Check that the time resumes and the search remains. Remove each pill separately. The row should disappear after the last one.
 - Turn the phone sideways for [results beside the map](docs/landscape.jpg). Open search with the magnifying glass and enter a query. Tap the checkmark. The query should remain active when the controls return. Try the calendar, tent and shapes icons for Events, Camps and Art.
 - Tap **Hide controls** for a [full-height list](docs/landscape-map.jpg). Scroll the results on the left to update the pins. Drag the map on the right to move the streets behind the list. Tap **All week**. Check that the open slider spans both panes. Drag to a time and close the picker. The compact slider should stay visible. Tap the date to reopen the full slider or reset to **All week**. Tap **Show controls** to restore the header.
+- Mark a spot offline. In **Settings**, switch between **Freedom units** and **Sensible units**. Check the distances in Explore, details and Saved. Move your spot, check the rows stay in order and remove the dot to hide all distances.
 - On a keyboard, press `/` to focus search. With the map focused, use arrows to pan, plus and minus to zoom and Home to reset.
 
 ### Photos and search
 
-- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **About BMApp**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. The 2025 and 2026 guides also have camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
+- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **Settings**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. The 2025 and 2026 guides also have camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
 - In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). In portrait, open **Filters** first, then choose **Camps** and **Kid-friendly**. Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
 - Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
 

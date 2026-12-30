@@ -327,9 +327,11 @@
     }
   }
 
+  .results.distances {
+    --row: 76px;
+  }
   .badge {
     width: 32px;
-    height: 32px;
     border-radius: 10px;
   }
   .badge svg {

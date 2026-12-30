@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import type { CardVisit } from './lib/cardHistory.ts'
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
@@ -13,6 +13,7 @@
   import { kinds } from './lib/kinds.ts'
   let {
     year,
+    address,
     time,
     toggleMode,
     audience,
@@ -28,6 +29,7 @@
     visit,
   }: {
     year: number
+    address: Snippet<[entry: Entry]>
     time: TimeDisplay
     toggleMode: () => void
     audience: Audience
@@ -115,7 +117,7 @@
         {#if venue}
           <button class="link-row" onclick={() => open(venue!)}>
             <MapPin size={20} /><span>
-              <strong>{venue.name}</strong>{entry.address || 'Location not listed'}
+              <strong>{venue.name}</strong>{@render address(entry)}
             </span><ChevronRight size={18} />
           </button>
         {/if}
@@ -141,7 +143,7 @@
       {#if entry.artist}<p>By {entry.artist}</p>{/if}
       {#if entry.hometown}<p>{entry.hometown}</p>{/if}
       {#if !venue}
-        <div class="address"><MapPin size={19} />{entry.address || 'Location not listed'}</div>
+        <div class="address"><MapPin size={19} />{@render address(entry)}</div>
       {/if}
       {#if !entry.point && entry.address}<p class="fine">
           No verified map position for this address.

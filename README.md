@@ -30,6 +30,14 @@ Press and hold a spot on the map for a second, then tap **Yes**. Tap the crossha
 
 The dot stays where you put it. BMApp saves one point per guide year on this device, works offline and never requests GPS access. Removing a downloaded guide also clears its point.
 
+Once you mark a spot, blue numbers beside addresses in Explore, details and Saved show approximate straight-line distances from your dot. Moving the dot updates the distances immediately and keeps the same result order. Unmapped places have no distance.
+
+## Settings
+
+Tap the BMApp logo to open **Settings**. Choose **Freedom units** (feet and miles) or **Sensible units** (meters and kilometers). BMApp starts with your browser’s locale and remembers your choice across guide years, even offline. The map scale follows the same setting.
+
+You can also switch between **Default Time** and **Playa Time**, turn online photographs on or off, or open **About BMApp** for feedback and update checks.
+
 ## Finding events by time
 
 During Burn week the guide opens at **Now** in **Playa Time**. A workshop might start “In 3½ hours” or be “Happening now” and end in 45 minutes. The clock follows Black Rock City even offline. Outside that guide’s Burn week, **Default Time** shows calendar dates and local clock times. You can try Playa Time in any guide, with Now fixed at midnight on its opening Sunday.
@@ -56,7 +64,7 @@ Open a camp, artwork or event and tap [**Share** beside the close button](docs/s
 
 BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
 
-**Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in [About BMApp](docs/about.png). You can change this setting offline. Your browser remembers it across visits and guide years.
+**Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
 
 When an event has a linked camp or artwork with a photo, you’ll see a thumbnail beside the venue name. Expand the details panel to see the larger photo under the event title, labeled **Host camp** or **Artwork**.
 

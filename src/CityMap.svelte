@@ -5,12 +5,16 @@
   import { polar, street, plazaRadius } from './lib/geometry.ts'
   import { kinds } from './lib/kinds.ts'
   import Horizon from './Horizon.svelte'
-  import { onDestroy, untrack } from 'svelte'
+  import { onDestroy, type Snippet } from 'svelte'
   import LocationPrompt from './LocationPrompt.svelte'
-  import { readMapLocation, storeMapLocation } from './lib/mapLocation.ts'
+  import { storeMapLocation } from './lib/mapLocation.ts'
+  import { mapScale, type Units } from './lib/distance.ts'
 
   let {
     city,
+    marked = $bindable(),
+    units,
+    distance,
     timeSlider = false,
     pins,
     selected,
@@ -22,6 +26,9 @@
     entries,
   }: {
     city: City
+    marked?: Point
+    units: Units
+    distance: Snippet<[entry: Entry]>
     timeSlider?: boolean
     pins: Entry[]
     selected?: Entry
@@ -69,7 +76,7 @@
       ? entries.get(city.templeId)
       : Array.from(entries.values()).find((e) => e.kind === 'art' && e.name === 'The Temple' && e.point),
   )
-  let spacing = $derived([50, 100, 200, 500, 1000, 2000].filter((n) => n * scale < 100).at(-1) ?? 50)
+  const ruler = $derived(mapScale(scale, units))
   function recenter() {
     interrupt()
     const p = selected?.point
@@ -109,7 +116,6 @@
   }
   // Store points in feet relative to the Golden Spike. Panning, changing the
   // split and rotating the phone all change the map-to-screen transform.
-  let marked = $state.raw<Point | undefined>(untrack(() => readMapLocation(city.year)))
   let pending = $state.raw<{ action: 'set' | 'move' | 'remove'; point: Point }>()
   let pressing = $state.raw<Point>()
   let hint = $state('')
@@ -651,7 +657,7 @@
       <LocateFixed size={21} />
     </button>
   </div>
-  <span class="scale" style:width={spacing * scale + 'px'}>{spacing.toLocaleString('en-US')} ft</span>
+  <span class="scale" style:width={ruler.width + 'px'}>{ruler.label}</span>
   {#if overlaps}
     <div class="cluster">
       <button class="icon" aria-label="Close nearby results" onclick={() => (group = [])}>
@@ -665,7 +671,7 @@
             open(entry)
           }}
         >
-          {entry.name}
+          {entry.name}{@render distance(entry)}
         </button>{/each}
     </div>
   {/if}
