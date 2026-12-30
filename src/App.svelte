@@ -602,13 +602,7 @@
     <button aria-label="Close downloads" class="icon" onclick={() => manager.close()}><X /></button>
   </div>
   <div class="dialog-content">
-    {#if ready}
-      <h3 class="ok"><CloudCheck size={19} /> {current} is ready offline</h3>
-      <p>
-        BMApp and the {current} guide are saved on this device. To check, close the app and reopen it in airplane
-        mode with Wi-Fi off.
-      </p>
-    {:else if shellError}
+    {#if shellError}
       <div role="alert" class="failure">
         <strong>BMApp may need internet to reopen</strong>
         {#if data}
@@ -632,7 +626,7 @@
         {data ? current + ' is saved. ' : ''}Stay online while we check that BMApp itself can reopen
         without internet.
       </p>
-    {:else}
+    {:else if !data}
       <p>BMApp is saved. Download a year to use the guide offline.</p>
     {/if}
     {#if needsUpdate}

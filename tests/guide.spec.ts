@@ -138,7 +138,9 @@ test('reject a corrupt app file and retry without losing the guide or saved item
     await page.getByRole('button', { name: /How to fix/ }).click()
     site.state.failure = ''
     await page.getByRole('button', { name: 'Retry offline setup' }).click()
-    await expect(page.getByRole('heading', { name: '2017 is ready offline' })).toBeVisible()
+    const downloads = page.getByRole('dialog', { name: 'Downloads' })
+    await expect(downloads.locator('.dialog-content > .edition:first-child')).toBeVisible()
+    await expect(downloads.getByText('In use')).toBeVisible()
     await site.stop()
     await page.context().setOffline(true)
     await page.reload()
