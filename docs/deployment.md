@@ -13,6 +13,22 @@ Use the version in `package.json` for the app. Default to a minor release. Reser
 
 The build embeds the release number in the page and its service worker. **About BMApp** shows the running version, omitting a trailing zero patch number. The separate content hash still identifies the exact offline files. Same-version rebuilds and patch releases stay quiet. App versions are independent of [guide versions](data-versioning.md).
 
+## Art audio hosting
+
+The independent [bmapp-audio branch](https://github.com/rendall/bmapp2/tree/bmapp-audio) holds the spoken stops in `bmapp-audio/<year>/<artwork ID>.m4a`. Keep that branch separate from the application and exclude it from Netlify branch deploys. A single-branch clone of master avoids fetching the recordings. Normal builds use only the committed metadata in `src/lib/tours.json`. The Netlify publish directory, service worker cache and both functions contain no audio files.
+
+To update the audio index after reviewing and publishing changes to the audio branch, build the guides first. From the app checkout, run the following with a clean adjacent checkout of the published audio revision.
+
+```sh
+git fetch origin bmapp-audio
+git worktree add --detach ../bmapp-audio-source FETCH_HEAD  # first time
+node scripts/index-audio.ts ../bmapp-audio-source
+```
+
+For later releases, switch the detached worktree to the newly fetched commit first. Check the matched stop counts, review the index diff and commit it with the app. Each recording is pinned by revision, byte count and SHA-256. BMApp verifies the entire file before playing or storing it. A resumed download skips verified stops.
+
+To change hosts, set `VITE_AUDIO_BASE_URL` at build time to an HTTPS directory without a trailing slash. It must serve the same bytes at `<year>/<artwork ID>.m4a` and allow cross-origin GET requests from the deployed site. Update the privacy notice and test a fresh online play, a restart offline, removal and a complete download before switching hosts.
+
 ## Link previews
 
 The Open Graph tags in [index.html](../index.html) offer a [wide map screenshot](../public/share/bmapp.jpg) first and a [square version](../public/share/bmapp-square.jpg) second. The Twitter Card uses the wide image. The homepage and links copied from the address bar share these previews because the part after `#` stays in the browser. Neither image is part of the offline install.

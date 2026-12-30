@@ -605,6 +605,45 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
   }
 })
 
+test('a major update waits for the audio download in each tab', async ({ page, context }) => {
+  const site = await serve()
+  let release!: () => void
+  const blocked = new Promise<void>((resolve) => (release = resolve))
+  const update = (p: Page) => p.getByRole('button', { name: 'Update BMApp', exact: true })
+  try {
+    await page.goto(site.origin)
+    await expect(ready(page)).toBeVisible()
+    const other = await context.newPage()
+    await other.goto(site.origin)
+    await expect(ready(other)).toBeVisible()
+    await page.route('https://raw.githubusercontent.com/**', async (route) => {
+      await blocked
+      await route.abort()
+    })
+    await context.setOffline(true)
+    publishApp(site)
+    await context.setOffline(false)
+    await expect(update(other)).toBeVisible()
+    await expect(update(page)).toBeVisible()
+    await ready(page).click()
+    const pending = page.waitForRequest('https://raw.githubusercontent.com/**')
+    await page.getByRole('button', { name: /Download audio tour for 2026/ }).click()
+    await pending
+    await page.getByRole('button', { name: 'Close downloads' }).click()
+    await expect(update(page)).toBeDisabled()
+    await update(other).click()
+    await expect(other).toHaveTitle(/Release B/)
+    await expect(page).not.toHaveTitle(/Release B/)
+    await ready(page).click()
+    await page.getByRole('button', { name: 'Pause audio download for 2026' }).click()
+    await expect(page).toHaveTitle(/Release B/)
+    await expect(ready(page)).toBeVisible()
+  } finally {
+    release()
+    await site.stop()
+  }
+})
+
 test('an incomplete service worker update cannot evict the previous shell', async ({
   page,
   context,

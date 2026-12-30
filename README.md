@@ -90,6 +90,14 @@ Looking for a camp from back home? Search for **Helsinki**, **Suomi**, **Finland
 
 Some camps and artworks link to each other. For example, open **Resonance Tree** in 2026 to find its support camp, **Resonance**, at 2:45 & F. Tap the camp to see its listing and the link back to the artwork. These connections work offline with previously downloaded guides.
 
+## Art audio tours
+
+Open an artwork such as **Resonance Tree** and tap **Play** to hear its Art Discovery recording. You can close the artwork and keep listening while you explore. Your phone may also offer playback controls on the lock screen.
+
+When you play a recording, BMApp saves it for offline listening if space allows. To take a whole tour with you, tap **Offline ready** and choose **Download** beside **Art audio tour** under a saved 2023–2026 guide. You can pause and resume. Wait for **Saved offline** on the tour itself before heading out.
+
+Use the trash icon on the tour to remove just the audio. After that, listening online won't save recordings for that year until you choose **Download** again. Removing a guide also removes its audio and keeps your bookmarks.
+
 ## Sharing a listing
 
 Open a camp, artwork or event and tap [**Share** beside the close button](docs/share-entry.png). Choose an app or copy the link. It opens the same listing in the same year, even offline if the recipient already has that guide installed. A recurring event link includes the full schedule. Your saved plans and searches stay private.
@@ -99,6 +107,8 @@ Open a camp, artwork or event and tap [**Share** beside the close button](docs/s
 BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
 
 When you open a camp or artwork online, BMApp asks its own server for that listing’s published website and email using the guide year and listing ID. The links appear below the address. **Website** opens a new tab and **Email** opens your mail app. The contact fields stay out of offline guides and bookmarks.
+
+When you play an unsaved recording or download a tour, your browser requests the audio directly from `raw.githubusercontent.com`. GitHub receives your IP address and the requested year and artwork ID. BMApp omits credentials and the referring page. Browsing and installing a guide make no audio requests.
 
 **Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
 
@@ -143,6 +153,6 @@ BMApp is distributed under the [MIT License](LICENSE).
 
 This application uses event data provided by Burning Man Project. In keeping with the principles of Gifting and Decommodification, Burning Man's [Terms of Service for APIs and Datasets](https://innovate.burningman.org/terms-of-service-for-burning-man-apis-and-datasets/) require that applications using this data be made available free of charge and prohibit its commercial exploitation.
 
-The MIT License applies to the software. It does not extend to the Burning Man datasets.
+The MIT License applies to the software. The Burning Man datasets and [Art Discovery Audio Guide recordings](https://github.com/rendall/bmapp2/tree/bmapp-audio) retain their original rights.
 
 This app is not affiliated, endorsed, or verified by Burning Man Project.

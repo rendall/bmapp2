@@ -9,7 +9,7 @@ export interface Favorite {
 }
 interface Library extends DBSchema {
   catalogs: { key: number; value: { bytes: Uint8Array<ArrayBuffer>; sha: string } }
-  preferences: { key: string; value: number | Edition[] | Installed }
+  preferences: { key: string; value: number | Edition[] | Installed | boolean | Blob }
   saved: { key: [number, string]; value: Favorite }
 }
 export const openLibrary = () =>
@@ -82,10 +82,21 @@ export async function installedGuides(db: LibraryDB, bundled: Edition[]) {
   return installed
 }
 
+// Separate keys let us list audio without loading any blobs, and remove it
+// atomically with its guide without upgrading the database under open tabs.
+export const audioPrefix = (year: number) => 'audio:' + year + ':'
+export const audioRange = (year: number) =>
+  IDBKeyRange.bound(audioPrefix(year), audioPrefix(year) + '\uffff')
+export const retainKey = (year: number) => 'retainAudio:' + year
+
 export async function removeCatalog(db: LibraryDB, year: number) {
   const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
+  const prefs = tx.objectStore('preferences')
+  if ((await prefs.count(audioRange(year))) || (await prefs.get(retainKey(year))) === true)
+    await prefs.put(false, retainKey(year))
   await Promise.all([
     tx.objectStore('catalogs').delete(year),
+    tx.objectStore('preferences').delete(audioRange(year)),
     tx.objectStore('preferences').delete('installed:' + year),
     tx.done,
   ])
