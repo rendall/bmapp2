@@ -361,6 +361,9 @@
   })
   // New cards inherit the divider. Back and Forward restore each visit's
   // split before the details pane measures its scroll range.
+  // Reserve the grip, both toolbar rows, a time heading and one full result
+  // (including distance). Keep this floor stable when pills appear or disappear.
+  const minimumSheet = 23 + 86 + 36 + 96
   let guide: HTMLElement
   let sidebar: HTMLElement
   let split = $state<number | undefined>(untrack(() => visit?.initial.split))
@@ -430,7 +433,12 @@
     if (landscape.current || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
     e.preventDefault()
     const total = guide.getBoundingClientRect().height
-    const current = sidebar.getBoundingClientRect().height / total
+    const height = sidebar.getBoundingClientRect().height
+    if (e.key === 'ArrowDown' && height <= minimumSheet + 1) {
+      setLayout('map')
+      return
+    }
+    const current = height / total
     resizeList(current + (e.key === 'ArrowUp' ? 0.1 : -0.1), total)
   }
   function restoreSaved(panel: HTMLElement) {
@@ -938,6 +946,9 @@
   <section
     class="sidebar"
     bind:this={sidebar}
+    style:min-height={portrait.current && layout === 'split' && preview === undefined
+      ? `min(100%, ${minimumSheet}px)`
+      : undefined}
     style:--split={fraction === undefined ? undefined : fraction * 100 + '%'}
     aria-label={itinerary ? 'Saved items' : 'Explore'}
   >

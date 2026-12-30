@@ -141,6 +141,50 @@ test('drag cancellation, mouse, keys, rotation and the map shortcut respect the 
   }
 })
 
+test('a short split keeps the grip and a scrollable result after focusing the filter pills', async ({
+  page,
+}) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const grip = button('Expand list')
+  const results = page.locator('.results[aria-busy=false]')
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
+    await page.setViewportSize({ width: 393, height: 772 })
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button('Search').tap()
+    await page.getByRole('searchbox').fill('Ice')
+    await button('Explore by time').tap()
+    await page.getByRole('slider').fill(String(3 * 96 + 57))
+    await button('Collapse time controls').tap()
+    await expect(page.getByRole('heading', { name: '344 sessions' })).toBeVisible()
+
+    // At 11% the old sheet was only 79px high. Focusing a pill scrolled
+    // the entire sheet, clipping the handle and leaving a zero-height list.
+    await drag(page, 0.11)
+    await button('Remove Events').focus()
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.grip span')).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => results.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(36 + 88)
+    const before = await results.evaluate((el) => el.scrollTop)
+    await results.evaluate((el) => el.scrollBy(0, 160))
+    await expect.poll(() => results.evaluate((el) => el.scrollTop)).toBeGreaterThan(before)
+
+    await grip.press('ArrowDown')
+    await button('Show results').tap()
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await expect(results).toBeVisible()
+    await drag(page, 0.7)
+    await expect.poll(() => share(page)).toBeCloseTo(0.7, 2)
+  } finally {
+    await site.stop()
+  }
+})
+
 test('the same tap or Results restores the split and reading position offline', async ({
   page,
   context,

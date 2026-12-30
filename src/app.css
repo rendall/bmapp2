@@ -1937,6 +1937,9 @@ dialog::backdrop {
 @media (orientation: portrait) and (max-width: 900px) {
   .sidebar {
     container: sheet / size;
+    /* Focus must never scroll the grip out of the sheet. The results, details
+       and Saved panes each handle their own scrolling. */
+    overflow: clip;
   }
   .guide:not(.mapOnly) .map {
     container: overview / size;
