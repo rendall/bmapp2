@@ -6,7 +6,7 @@ An offline, interactive guide to Black Rock City's events, theme camps and art. 
 
 BMApp is free, open source and independently maintained. You don’t need an account. There are no ads, and BMApp doesn’t use analytics or track your location. Your itinerary stays on your device.
 
-[Which guide should I take to Black Rock City?](docs/choosing-a-guide.md) Compare BMApp with other community guides for exploring, finding your way, sharing plans or leaving your phone in camp.
+[Compare Black Rock City guides](docs/choosing-a-guide.md) to see what BMApp, Dust, iBurn and other guides do well, where they fall short and how to get them.
 
 ![The 2025 guide with events listed beside a map of Black Rock City](docs/desktop.png)
 
