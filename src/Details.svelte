@@ -130,14 +130,14 @@
             <strong>{program.tags.join(' · ')}</strong>
           {/if}
           <p>
-            Based on {program.total} listed {program.total === 1 ? 'event' : 'events'} · {Object.entries(
+            Based on {program.total} listed {program.unit ?? 'event'}{program.total === 1 ? '' : 's'} · {Object.entries(
               program.counts,
             )
               .sort((a, b) => b[1] - a[1])
               .map(([name, n]) => n + ' ' + name)
               .join(', ')}
           </p>
-          {#if program.counts.Mature && program.counts.Mature < program.total && !program.tags.includes('Mature')}
+          {#if (program.counts.Mature || entry.hasUnscheduledMature) && !program.tags.includes('Mature')}
             <b>Also hosts mature events</b>
           {/if}
         </div>
