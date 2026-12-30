@@ -29,9 +29,13 @@ The function returns HTTP 200 so preview crawlers can read the listing metadata.
 
 The function and the empty app shell inline the same mark and background so the transition needs no additional image request. The entire share page works as a link from the first paint. If the browser stays on that page for 1.5 seconds, **Welcome Home** appears beneath the logo. This fallback works without JavaScript and skips the fade for people who prefer reduced motion.
 
-## Camp contact links
+## Camp and artwork contact links
 
-The build writes each year’s camp contact fields to `generated/contacts/`, outside the public site. Deploy the [contact function](../netlify/functions/contact.mts) alongside the share function. It serves one camp at a time at `/data/contacts/<year>/<camp-id>` with caching disabled. Vite development and preview use the same handler. When the endpoint is unavailable, the camp details still work without the links.
+The build writes each year’s camp and artwork contact fields to `generated/contacts/`, outside the public site. Deploy the [contact function](../netlify/functions/contact.mts) alongside the share function. It serves one listing at a time at `/data/contacts/<year>/<listing-id>` with caching disabled. Vite development and preview use the same handler. When the endpoint is unavailable, the listing details still work without the links.
+
+### Connecting artwork and camps
+
+The archives have no dedicated field for these relationships. Add each reviewed pair once to [artCamps.ts](../src/lib/artCamps.ts) under its year, with the camp ID first. Check the listings for evidence of the project or artist connection. Names, websites and contact addresses can coincide. Reserve `support` for a stated support role. The app supplies both directions and uses the destination’s own address. These IDs ship with the app so existing guides can follow the links offline. Run `npm run verify` after building to check the pairs against the guides.
 
 ## Feedback on Netlify
 

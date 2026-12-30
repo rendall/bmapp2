@@ -952,12 +952,16 @@ dialog::backdrop {
 .link-row:hover strong {
   color: var(--red);
 }
-.detail-intro .link-row {
+.detail-intro .link-row,
+.link-row.related {
   background: var(--shade);
   padding: 14px;
   border: 0;
   border-radius: 14px;
   margin-top: 18px;
+}
+.link-row.related > svg:first-child {
+  color: var(--ink);
 }
 .detail-intro figure {
   display: none;

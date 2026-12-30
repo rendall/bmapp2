@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { archive, legacy } from './source.ts'
+import { artCamps, relatedPlaces } from '../src/lib/artCamps.ts'
 import { initial, SearchEngine } from '../src/lib/search.ts'
 import { clock, weekday, type Catalog } from '../src/lib/catalog.ts'
 
@@ -77,6 +78,23 @@ console.log(item.name, 'Tue/Thu 10–11:15,', camp.name, camp.address)
 
 // Keep the original-only build verifiable without downloading other years.
 const guides: { year: number }[] = JSON.parse(readFileSync('public/data/guides.json', 'utf8'))
+for (const { year } of guides) {
+  const guide: Catalog = JSON.parse(readFileSync('public/data/' + year + '.json', 'utf8'))
+  const byId = new Map(guide.entries.map((e) => [e.id, e]))
+  const contacts = JSON.parse(readFileSync('generated/contacts/' + year + '.json', 'utf8'))
+  for (const e of guide.entries)
+    assert.equal(Object.hasOwn(contacts, e.id), e.kind !== 'event', year + ' contacts ' + e.id)
+  for (const [campId, artId] of artCamps[year] ?? []) {
+    const camp = byId.get(campId)
+    const art = byId.get(artId)
+    assert(camp?.kind === 'camp' && art?.kind === 'art', year + ' ' + campId + ' ' + artId)
+    for (const [from, to] of [
+      [camp, art],
+      [art, camp],
+    ])
+      assert.equal(relatedPlaces(year, from, byId).filter((link) => link.place === to).length, 1)
+  }
+}
 if (guides.some((g) => g.year === 2026)) verify2026()
 
 function verify2026() {

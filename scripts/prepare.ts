@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { archive, historyDir, legacy } from './source.ts'
 import { normalize, photoIndex } from './normalize.ts'
-import { campContact } from '../src/lib/campContact.ts'
+import { listingContact } from '../src/lib/contact.ts'
 import { validVersion } from '../src/lib/editions.ts'
 import { years } from './cities.ts'
 // Only change a year's version when publishing new guide data.
@@ -45,7 +45,10 @@ const manifest = selected.map((year) => {
       unreviewed.add(camp.hometown)
   writeFileSync('public/data/photos/' + year + '.json', JSON.stringify(photoIndex(raw)))
   const contacts = Object.fromEntries(
-    raw.camps.map((camp) => [camp.uid, campContact(camp.url, camp.contact_email)]),
+    [...raw.camps, ...(raw.arts ?? raw.art ?? [])].map((row) => [
+      row.uid,
+      listingContact(row.url, row.contact_email),
+    ]),
   )
   writeFileSync('generated/contacts/' + year + '.json', JSON.stringify(contacts))
   const bytes = Buffer.from(JSON.stringify(data))

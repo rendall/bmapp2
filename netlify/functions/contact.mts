@@ -6,14 +6,14 @@ export const config = {
 }
 
 // Keep the yearly directory out of the static site. Only return the public
-// fields for the one camp being viewed, never the full list of email addresses.
+// fields for the one listing being viewed, never the full list of email addresses.
 export default async function contact(request: Request) {
   const path = /^\/data\/contacts\/(\d{4})\/([A-Za-z0-9_-]+)\/?$/.exec(new URL(request.url).pathname)
   const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
   if (path) {
     try {
-      const camps = JSON.parse(await readFile('generated/contacts/' + path[1] + '.json', 'utf8'))
-      if (Object.hasOwn(camps, path[2])) return Response.json(camps[path[2]], { headers })
+      const contacts = JSON.parse(await readFile('generated/contacts/' + path[1] + '.json', 'utf8'))
+      if (Object.hasOwn(contacts, path[2])) return Response.json(contacts[path[2]], { headers })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }

@@ -14,7 +14,7 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 2. If you want a home screen icon, choose **Install app** in Chrome or **Share → Add to Home Screen** in Safari. Open the installed app while you’re still online.
 3. Wait for the **Offline ready** badge in the top right. Confirm: Close BMApp, switch to airplane mode with Wi-Fi off, then reopen it. Check the map and your saved plans. If it works offline, you are ready for the playa. 
 
-The map, schedules, descriptions and itinerary can work offline. Photos, camp contact links and feedback need an internet connection. All times are local to Black Rock City.
+The map, schedules, descriptions and itinerary can work offline. Photos, camp and artwork contact links and feedback need an internet connection. All times are local to Black Rock City.
 
 ## Browsing on a phone
 
@@ -82,6 +82,8 @@ BMApp opens the newest guide on first launch. The 2026 guide includes 1,184 camp
 
 Looking for a camp from back home? Search for **Helsinki**, **Suomi**, **Finland** or **Nordic** in the 2019 guide to find Steam of Life and its events. Choose **Camps** to see just the camps. A camp can list several hometowns and show up for each of them. These searches work offline with guide v1.1 or later. For an older download, open **Offline guides** and choose **Check for updates**.
 
+Some camps and artworks link to each other. For example, open **Resonance Tree** in 2026 to find its support camp, **Resonance**, at 2:45 & F. Tap the camp to see its listing and the link back to the artwork. These connections work offline with previously downloaded guides.
+
 ## Sharing a listing
 
 Open a camp, artwork or event and tap [**Share** beside the close button](docs/share-entry.png). Choose an app or copy the link. It opens the same listing in the same year, even offline if the recipient already has that guide installed. A recurring event link includes the full schedule. Your saved plans and searches stay private.
@@ -90,7 +92,7 @@ Open a camp, artwork or event and tap [**Share** beside the close button](docs/s
 
 BMApp does not upload, share nor even covet your data and never will for all eternity. Your itinerary and preferences are stored only on your device. Removing a guide preserves your itinerary for the next download. Clearing site data or running low on storage can erase both. There’s no cloud backup.
 
-When you open a camp online, BMApp asks its own server for that camp’s published website and email using the guide year and camp ID. The links appear below the address. **Website** opens a new tab and **Email** opens your mail app. The contact fields stay out of offline guides and bookmarks.
+When you open a camp or artwork online, BMApp asks its own server for that listing’s published website and email using the guide year and listing ID. The links appear below the address. **Website** opens a new tab and **Email** opens your mail app. The contact fields stay out of offline guides and bookmarks.
 
 **Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
 
