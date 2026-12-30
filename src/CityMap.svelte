@@ -113,6 +113,9 @@
   function zoom(factor: number, x = origin.x, y = origin.y, dx = 0, dy = 0) {
     interrupt()
     const z = Math.min(12, Math.max(minZoom, view.zoom * factor))
+    // The second finger can still be closing after the first reaches the limit.
+    // Ignore its half of the translation. A separate pan still works at minimum zoom.
+    if (factor < 1 && view.zoom === minZoom) return
     const delta = 1 / scale - 1 / (base * z)
     // Reduce the offset in proportion to the zoom range still available.
     // Ratios telescope across small pinch steps, independent of event frequency.

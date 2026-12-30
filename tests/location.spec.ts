@@ -208,10 +208,15 @@ test('zooming out progressively returns a displaced city to its original center'
     await map.press('ArrowLeft')
     const touch = await touches(page)
     await touch('touchStart', [80, 190], [300, 190])
-    await touch('touchMove', [150, 190], [220, 190])
+    await touch('touchMove', [120, 190], [260, 190])
+    await touch('touchMove', [160, 190], [220, 190])
     await touch('touchEnd')
     await expect(button(page, 'Zoom out')).toBeDisabled()
     expect(await offset()).toBeCloseTo(home)
+    await touch('touchStart', [150, 190])
+    await touch('touchMove', [190, 190])
+    await touch('touchEnd')
+    await expect.poll(offset).toBeGreaterThan(home)
   } finally {
     await site.stop()
   }
