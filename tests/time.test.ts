@@ -46,3 +46,17 @@ test('the chosen time cannot change the status of an occurrence', () => {
   assert.equal(view.when(instant('02T20:31')), 'Tonight at 8:31')
   assert.equal(view.row({ start: instant('02T18:00'), end: instant('02T19:30') }, true), '1h 30m')
 })
+
+test('Explore counts down from the selection but only the guide clock can mark a session past', () => {
+  const view = timeDisplay(now, true)
+  const night = { start: instant('02T23:00'), end: instant('03T00:15') }
+  assert.equal(view.row(night, true, instant('02T23:45')), 'Ends in 30 minutes')
+  assert.equal(view.row(night, false, instant('03T00:00')), 'Ends in 15 minutes')
+  assert.equal(view.summary(night), 'Tonight at 11 · Ends tomorrow at 12:15 AM')
+
+  const long = { start: now, end: instant('04T18:00') }
+  assert.equal(view.row(long, true, instant('04T09:00')), 'Ends Friday at 6 PM')
+  assert.equal(view.row(long, true, instant('04T12:00')), 'Ends in 6 hours')
+  assert.equal(view.ended(long), false)
+  assert.equal(timeDisplay(night.end, true).row(night, true, night.start), 'Ended · 1h 15m')
+})

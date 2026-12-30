@@ -235,6 +235,46 @@ test('the compact time picker combines the date and time, and spans both landsca
   }
 })
 
+test('Explore shows time left in the selected occurrence and keeps later durations', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T11:00:00-07:00'))
+    await open(page, site.origin)
+    await button(page, 'Collapse time controls').tap()
+    await button(page, 'Search').tap()
+    await page.getByRole('searchbox').fill('Disorient Talks')
+    await button(page, 'Done searching').tap()
+    await button(page, 'Explore by time').tap()
+    const rows = results(page).locator('.occurrence')
+    await expect(rows).toHaveText(['1h', '1h'])
+    await select(page, 2)
+    await expect(rows).toHaveText(['Ends in an hour', '1h'])
+    await select(page, 4)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In an hour')
+    await expect(rows).toHaveText(['Ends in 30 minutes', '1h'])
+    await select(page, 5)
+    await expect(rows).toHaveText(['Ends in 15 minutes', '1h'])
+    await select(page, 6)
+    await expect(rows).toHaveText(['1h'])
+    await select(page, 4)
+    await expect(rows).toHaveText(['Ends in 30 minutes', '1h'])
+    await button(page, 'Switch to Default Time').tap()
+    await expect(rows.first()).toHaveText('11:30 AM – 12:30 PM')
+
+    await button(page, 'Switch to Playa Time').tap()
+    await button(page, 'Now').tap()
+    for (const minute of [10, 11]) {
+      await page.clock.setFixedTime(new Date('2026-09-02T12:' + minute + ':00-07:00'))
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await expect(rows.first()).toContainText('Ends in ' + (30 - minute) + ' minutes')
+    }
+  } finally {
+    await site.stop()
+  }
+})
+
 test('Now follows Playa time after sleep, respects scrolling and releases a pinned time', async ({
   page,
 }) => {
