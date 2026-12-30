@@ -36,13 +36,12 @@
     day,
     shortDate,
     weekday,
-    clock,
-    span,
     type Entry,
     type Slot,
     type Catalog,
   } from './lib/catalog.ts'
   import type { Favorite } from './lib/storage.ts'
+  import { clockFormat } from './lib/clockFormat.svelte.ts'
   import CityMap from './CityMap.svelte'
   import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
@@ -117,7 +116,9 @@
   let minute = $state(Math.floor(Date.now() / 60000) * 60000)
   const duringBurn = $derived(inWeek(minute, opening, catalog.lastDay))
   const now = $derived(duringBurn ? minute : opening)
-  const time = $derived(timeDisplay(now, timeMode === null ? duringBurn : timeMode === 'playa'))
+  const time = $derived(
+    timeDisplay(now, timeMode === null ? duringBurn : timeMode === 'playa', clockFormat.use24),
+  )
   const toggleMode = () => selectTimeMode(!time.playa)
   let showPast = $state(false)
   const leftEdge = $derived(showPast ? opening : now)
@@ -471,8 +472,8 @@
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
-    if (start === 'underway') return projected ? 'Underway at ' + clock(selectedTime) : 'Underway'
-    if (projected && start === selectedTime) return 'Starts at ' + clock(start)
+    if (start === 'underway') return projected ? 'Underway at ' + time.clock(selectedTime) : 'Underway'
+    if (projected && start === selectedTime) return 'Starts at ' + time.clock(start)
     return time.full(start)
   }
   function rowId(id: string, start: number | null) {
@@ -790,7 +791,7 @@
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
   {const slot = $derived(slotFor(entry, start))}
   {const hint = $derived(
-    slot && resultTime !== null ? recurrence(entry, slot, time.playa ? time.when : clock) : '',
+    slot && resultTime !== null ? recurrence(entry, slot, time.playa ? time.when : time.clock) : '',
   )}
   {const choose = $derived(resultTime === null && (entry.times?.length ?? 0) > 1)}
   {const Icon = $derived(kinds[entry.kind].icon)}
@@ -888,7 +889,7 @@
 {@render header(compact ? toolbar : undefined, time.playa, developer ? clockSettings : undefined)}
 {#if simulatedOffset !== undefined}
   <div class="advisory simulation-status">
-    Simulated · {weekday(now)}, {shortDate(now)} · {clock(now)}
+    Simulated · {weekday(now)}, {shortDate(now)} · {time.clock(now)}
     <button aria-label="Reset simulated time" onclick={() => simulate()}>Reset</button>
   </div>
 {/if}
@@ -946,7 +947,7 @@
                 {#if grouped}
                   <h3 class="group-heading">
                     {#if !time.playa && typeof group.start === 'number'}
-                      {clock(group.start)}<small>{time.day(group.start)}</small>
+                      {time.clock(group.start)}<small>{time.day(group.start)}</small>
                     {:else}
                       {label}
                     {/if}
@@ -1012,7 +1013,7 @@
                 {#if plan.slot}<b>
                     {time.playa
                       ? time.summary(plan.slot)
-                      : span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
+                      : time.span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
                       · Ended{/if}
                   </b>{:else}<b>{e.category}</b>{/if}
                 <strong>{e.name}</strong>{@render address(e)}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { Check, RefreshCw, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
-  import { day, quarter, clock, shortDate } from './lib/catalog.ts'
+  import { day, quarter, shortDate } from './lib/catalog.ts'
   import type { TimeDisplay } from './lib/time.ts'
   import TimeSwitch from './TimeSwitch.svelte'
   let {
@@ -147,7 +147,7 @@
     >
       <CalendarDays size={21} /><span id="collapsed-time">
         <b>{time.playa ? label : shortDate(value)}</b>
-        {#if !time.playa}<small>{clock(value)}</small>{/if}
+        {#if !time.playa}<small>{time.clock(value)}</small>{/if}
       </span><ChevronDown size={16} />
     </button>
   {/if}
@@ -171,7 +171,7 @@
         step="1"
         value={step}
         aria-label="Timeline"
-        aria-valuetext={time.playa ? label : time.day(value) + ', ' + clock(value)}
+        aria-valuetext={time.playa ? label : time.day(value) + ', ' + time.clock(value)}
         disabled={steps === 0}
         oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
       />

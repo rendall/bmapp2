@@ -106,3 +106,17 @@ test('a projected end uses the selected time in Explore without changing the gui
   assert.equal(view.ended(talks), false)
   assert.equal(timeDisplay(talks.end, true).row(talks, true, talks.start), 'Ended just now')
 })
+
+test('24-hour clocks use Black Rock City midnight and keep relative durations', () => {
+  const slot = { start: instant('02T23:45'), end: instant('03T00:00') }
+  for (const playa of [false, true]) {
+    const view = timeDisplay(now, playa, true)
+    assert.equal(view.span(slot), '23:45 – Thu 00:00')
+    assert.equal(view.clock(instant('03T12:00')), '12:00')
+    assert.equal(view.clock(instant('03T08:30')), '08:30')
+  }
+  const time = timeDisplay(now, true, true)
+  assert.equal(time.full(slot.start), 'Starts tonight at 23:45')
+  assert.equal(time.full(slot.end), 'Starts tomorrow at 00:00')
+  assert.equal(time.full(now + 600000), 'Starts in 10 minutes')
+})
