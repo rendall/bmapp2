@@ -1,7 +1,6 @@
 import { active, clock, fullDay, shortDate, span, weekday, zone, type Slot } from './catalog.ts'
 
 const relative = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' })
-const fractions = ['', '¼', '½', '¾']
 const dayName = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long' }).format
 const localDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: zone,
@@ -29,8 +28,10 @@ function elapsed(minutes: number) {
   }
   // Round the interval once so the midpoint is exactly 7½ minutes in either direction.
   const quarters = Math.round(distance / 15)
-  const length =
-    quarters === 4 ? 'an hour' : Math.floor(quarters / 4) + fractions[quarters % 4] + ' hours'
+  const hours = Math.floor(quarters / 4)
+  const remainder = (quarters % 4) * 15
+  const whole = hours === 1 ? '1 hour' : hours + ' hours'
+  const length = quarters === 4 ? 'an hour' : remainder ? whole + ' ' + remainder + ' min' : whole
   const label = distance === quarters * 15 ? length : 'about ' + length
   return minutes > 0 ? 'In ' + label : label[0].toUpperCase() + label.slice(1) + ' ago'
 }

@@ -14,7 +14,8 @@
     change,
     refresh,
     quick = false,
-    show = $bindable(false),
+    show,
+    setPicker,
     controls,
   }: {
     start: number
@@ -23,7 +24,8 @@
     time: TimeDisplay
     toggleMode: () => void
     duringBurn: boolean
-    show?: boolean
+    show: boolean
+    setPicker: (open: boolean) => void
     controls?: Snippet
     quick?: boolean
     change: (n: number) => void
@@ -34,6 +36,7 @@
   const value = $derived(Math.max(start, preview ?? at ?? start))
   const following = $derived(value === time.now)
   const label = $derived(time.stamp(value))
+  const spoken = $derived(label.replace(/ min(?= ago|$)/, ' minutes'))
   // Step zero is the exact current minute. Subsequent stops stay on the
   // clock's quarter hours, even if the user started at, say, 2:17.
   const base = $derived(Math.floor(start / quarter) * quarter)
@@ -129,7 +132,7 @@
       {/if}
       <button
         class={controls ? 'confirm' : 'icon'}
-        onclick={() => (show = false)}
+        onclick={() => setPicker(false)}
         aria-label="Collapse time controls"
       >
         {#if controls}<Check size={20} />{:else}<X size={18} />{/if}
@@ -143,7 +146,8 @@
       class="when"
       aria-label="Explore by time"
       aria-describedby="collapsed-time"
-      onclick={() => (show = true)}
+      data-time-trigger
+      onclick={() => setPicker(true)}
     >
       <CalendarDays size={21} /><span id="collapsed-time">
         <b>{time.playa ? label : shortDate(value)}</b>
@@ -171,7 +175,7 @@
         step="1"
         value={step}
         aria-label="Timeline"
-        aria-valuetext={time.playa ? label : time.day(value) + ', ' + clock(value)}
+        aria-valuetext={time.playa ? spoken : time.day(value) + ', ' + clock(value)}
         disabled={steps === 0}
         oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
       />

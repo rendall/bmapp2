@@ -498,6 +498,15 @@
     const mixed = filters.kind === 'all' && filters.at !== null
     change({ at, kind: mixed ? 'all' : 'event' })
   }
+  async function setPicker(open: boolean) {
+    picking = open
+    await tick()
+    // Opening the picker replaces the toolbar in portrait. Find the new control.
+    const target = document.querySelector<HTMLElement>(
+      open ? '.timebar.expanded input[type="range"]' : '[data-time-trigger]',
+    )
+    target?.focus({ preventScroll: true })
+  }
   function showSearch() {
     controlsHidden = false
     if (layout === 'map') layout = 'split'
@@ -524,7 +533,7 @@
     }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       if (editing) finishSearch()
-      else if (picking) picking = false
+      else if (picking) void setPicker(false)
       else if (id) back()
       else controlsHidden = false
     }
@@ -625,13 +634,14 @@
       <Search size={20} />
     </button>
     <button
+      data-time-trigger
       class={{ open: picking }}
       aria-expanded={picking}
       title="Explore by time"
       aria-label="Explore by time"
       onclick={() => {
         editing = false
-        picking = !picking
+        void setPicker(!picking)
       }}
     >
       <Clock3 size={20} />
@@ -693,7 +703,8 @@
         {duringBurn}
         change={setTime}
         refresh={query}
-        bind:show={picking}
+        show={picking}
+        {setPicker}
         controls={toolButtons}
       />
     {:else}
@@ -1070,7 +1081,8 @@
     />
     <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
     {#if !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
-        bind:show={picking}
+        show={picking}
+        {setPicker}
         start={leftEdge}
         lastDay={catalog.lastDay}
         at={filters.at}
