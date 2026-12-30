@@ -1,18 +1,17 @@
 <script lang="ts">
   import { Clock3, Search, X } from '@lucide/svelte'
   import { kinds } from './lib/kinds.ts'
-  import type { TimeDisplay } from './lib/time.ts'
   import type { Filters } from './lib/search.ts'
   let {
     filters,
-    time,
+    timePill,
     showPast,
     removePast,
     change,
     pausedTime,
   }: {
     filters: Filters
-    time: TimeDisplay
+    timePill: string
     showPast: boolean
     removePast: () => void
     change: (partial: Partial<Filters>) => void
@@ -55,13 +54,12 @@
       'search for ' + filters.text,
       Search,
     )}{/if}
-  {#if filters.at !== null}
-    {const stamp = $derived(time.compact(filters.at))}
+  {#if timePill}
     {@render tag(
-      stamp + (pausedTime ? ' · Paused' : ''),
+      timePill + (pausedTime ? ' · Paused' : ''),
       () => change({ at: null }),
       pausedTime ? 'paused' : 'event time',
-      'time ' + stamp,
+      'time ' + timePill,
       Clock3,
     )}
   {/if}

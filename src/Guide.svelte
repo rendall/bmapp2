@@ -124,6 +124,7 @@
   const leftEdge = $derived(showPast ? opening : now)
   let filters = $state<Filters>({ ...initial, audience: readAudience() })
   const live = $derived(filters.at === now)
+  const timePill = $derived(filters.at !== null && !live ? time.compact(filters.at) : '')
   const selectedTime = $derived(filters.at ?? leftEdge)
   const projected = $derived(time.playa && selectedTime > now)
   let worker: Worker
@@ -220,9 +221,10 @@
         ? Array.from(new Map(plans.map((f) => [f.entry.id, f.entry])).values())
         : [...visible.keys()],
   )
-  let filtered = $derived(
-    filters.text !== '' || experience || filters.kind !== 'all' || filters.at !== null || showPast,
+  const hasPills = $derived(
+    filters.text !== '' || experience || filters.kind !== 'all' || !!timePill || showPast,
   )
+  const filtered = $derived(hasPills || live)
 
   // The results stay mounted underneath cards. Only restore their offset
   // on a reload of the same default list, never after a new search or at Now.
@@ -685,8 +687,8 @@
       </div>
       <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
     </form>
-  {:else if filtered}
-    <ActiveFilters {filters} {time} {change} {pausedTime} {showPast} {removePast} />
+  {:else if hasPills}
+    <ActiveFilters {filters} {timePill} {change} {pausedTime} {showPast} {removePast} />
   {/if}
 {/snippet}
 {#snippet portraitTools()}
@@ -755,13 +757,13 @@
         </button>
       {/each}
     </div>
-    {#if filters.at !== null || experience || showPast}
+    {#if timePill || experience || showPast}
       <div class="applied">
         {#if showPast}<button onclick={removePast} aria-label="Remove Show past events">
             Show past events <X size={14} />
           </button>{/if}
-        {#if filters.at !== null}<button onclick={() => change({ at: null })}>
-            {time.compact(filters.at)}
+        {#if timePill}<button onclick={() => change({ at: null })}>
+            {timePill}
             <X size={14} />
           </button>{/if}
         {#if experience}
