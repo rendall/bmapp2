@@ -4,7 +4,7 @@
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
   import { ArrowLeft, Bookmark, ChevronRight, MapPin, X, CalendarDays, Clock3 } from '@lucide/svelte'
-  import { span, bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
+  import { bookmarkId, type Entry, type Slot } from './lib/catalog.ts'
   import TimeSwitch from './TimeSwitch.svelte'
   import type { TimeDisplay } from './lib/time.ts'
   import { sessionAt } from './lib/schedule.ts'
@@ -160,7 +160,7 @@
               {#if time.playa}
                 <strong>{time.start(t)}</strong>{time.end(t)}
               {:else}
-                <strong>{time.day(t.start)}</strong>{span(t)}{#if time.ended(t)}
+                <strong>{time.day(t.start)}</strong>{time.span(t)}{#if time.ended(t)}
                   · Ended{/if}
               {/if}
             </span>

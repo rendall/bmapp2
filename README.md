@@ -38,6 +38,8 @@ Tap the BMApp logo to open **Settings**. Under **Appearance**, **System** follow
 
 Choose **Freedom units** (feet and miles) or **Sensible units** (meters and kilometers). BMApp starts with your browser’s locale and remembers your choice across guide years, even offline. The map scale follows the same setting.
 
+**Clock format** starts with your device’s preference. Choose **12-hour** (2:30 PM) or **24-hour** (14:30) to override it across guides. Both show Black Rock City time. Street addresses keep their clock directions.
+
 You can also switch between **Default Time** and **Playa Time**, turn online photographs on or off, or open **About BMApp** for feedback and update checks.
 
 ## Finding events by time

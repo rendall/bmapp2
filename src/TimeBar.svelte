@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { Check, RefreshCw, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
-  import { day, quarter, clock, shortDate } from './lib/catalog.ts'
+  import { day, quarter, shortDate } from './lib/catalog.ts'
   import type { TimeDisplay } from './lib/time.ts'
   import TimeSwitch from './TimeSwitch.svelte'
   let {
@@ -31,6 +31,7 @@
     change: (n: number) => void
     refresh: () => void
   } = $props()
+  const clock = $derived(time.clock)
   const last = $derived(lastDay + day - quarter)
   let preview = $state<number>()
   const value = $derived(Math.max(start, preview ?? at ?? start))

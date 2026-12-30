@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import { ChevronRight, Clock3, Image, Info, Palette, Ruler, X } from '@lucide/svelte'
   import { appearance, modes, selectMode, type Mode } from './lib/appearance.svelte.ts'
+  import { clockFormat, selectClock } from './lib/clockFormat.svelte.ts'
   import type { Units } from './lib/distance.ts'
   import type { PhotoPreference } from './lib/photoPreference.svelte.ts'
 
@@ -88,6 +89,23 @@
             />
             {relative ? 'Playa Time' : 'Default Time'}
             <small>{relative ? 'Relative to now' : 'Date & time'}</small>
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Clock format</legend>
+      <div class="options">
+        {#each [false, true] as use24}
+          <label>
+            <input
+              type="radio"
+              name="clock-format"
+              checked={clockFormat.use24 === use24}
+              onchange={() => selectClock(use24)}
+            />
+            {use24 ? '24-hour' : '12-hour'}
+            <small>{use24 ? '14:30' : '2:30 PM'}</small>
           </label>
         {/each}
       </div>
@@ -288,6 +306,22 @@
     }
     .appearance {
       grid-column: 1 / -1;
+    }
+    @media (min-width: 740px) {
+      dialog {
+        width: 800px;
+      }
+      .dialog-content {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        column-gap: 12px;
+      }
+      fieldset:not(.appearance) {
+        grid-column: span 2;
+      }
+      .photos,
+      .about {
+        grid-column: span 3;
+      }
     }
     @media (min-width: 620px) {
       .appearance .options {

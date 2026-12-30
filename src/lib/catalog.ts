@@ -46,12 +46,13 @@ export const shortDate = fmt({ month: 'short', day: 'numeric' })
 export const weekday = fmt({ weekday: 'short' })
 export const fullDay = fmt({ weekday: 'long', month: 'short', day: 'numeric' })
 export const clock = fmt({ hour: 'numeric', minute: '2-digit', hour12: true })
+export const clock24 = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 export const active = (slot: Slot, at: number) => slot.start <= at && at < slot.end
-export const span = (slot: Slot) =>
-  clock(slot.start) +
+export const span = (slot: Slot, format = clock) =>
+  format(slot.start) +
   ' – ' +
   (shortDate(slot.start) === shortDate(slot.end) ? '' : weekday(slot.end) + ' ') +
-  clock(slot.end)
+  format(slot.end)
 export const bookmarkId = (id: string, start?: number) => JSON.stringify([id, start])
 
 export function validate(data: Catalog, year: number) {

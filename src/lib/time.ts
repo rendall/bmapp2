@@ -1,4 +1,14 @@
-import { active, clock, fullDay, shortDate, span, weekday, zone, type Slot } from './catalog.ts'
+import {
+  active,
+  clock as clock12,
+  clock24,
+  fullDay,
+  shortDate,
+  span as range,
+  weekday,
+  zone,
+  type Slot,
+} from './catalog.ts'
 
 const relative = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' })
 const dayName = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long' }).format
@@ -36,18 +46,18 @@ function elapsed(minutes: number) {
   return minutes > 0 ? 'In ' + label : label[0].toUpperCase() + label.slice(1) + ' ago'
 }
 
-function spokenClock(t: number) {
+function spokenClock(t: number, clock: typeof clock12) {
   const value = clock(t)
   if (value === '12:00 AM') return 'midnight'
   if (value === '12:00 PM') return 'noon'
   return value.replace(':00 ', ' ')
 }
 
-export function relativeTime(t: number, now: number) {
+export function relativeTime(t: number, now: number, clock = clock12) {
   const minutes = (t - now) / 60000
   if (Math.abs(minutes) <= 360) return elapsed(minutes)
   const delta = calendarDay(t) - calendarDay(now)
-  const time = spokenClock(t)
+  const time = spokenClock(t, clock)
   if (delta === 1 && time === 'midnight') return 'Tonight at midnight'
   if (delta === 0 && Number(hour(t)) >= 18) return 'Tonight at ' + time
   if (delta === 0 && time === 'midnight') return 'Midnight this morning'
@@ -73,8 +83,10 @@ function phrase(verb: string, label: string) {
   )
 }
 
-export function timeDisplay(now: number, playa: boolean) {
-  const when = (t: number) => relativeTime(t, now)
+export function timeDisplay(now: number, playa: boolean, use24 = false) {
+  const clock = use24 ? clock24 : clock12
+  const span = (slot: Slot) => range(slot, clock)
+  const when = (t: number) => relativeTime(t, now, clock)
   const day = (t: number) => {
     if (!playa) return fullDay(t)
     const delta = calendarDay(t) - calendarDay(now)
@@ -102,10 +114,26 @@ export function timeDisplay(now: number, playa: boolean) {
     if (!playa) return grouped ? span(s) : compact(s.start)
     // Only the remaining time at a future stop uses the slider as its origin.
     // Whether the session has ended always comes from the guide clock.
-    if (grouped && at > now && active(s, at)) return phrase('Ends', relativeTime(s.end, at))
+    if (grouped && at > now && active(s, at)) return phrase('Ends', relativeTime(s.end, at, clock))
     if (active(s, now) || ended(s)) return end(s)
     return grouped ? duration(s) : full(s.start)
   }
-  return { now, playa, when, day, compact, stamp, full, ended, state, start, end, summary, row }
+  return {
+    now,
+    playa,
+    clock,
+    span,
+    when,
+    day,
+    compact,
+    stamp,
+    full,
+    ended,
+    state,
+    start,
+    end,
+    summary,
+    row,
+  }
 }
 export type TimeDisplay = ReturnType<typeof timeDisplay>
