@@ -10,7 +10,7 @@
     showPast,
     activities,
     apply,
-    hasProfiles,
+    hasSessionProfiles,
   }: {
     filters: Filters
     withKind?: boolean
@@ -20,7 +20,7 @@
       next: Pick<Filters, 'categories' | 'audience'> & Partial<Pick<Filters, 'kind'>>,
       past: boolean,
     ) => void
-    hasProfiles: boolean
+    hasSessionProfiles: boolean
   } = $props()
   let type = $state<Filters['kind']>('all')
   let dialog: HTMLDialogElement
@@ -81,8 +81,8 @@
     {/if}
     <label class="show-past"><input type="checkbox" bind:checked={past} />Show past events</label>
     {#if past}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
-    {#if !hasProfiles}
-      <p class="failure">Update this year in Offline guides to include camp matches.</p>
+    {#if !hasSessionProfiles}
+      <p class="failure">Update this year in Offline guides to match camps by scheduled sessions.</p>
     {/if}
     {#if !withKind || type !== 'art'}
       <fieldset>

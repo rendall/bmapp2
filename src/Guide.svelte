@@ -94,7 +94,7 @@
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
   let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
   const photoFor = $derived(showPhotos ? photoLookup(catalog.year, getAbortSignal()) : undefined)
-  const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
+  const hasSessionProfiles = untrack(() => catalog.entries.some((e) => e.program?.bySession))
   const activities = untrack(() =>
     [
       ...new Set(
@@ -1112,7 +1112,7 @@
   bind:this={filterDialog}
   {filters}
   {activities}
-  {hasProfiles}
+  {hasSessionProfiles}
   {showPast}
   apply={applyFilters}
 />

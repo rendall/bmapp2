@@ -174,7 +174,7 @@ test('start time is the default, with untimed entries last and Discover still av
   assert.deepEqual(engine.search({ ...initial, sort: 'discover' }).slice(0, 3), ['E', 'C', 'A'])
 })
 
-test('experience profiles count listings once, keep ties, and never classify art or unrelated camps', () => {
+test('experience profiles count scheduled sessions once, keep ties, and never classify art or unrelated camps', () => {
   const raw = fixture()
   const labels = [
     'For Kids',
@@ -202,8 +202,8 @@ test('experience profiles count listings once, keep ties, and never classify art
   assert.equal(entries.find((e) => e.id === 'unlinked')?.program, undefined)
   const [camp, , art] = entries
   assert.deepEqual(camp.program?.tags, ['Food', 'Kid-friendly'])
-  assert.equal(camp.program?.total, 7)
-  assert.equal(camp.program?.counts.Mature, 1)
+  assert.equal(camp.program?.total, 14)
+  assert.equal(camp.program?.counts.Mature, 2)
   assert.equal(art.program, undefined)
   assert.deepEqual(new SearchEngine(entries).search({ ...initial, kind: 'camp' }), ['C', 'unlinked'])
   const engine = new SearchEngine(entries)
@@ -226,7 +226,7 @@ test('experience profiles count listings once, keep ties, and never classify art
     engine.search({ ...initial, kind: 'event', audience: 'kids', categories: ['Food'] }),
     [],
   )
-  assert.deepEqual(normalize(fixture(), 2024).entries[0].program?.tags, [])
+  assert.deepEqual(normalize(fixture(), 2024).entries[0].program?.tags, ['Workshop'])
   raw.events.forEach((e) => {
     e.year = 2025
     e.occurrence_set = e.occurrence_set!.map((slot) => ({
@@ -238,6 +238,46 @@ test('experience profiles count listings once, keep ties, and never classify art
   raw.camps.forEach((c) => (c.year = 2025))
   raw.art![0].year = 2025
   assert.deepEqual(normalize(raw, 2025).entries[0].program?.tags, ['Mature'])
+})
+
+test('daily meals outweigh two unique workshops without counting duplicates or invalid slots', () => {
+  const raw = fixture()
+  const meal = raw.events[0]
+  meal.event_type = { label: 'Food' }
+  const slots = Array.from({ length: 7 }, (_, i) => ({
+    start_time: '2024-08-' + (25 + i) + 'T09:00:00',
+    end_time: '2024-08-' + (25 + i) + 'T10:00:00',
+  }))
+  meal.occurrence_set = [...slots, slots[0], { ...slots[0], end_time: slots[0].start_time }]
+  raw.events = [
+    meal,
+    ...slots.slice(0, 2).map((slot, i) => ({
+      ...meal,
+      uid: 'class' + i,
+      event_type: { label: 'Class/Workshop' },
+      occurrence_set: [slot],
+    })),
+  ]
+  const { entries } = normalize(raw, 2024)
+  const program = entries[0].program!
+  assert.equal(program.total, 9)
+  assert.deepEqual({ ...program.counts }, { Food: 7, 'Class/Workshop': 2 })
+  assert.deepEqual(program.tags, ['Food'])
+  const engine = new SearchEngine(entries)
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', categories: ['Food'] }), ['C'])
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', categories: ['Class/Workshop'] }), [])
+})
+
+test('unscheduled listings add no votes but still count for Exclude mature', () => {
+  const raw = fixture()
+  raw.events[0].occurrence_set = []
+  raw.events[0].event_type = { label: 'Adult-oriented' }
+  const { entries } = normalize(raw, 2024)
+  assert.equal(entries[0].program, undefined)
+  const engine = new SearchEngine(entries)
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'exclude' }), [])
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'mature' }), [])
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'all' }), ['C'])
 })
 
 test('older guides with no profiles stay readable and never supply guessed camp matches', () => {
