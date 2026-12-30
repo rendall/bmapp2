@@ -307,6 +307,22 @@
     .appearance {
       grid-column: 1 / -1;
     }
+    @media (min-width: 740px) {
+      dialog {
+        width: 800px;
+      }
+      .dialog-content {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        column-gap: 12px;
+      }
+      fieldset:not(.appearance) {
+        grid-column: span 2;
+      }
+      .photos,
+      .about {
+        grid-column: span 3;
+      }
+    }
     @media (min-width: 620px) {
       .appearance .options {
         grid-template-columns: repeat(4, minmax(0, 1fr));
