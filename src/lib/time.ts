@@ -40,9 +40,14 @@ function spokenClock(t: number) {
   return value.replace(':00 ', ' ')
 }
 
-export function relativeTime(t: number, now: number) {
-  const minutes = Math.round((t - now) / 60000)
+function nearby(t: number, at: number) {
+  const minutes = Math.round((t - at) / 60000)
   if (Math.abs(minutes) <= 360) return elapsed(minutes)
+}
+
+export function relativeTime(t: number, now: number) {
+  const label = nearby(t, now)
+  if (label) return label
   const delta = calendarDay(t) - calendarDay(now)
   const time = spokenClock(t)
   if (delta === 1 && time === 'midnight') return 'Tonight at midnight'
@@ -72,9 +77,11 @@ export function timeDisplay(now: number, playa: boolean) {
   const ended = (s: Slot) => s.end <= now
   const state = (s: Slot) => (ended(s) ? 'Ended' : active(s, now) ? 'Happening now' : '')
   const start = (s: Slot) => (active(s, now) ? 'Happening now' : when(s.start))
-  const end = (s: Slot) => {
+  const end = (s: Slot, at = now) => {
     if (s.end === now) return 'Ended just now'
-    const label = when(s.end)
+    // A pinned selection can be days from Now. Name the weekday instead of saying “tonight”.
+    const label =
+      at === now ? when(s.end) : (nearby(s.end, at) ?? dayName(s.end) + ' at ' + spokenClock(s.end))
     return (
       (ended(s) ? 'Ended ' : 'Ends ') +
       (/^(In |Today |Tonight |Tomorrow |Yesterday )/.test(label)
@@ -86,10 +93,10 @@ export function timeDisplay(now: number, playa: boolean) {
     if (!playa) return fullDay(s.start) + ' · ' + span(s)
     return start(s) + ' · ' + end(s)
   }
-  const row = (s: Slot, grouped: boolean) => {
+  const row = (s: Slot, grouped: boolean, at = now) => {
     if (!playa) return grouped ? span(s) : compact(s.start)
-    if (active(s, now)) return end(s)
     if (ended(s)) return grouped ? 'Ended · ' + duration(s) : end(s)
+    if (active(s, at)) return end(s, at)
     return grouped ? duration(s) : when(s.start)
   }
   return { now, playa, when, day, compact, stamp, full, ended, state, start, end, summary, row }

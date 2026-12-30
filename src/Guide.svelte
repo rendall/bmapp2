@@ -794,7 +794,7 @@
         <strong>{entry.name}</strong>
         <span class="metadata">
           {#if slot}<span class="occurrence">
-              <Clock3 />{time.row(slot, grouped)}
+              <Clock3 />{time.row(slot, grouped, resultTime ?? now)}
               {#if time.state(slot) && !(time.playa && time.ended(slot))}<span class="sr-only">
                   {time.state(slot)}
                 </span>{/if}
