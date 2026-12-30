@@ -1,0 +1,424 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>What can I still catch? · BMApp event accessibility</title><style>*{box-sizing:border-box}
+:root{--ink:#172e36;--muted:#496169;--hot:#a53d18;--teal:#086155;--warm:#fbede0;--cool:#e6f4f0;--hair:#c9d6d3;--sand:#f5f4ee}
+body{margin:0;color:var(--ink);background:#e8ebe8;font:17px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+html{scroll-behavior:smooth;scroll-padding-top:18px}
+main{width:min(920px,100%);margin:0 auto}
+section{background:white;padding:clamp(23px,6.6vw,72px);position:relative;margin:20px auto}
+a{color:var(--teal);text-underline-offset:.14em;text-decoration-thickness:1px}
+a:hover{color:var(--hot)}
+header,footer,.eyebrow,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{font-size:.77em;letter-spacing:.075em;text-transform:uppercase;font-weight:bold}
+header{border-top:4px solid var(--ink);padding-top:12px;color:var(--teal);margin-bottom:26px}
+footer{padding-top:11px;margin-top:30px;border-top:1px solid var(--hair);color:var(--muted);font-size:.72em}
+header span:first-child{color:var(--ink)}footer b{color:var(--hot)}
+h1,h2,.lead,.num{font-family:Georgia,"Times New Roman",serif;font-weight:normal}
+h1,h2{line-height:1.04;letter-spacing:-.036em;margin:0 0 .36em}
+h1{font-size:clamp(48px,8vw,78px)}
+h2{font-size:clamp(36px,6vw,52px)}
+h3{font-size:1.18em;line-height:1.2;letter-spacing:-.015em;margin:1.13em 0 .35em}
+h4{font-size:.8em;margin:0 0 6px;text-transform:uppercase;letter-spacing:.09em;color:var(--teal)}
+p{margin:.44em 0 .78em}
+.lead{font-size:1.38em;line-height:1.32;margin:0 0 .95em;color:#304e55}
+small,.small,figcaption{font-size:.86em;line-height:1.42;color:var(--muted)}
+.hot{color:var(--hot)}.teal{color:var(--teal)}
+.note,.formula,.intro{padding:1em 1.15em;margin:1.05em 0;background:var(--cool);border-left:4px solid var(--teal)}
+.note.warm{background:var(--warm);border-color:var(--hot)}
+.note p:first-child,.intro p:first-child{margin-top:0}
+.note p:last-child,.intro p:last-child{margin-bottom:0}
+.formula{text-align:center;font-family:Georgia,serif;font-size:1.22em;line-height:1.52;padding:.65em .7em;background:var(--sand);border:0}
+.stats,.two,.democtrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25em}
+.stats{border-bottom:1px solid var(--hair);border-top:1px solid var(--hair);margin:1em 0;padding:1em 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.num{font-size:2.55em;letter-spacing:-.03em;color:var(--hot);line-height:1.15;display:block;margin-bottom:4px}
+.stats div{font-size:.94em;line-height:1.3}
+table{width:100%;border-collapse:collapse;font-size:.925em;line-height:1.35;font-variant-numeric:tabular-nums;margin:.86em 0}
+th,td{text-align:left;padding:.54em .46em;border-bottom:1px solid var(--hair);vertical-align:top}
+th{background:var(--ink);color:white;vertical-align:bottom;font-size:.92em;line-height:1.25}
+tr.hilite{background:var(--cool);color:#034f45;font-weight:bold}
+td:first-child{font-weight:bold}td p{margin:0}
+td:first-child a{font-weight:bold}
+.numeric td,.numeric th{text-align:right}
+.numeric td:first-child,.numeric th:first-child{text-align:left}
+.dense{font-size:.855em}
+.scroll{overflow-x:auto}
+.steps{padding-left:1.3em}
+li{padding-left:.2em;margin-bottom:.61em}li::marker{font-weight:bold;color:var(--teal)}
+.seq{font-weight:bold;font-variant-numeric:tabular-nums;word-spacing:.35em;white-space:nowrap;letter-spacing:.035em}
+pre,code{font: .9em/1.42 ui-monospace,Consolas,monospace}
+pre{background:var(--sand);padding:.9em 1em;white-space:pre-wrap;overflow-wrap:anywhere}
+nav{flex-wrap:wrap;justify-content:flex-start;padding:12px 0 0;font-size:.84em;font-weight:600;gap:10px 24px}
+.democtrl{margin-top:14px;gap:14px}
+label{display:block;font-size:.87em;font-weight:bold}select,button,input{font:inherit;accent-color:var(--teal);color:var(--ink)}
+select,button{padding:.75em .58em;width:100%;background:white;border:1px solid #6c817f;border-radius:.32em;min-height:44px;margin-top:5px}
+button{color:white;background:var(--teal);cursor:pointer;border:none;font-weight:bold}
+input[type=range]{width:100%;cursor:pointer;margin:8px 0}
+:focus-visible{outline:3px solid #b44119;outline-offset:3px}
+#lab{background:#f2f6f5;padding:18px;margin:18px 0}
+#live{line-height:1.35;font-size:.92em}
+#live>div{display:grid;grid-template-columns:2em 1fr 5.3em;gap:.45em;border-top:1px solid #b3c9c6;padding:.7em 0;align-items:center}
+#live .value{font-size:.85em;text-align:right;font-weight:bold;color:var(--teal)}
+#live small{display:block;font-size:.88em}
+#live .name{display:block;font-weight:bold}
+#live .id{color:white;background:var(--ink);text-align:center;line-height:2em;border-radius:100%}
+#live .dim .id{background:#647275}#live .dim .value{color:var(--hot)}
+.figure{background:#f5f5ee;padding:1em;margin:1.2em 0}
+.timeline{position:relative;font-size:.85em}
+.track{height:14px;background:#dfe3dd;display:flex;margin:5px 0 10px}
+.track i{display:block;height:100%}
+.move{background:var(--hot)}.there{background:var(--teal)}.wait{background:#c9a154}
+.edge{display:flex;justify-content:space-between;gap:.6em;align-items:baseline}
+.legend{display:flex;gap:1em;font-size:.9em;flex-wrap:wrap;margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:5px}
+.demo{background:#f6f6f1;border:1px solid var(--hair);padding:1em;margin:.9em 0}
+.demo>div{margin-top:.7em;padding-top:.7em;border-top:1px solid var(--hair)}
+.demo p{margin:.2em 0}
+.demo span{color:var(--teal);font-weight:bold}
+.demo strong{font-size:1.05em}
+.demo small{font-size:.86em;display:block}
+.bars{margin:1em 0;padding:1.05em 1.1em;background:var(--sand)}
+.bar{display:grid;grid-template-columns:9em 1fr 3.2em;align-items:center;gap:.6em;font-size:.91em;margin:.55em 0}
+.bar i{display:block;height:1.03em;background:var(--teal)}
+.bar em{text-align:right;font-style:normal;font-weight:bold}
+@media screen and (max-width:640px){
+body{font-size:16px;background:white}main{width:100%}
+section{margin:0;padding:26px 18px 12px}
+header{font-size:.69em;margin-bottom:18px}
+footer{margin-top:18px;font-size:.65em}
+h1{font-size:47px}h2{font-size:34px}
+.lead{font-size:1.23em}
+.stats{grid-template-columns:1fr;gap:14px}
+.stats div{display:grid;grid-template-columns:5.5em 1fr;align-items:center}
+.num{font-size:2em}.two,.democtrl{grid-template-columns:1fr;gap:0}
+label{margin-top:.5em}select{font-size:16px}
+.numeric{min-width:540px}
+table{font-size:.89em}
+th,td{padding:.52em .33em}
+.stack, .stack tbody,.stack tr,.stack td{display:block;width:100%}
+.stack th,.stack thead{display:none}.stack td{border:0;padding:2px 6px}
+.stack tr{border-bottom:1px solid var(--hair);padding:.56em .06em}
+.stack .seq{color:var(--teal)}
+#lab{padding:14px}
+#live>div{grid-template-columns:1.9em 1fr 4.4em}
+.bar{grid-template-columns:7em 1fr 3em;font-size:.8em}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@page{size:A4;margin:0}
+@media print{
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:"Liberation Sans",Arial,sans-serif;font-size:15.5px;line-height:1.415;background:white}
+main{width:100%;margin:0}
+section{margin:0;padding:13mm 16mm 16mm;break-after:page;width:210mm;height:297mm}
+section:last-child{break-after:auto}
+footer{position:absolute;left:16mm;right:16mm;bottom:10mm}
+header{margin-bottom:24px}
+h1,h2,.lead,.num,.formula{font-family:"Liberation Serif",Georgia,serif}
+h1{font-size:73px}h2{font-size:45px}
+h3{margin-top:1em}
+.lead{font-size:1.38em;line-height:1.28}
+nav,.screen,#lab{display:none}
+.scroll{overflow:visible}
+th,td{padding:.52em .46em}
+p{orphans:1;widows:1}
+}
+@media print{
+body{font-size:15px;line-height:1.39}
+#model,#coverage,#engineering,#replay{font-size:14.7px}
+#examples,#validation,#design{font-size:14.5px}
+#examples td,#examples th,#validation td,#validation th{padding-top:.42em;padding-bottom:.42em}
+#design .demo>div{margin-top:.47em;padding-top:.47em}
+#scenario,#apps{font-size:15.5px}
+#validation .note{padding:.75em 1em}
+}
+@media print{
+#model .note,#model .formula{margin:.8em 0;padding:.65em 1em}
+#replay td,#replay th{padding-top:.42em;padding-bottom:.42em}
+#scenario{font-size:15px}
+#examples td,#examples th{padding-top:.395em;padding-bottom:.395em}
+}
+</style></head><body><main><section id="brief"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Decision brief</span></header><div class="body"><h1>What can I still catch?</h1>
+<p class="lead">Ranking the next activity in Black Rock City when travel, timing and the value of arriving late all matter.</p>
+<p><strong>Keep Distance literal.</strong> Add a <strong>What’s next?</strong> view for the question behind many distance searches. Estimate the trip, work out what will still be happening on arrival, and show how much of it a person could catch. Give <strong>Catch the start</strong> equal visibility. A good answer for an open studio can be a terrible one for a guided ride.</p>
+<div class="figure">
+<h4>The first hour after deciding to go</h4>
+<div class="timeline" role="img" aria-label="At four kilometres per hour, walking 500 metres leaves two and a half minutes at the first event. A one-kilometre walk leaves 165 minutes at the second. For an event that starts in 30 minutes 100 metres away, there are 28 and a half minutes before leaving.">
+<div class="legend"><span><i class="move"></i>Travel</span><span><i class="there"></i>Time available there</span><span><i class="wait"></i>Time free before leaving</span></div>
+<div class="edge"><b>500 m · ends in 10 min</b><span>2½ min there</span></div>
+<div class="track"><i class="move" style="width:12.5%"></i><i class="there" style="width:4.16667%"></i></div>
+<div class="edge"><b>1 km · ends in 3 hours</b><span>165 min there</span></div>
+<div class="track"><i class="move" style="width:25%"></i><i class="there" style="width:75%"></i></div>
+<div class="edge"><b>100 m · starts in 30 min</b><span>60 min there</span></div>
+<div class="track"><i class="wait" style="width:47.5%"></i><i class="move" style="width:2.5%"></i><i class="there" style="width:50%"></i></div>
+<div class="edge"><span>Now</span><span>+30 min</span><span>+60 min</span></div>
+</div>
+<figcaption>Illustration at 4 km/h. The last two events continue beyond the chart. The near future event is assumed to last one hour. All three are assumed to allow late entry.</figcaption>
+</div>
+<h3>Why give the start its own control?</h3>
+<p>In my simulation of BMApp’s 2026 guide, the proposed convenience ranking usually found something nearby with time left. It rarely found something a person could experience from the beginning.</p>
+<div class="stats">
+<div><span class="num">2,688</span>combinations of four origins and 672 times</div>
+<div><span class="num">2.34%</span>of top-ten positions reachable by the start</div>
+<div><span class="num">319</span>queries with even one such option in the top ten</div>
+</div>
+<p><strong>Design implication.</strong> Let people say when the beginning matters. Give them a way to discover a less convenient option without disturbing the list. Neither schedule data nor distance can tell BMApp whether a particular experience is worth the trip.</p>
+<p class="small">Research synthesis and original simulation · 30 December 2026. Examples use invented events. The schedule replay uses the public 2026 snapshot. No participant locations or behavior were collected.</p>
+<nav><a href="#research">Research</a><a href="#model">Formula</a><a href="#examples">Examples</a><a href="#scenario">Try it</a><a href="#replay">Replay</a><a href="#design">Design</a><a href="#engineering">Engineering</a></nav>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>01 &nbsp; / &nbsp; 12</b></footer></section><section id="research"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Research foundations</span></header><div class="body"><h2>The established problem</h2>
+<p class="lead">Look for <em>person-based space–time accessibility</em> in geography and <em>distributed event recommendation</em> in computer science. The first explains feasibility. The second asks what a visitor will choose.</p>
+<h3>Time geography and transport planning</h3>
+<p><a href="https://doi.org/10.1111/j.1435-5597.1970.tb01464.x">Hägerstrand (1970)</a> established the time-geographic approach. A person can only occupy places reachable from earlier commitments. If they must meet someone later, onward travel also limits where they can go. The feasible region between anchors is a <em>space–time prism</em>. With only a departure point and time, BMApp needs its forward reach plus each session’s opening interval.</p>
+<p><a href="https://doi.org/10.1016/j.jtrangeo.2003.10.005">Geurs &amp; van Wee (2004)</a> distinguish measures focused on infrastructure, places, people and benefits. Counting opportunities within a travel budget is easy to explain but discontinuous. Gravity or potential measures instead discount an opportunity’s contribution with travel cost. An isochrone shows equal travel time. It cannot alone tell you whether the party is over.</p>
+<h3>The closest mathematical precedent</h3>
+<p><a href="https://doi.org/10.1111/j.1538-4632.1999.tb00408.x">Miller (1999)</a> connects accessibility with benefits. In the Burns–Miller formulation presented by <a href="https://backoffice.biblio.ugent.be/download/4346873/4365529#page=6">Neutens &amp; Schwanen (2010), equations 9–10</a>, a single feasible opportunity contributes a term equivalent to</p>
+<div class="formula">attractiveness × feasible duration × exp(−λ × mean travel time)</div>
+<p>Their model accounts for opening hours, feasible stays and both legs of a trip. It sums terms or takes their maximum to evaluate access. For BMApp, keep the terms separate, use only the trip the user has specified, and test whether remaining duration should stop adding value. Those are design adaptations.</p>
+<h3>Three neighboring problems</h3>
+<p><strong>Search.</strong> <a href="https://doi.org/10.1016/j.ins.2018.04.057">Top-k spatiotemporal keyword queries</a> combine place, time and text. A posting has a timestamp. An activity has an interval and sometimes a door time. Comparing a query time with a start timestamp loses that distinction.</p>
+<p><strong>Event recommendation.</strong> <a href="https://doi.org/10.1016/j.procs.2017.05.154">Nurbakova et al. (2017)</a> combined preferences with scheduling for concurrent activities using a cruise program. Participation histories reflect competing options and constraints, so a skipped activity is weak evidence of dislike.</p>
+<p><strong>Itineraries.</strong> <a href="https://doi.org/10.1016/j.orp.2022.100228">Tourist trip design and orienteering with time windows</a> optimize multiple visits under a budget. <a href="https://tidel.mie.utoronto.ca/pubs/concert_sat2017.pdf">Cohen, Huang &amp; Beck (2017)</a> tested constraint programming and MaxSAT on festival schedules. Choosing one next stop avoids that combinatorial search.</p>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>02 &nbsp; / &nbsp; 12</b></footer></section><section id="behavior"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Behavioral evidence</span></header><div class="body"><h2>What people actually choose</h2>
+<p class="lead">Travel convenience helps people carry out a plan. The most convenient plan can still leave them cold.</p>
+<h3>Direct evidence from distributed events</h3>
+<p><a href="https://epub.uni-regensburg.de/25824/1/iiix2012.pdf">Schaller, Harvey &amp; Elsweiler (2012)</a> interviewed 47 visitors at two German events and examined use of visitor tools. Interests, travel, queues and scheduling constraints all mattered. Search often served known-item lookup. Visitors used tour and genre browsing for discovery. A dedicated recommender attracted little use in that interface.</p>
+<p>In a <a href="https://doi.org/10.1145/2484028.2484119">randomized visitor-planning study (2013)</a>, the strongest emphasis on compact travel between events reduced the fraction of highlighted events selected from <strong>35.6% to 32.1%</strong> relative to the baseline. Moderate weighting raised the fraction of selected events appearing in at least one generated route from <strong>57.1% to 60.7%</strong>. These are different outcomes with different denominators. Neither establishes actual attendance or satisfaction.</p>
+<p><a href="https://doi.org/10.1145/2166966.2167011">Forsblom et al. (2012)</a> tested Sounds of Helsinki at Helsinki Festival. Among 15 participants receiving 241 recommendations, distance weighting reduced median distance from 2.9 to 2.0 km. Ratings showed no statistically significant improvement. The <a href="https://shop.aalto.fi/media/attachments/db600/%C3%85man.pdf#page=124">field study</a> excluded ongoing events, included some sold-out ones and was small. It does not show that distance never matters.</p>
+<h3>Evidence that transfers with caution</h3>
+<table class="stack"><thead><tr><th style="width:24%">Question</th><th>Finding and its limits</th></tr></thead><tbody>
+<tr><td>Is travel wasted?</td><td><a href="https://doi.org/10.1016/j.jtrangeo.2020.102679">Le et al. (2020)</a> studied 4,397 trips by 186 participants. Desired travel times were longer for leisure, active travel and trips with companions. This association supports leaving room for the journey itself to be enjoyable.</td></tr>
+<tr><td>What is waiting worth?</td><td><a href="https://doi.org/10.1016/j.tra.2026.104925">Wardman et al. (2026)</a> synthesized 606 studies. Time valuations varied by context and method. <a href="https://doi.org/10.1016/j.tra.2016.04.012">Fan et al. (2016)</a> linked perceived transit waits to stop amenities. Free time before leaving camp is unlike compulsory waiting in a queue.</td></tr>
+<tr><td>Does sooner win?</td><td><a href="https://doi.org/10.1016/j.jcps.2015.06.013">Kumar &amp; Gilovich (2016)</a> found people willing to wait for a better experience in purchase experiments. This weakens a universal preference for immediacy. It supplies no festival discount rate.</td></tr>
+<tr><td>How much time is enough?</td><td><a href="https://doi.org/10.1080/21680566.2024.2436933">McCarthy et al. (2025)</a> estimated different duration effects by activity in Swedish diaries. Staying another hour and having the option to stay another hour are different decisions.</td></tr>
+<tr><td>How much risk?</td><td><a href="https://s3.wp.wsu.edu/uploads/sites/308/2015/04/Econometrica.pdf">Small, Winston &amp; Yan (2005)</a> found substantial variation in motorists’ valuations of speed and reliability. A missed departure has consequences unlike missing the first few minutes of open dancing.</td></tr>
+</tbody></table>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>03 &nbsp; / &nbsp; 12</b></footer></section><section id="apps"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Existing applications</span></header><div class="body"><h2>How other tools handle it</h2>
+<p class="lead">There is a particularly useful comparison on the playa itself. iBurn publishes its ordering rules and the arithmetic behind its travel estimates.</p>
+<h3>iBurn for iOS</h3>
+<p>In the <a href="https://github.com/iBurnApp/iBurn-iOS/blob/cb643015904ea8825e9b6817d55d6466c9698a2f/iBurn/ListView/NearbyItem.swift#L11-L71">Nearby source snapshot</a>, a candidate can start up to 30 minutes ahead and must end more than a minute after the reference time. Future starts come first in ascending order. Ongoing events follow, most recently started first. This prevents an all-day listing from winning solely because it began at midnight. A consequence is that a session can fall below every upcoming item the instant it starts.</p>
+<p>The <a href="https://github.com/iBurnApp/iBurn-iOS/blob/cb643015904ea8825e9b6817d55d6466c9698a2f/iBurn/TravelTimeFormatter.swift#L16-L50">travel formatter</a> uses 120 seconds of overhead plus 1.4 seconds per metre walking or about 0.432 cycling. At 500 m that yields <strong>13 min 40 s on foot</strong> and <strong>5 min 36 s by bike</strong>. The event ending in ten minutes could easily be a miss. These are engineering constants in a specific commit. They are neither field measurements nor a claim about every released version.</p>
+<h3>Patterns worth borrowing</h3>
+<table class="stack"><thead><tr><th style="width:24%">Implementation</th><th>Observed approach</th><th style="width:31%">Implication for BMApp</th></tr></thead><tbody>
+<tr><td><a href="https://dust.events/blog/dust-bm2026/">Dust · 2026</a></td><td>Offers Now and Near Me options, day and type browsing, and map views.</td><td>Keep direct controls for familiar questions.</td></tr>
+<tr><td><a href="https://touringplans.com/blog/step-by-step-guide-make-and-use-a-touring-plan-on-the-web-including-lightning-lane/">TouringPlans</a></td><td>Separates walking speed from willingness to walk versus wait. Users can evaluate their own order.</td><td>A fast cyclist might still prefer a short trip.</td></tr>
+<tr><td><a href="https://opentripplanner.readthedocs.io/en/latest/RouteRequest/">OpenTripPlanner</a></td><td>Considers time, transfers and generalized cost, then filters or groups alternatives. See also <a href="https://www.microsoft.com/en-us/research/publication/round-based-public-transit-routing/">RAPTOR</a>.</td><td>Show meaningful alternatives. Two activities are less interchangeable than routes to one destination.</td></tr>
+<tr><td><a href="https://doi.org/10.1145/1357054.1357237">Magitti · CHI 2008</a></td><td>Some field-test users expected nearest first and found hidden contextual filtering confusing.</td><td>Name a mixed ranking clearly. Preserve a literal distance order.</td></tr>
+</tbody></table>
+<div class="note warm"><h4 class="hot">Three listings that break shortcuts</h4>
+<p>A <a href="https://playaevents.burningman.org/2026/playa_event/57899/">2026 workshop</a> welcomes drop-ins. A <a href="https://playaevents.burningman.org/playa_event/29079/">2018 Music/Party listing</a> describes a departing tour vehicle. <a href="https://playaevents.burningman.org/playa_event/54719/">Daily Workshops in 2025</a> grouped distinct workshops under one listing. Category cannot establish a last entry time. A shared ID cannot promise an identical repeat.</p></div>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>04 &nbsp; / &nbsp; 12</b></footer></section><section id="model"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Proposed model</span></header><div class="body"><h2>Rank the visit that remains</h2>
+<p class="lead">The useful unit is one scheduled occurrence, evaluated from a specific place at a specific time.</p>
+<p>Let <em>t</em> be the earliest departure time, either now or the selected future instant. Measure start <em>s</em> and end <em>e</em> in minutes from <em>t</em>. A slot spans [s, e) and lasts <em>L = e − s</em>. Estimate <em>T</em> from distance divided by speed, plus any setup time.</p>
+<table class="stack"><thead><tr><th style="width:31%">Quantity</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>J = max(T, s)</td><td>Earliest possible participation. Travel can happen before the start. Adding an entire 30-minute lead to a 10-minute trip would double-count those ten minutes.</td></tr>
+<tr><td>W = J − T</td><td>Free time before departure if aiming for the earliest possible participation, without a buffer.</td></tr>
+<tr><td>R = max(0, e − J)</td><td>Time available there. At exactly the end, zero remains. A verified last-entry time earlier than arrival overrides this calculation.</td></tr>
+<tr><td>C = T + ½ W</td><td>Generalized cost, equal here to the average of T and J. A minute of travel costs twice as much as a free minute.</td></tr>
+</tbody></table>
+<h3>A simple score to test</h3>
+<div class="formula">F = min(1, R / min(20, L)) &nbsp;&nbsp; &nbsp; Q = F × 2<sup>−C / 20</sup></div>
+<p><strong>Higher Q ranks first.</strong> F gives full credit for a complete five-minute performance or at least twenty available minutes of a longer event. A week-long lounge gains no further advantage. With equal F, another twenty travel minutes or forty free minutes halves the score. No positive duration or distance cutoff is needed.</p>
+<p>Equivalently, minimize <strong>C − 20 log₂ F</strong> for F &gt; 0. Losing half the target stay adds twenty cost minutes. This form is numerically stable for a week-long guide. Q is a ranking score, not a probability.</p>
+<div class="note"><h4>What this assumes</h4>
+<p>The 20-minute target, 20-minute half-life and ½ weight are independent, uncalibrated choices. The model assumes a later arrival can still have value. It cannot tell whether the opening ritual is the entire point. Give known entry deadlines priority, mark an unknown policy honestly and offer a way to require the start.</p></div>
+<p class="small">To protect an explicit meeting at time b, use min(e, b − onward trip) in R. Keep L at its original value. A saved favorite alone does not establish a commitment.</p>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>05 &nbsp; / &nbsp; 12</b></footer></section><section id="examples"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Worked comparisons</span></header><div class="body"><h2>Seven choices, eight orderings</h2>
+<p class="lead">Assume equal interest, flexible entry and 4 km/h straight-line walking with no setup delay. I supplied the missing times, matching A and B to isolate distance.</p>
+<div class="scroll"><table class="numeric"><thead><tr><th>Event</th><th>Metres</th><th>Start</th><th>End</th><th>Travel T</th><th>Free W</th><th>Join J</th><th>Left R</th><th>Score Q</th></tr></thead><tbody>
+<tr><td>A</td><td>100</td><td>−10</td><td>60</td><td>1.5</td><td>0</td><td>1.5</td><td>58.5</td><td>0.949</td></tr>
+<tr><td>B</td><td>3,000</td><td>−10</td><td>60</td><td>45</td><td>0</td><td>45</td><td>15</td><td>0.158</td></tr>
+<tr><td>C</td><td>100</td><td>30</td><td>90</td><td>1.5</td><td>28.5</td><td>30</td><td>60</td><td>0.579</td></tr>
+<tr><td>D</td><td>3,000</td><td>60</td><td>120</td><td>45</td><td>15</td><td>60</td><td>60</td><td>0.162</td></tr>
+<tr><td>E</td><td>0</td><td>5,760</td><td>5,820</td><td>0</td><td>5,760</td><td>5,760</td><td>60</td><td>≈0</td></tr>
+<tr><td>F</td><td>500</td><td>−20</td><td>10</td><td>7.5</td><td>0</td><td>7.5</td><td>2.5</td><td>0.096</td></tr>
+<tr><td>G</td><td>1,000</td><td>−60</td><td>180</td><td>15</td><td>0</td><td>15</td><td>165</td><td>0.595</td></tr>
+</tbody></table></div>
+<p class="small">Minutes from departure. E starts four days later, with Q = 2<sup>−144</sup>. Break ties by distance, earlier start, then ID. Round only for display.</p>
+<table class="stack dense"><thead><tr><th style="width:27%">First to last</th><th style="width:27%">Order</th><th>What the ordering buys or misses</th></tr></thead><tbody>
+<tr><td>Distance ↑</td><td class="seq">E A C F G B D</td><td>Predictable. Puts a four-day delay first.</td></tr>
+<tr><td>Start time ↑</td><td class="seq">G F A B C D E</td><td>Good for calendars. Early starts can be stale.</td></tr>
+<tr><td>Earliest join J ↑</td><td class="seq">A F G C B D E</td><td>Fast participation. Just 2½ minutes at F.</td></tr>
+<tr><td>Generalized cost C ↑</td><td class="seq">A F G C B D E</td><td>Distinguishes effort from delay. Same result here as J, different on a bike.</td></tr>
+<tr><td>R × 2<sup>−T/20</sup> ↓</td><td class="seq">G E C A D B F</td><td>One-way accessibility benefit. No cost for days of delay.</td></tr>
+<tr><td>R × 2<sup>−C/20</sup> ↓</td><td class="seq">G A C D B F E</td><td>Charges for delay. Every extra minute available adds value.</td></tr>
+<tr class="hilite"><td>Proposed Q ↓</td><td class="seq">A G C D B F E</td><td>Rewards enough time there. D barely beats B despite the later start.</td></tr>
+<tr><td>Catch the start</td><td class="seq">C D E</td><td>Use T ≤ s, then C. A, B, F and G have already begun. Keep them in the wider view.</td></tr>
+</tbody></table>
+<p><strong>Why D edges out B.</strong> Both trips take 45 minutes. D adds 7½ cost minutes for its 15 free minutes. B has only 15 of the target 20 minutes left, a penalty of 8.30. A slight change in taste reverses them.</p>
+<p class="small">A <a href="https://www-db.in.tum.de/research/publications/conferences/skyline.pdf">Pareto skyline</a> minimizes T and J and maximizes R. The first layer is {A, C, E, G}. B, D and F are dominated. E survives because nothing is closer. This provides a choice set, not a total order. A logistics comparison alone should never suppress a unique activity.</p>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>06 &nbsp; / &nbsp; 12</b></footer></section><section id="scenario"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Sensitivity and uncertainty</span></header><div class="body"><h2>When the answer flips</h2>
+<p class="lead">Travel assumptions can change whether there is a visit at all. The choice of start time can change what counts as a good visit.</p>
+<div id="lab">
+<h4>Try the seven events</h4>
+<div class="democtrl">
+<label>Travel estimate<select id="pace"><option value="walk">Walk · 4 km/h</option><option value="bike">Bike · 7.5 km/h</option><option value="slow">Slower walk · 1.35 × trip + 3 min</option><option value="iWalk">iBurn · walk estimate</option><option value="iBike">iBurn · bike estimate</option></select></label>
+<label>Earliest departure<select id="departure"><option value="0">Now</option><option value="10">In 10 minutes</option><option value="15">In 15 minutes</option><option value="30">In 30 minutes</option><option value="60">In 1 hour</option><option value="5760">In 4 days</option></select></label>
+<label>Order by<select id="sort"><option value="q">What’s next?</option><option value="start">Catch the start</option><option value="distance">Distance</option><option value="time">Start time</option><option value="join">Earliest participation</option><option value="cost">Generalized cost</option><option value="linear">Travel and uncapped time left</option><option value="both">Delay and uncapped time left</option></select></label>
+<label>Free time weight <output id="weightOut">0.50</output><input id="weight" type="range" min="0" max="1" value=".50" step=".05"></label>
+<label>Target stay <output id="targetOut">20 min</output><input id="target" type="range" min="5" max="60" value="20" step="5"></label>
+<label>Travel half-life <output id="halfOut">20 min</output><input id="half" type="range" min="5" max="60" value="20" step="5"></label>
+</div>
+<p class="small">Only applicable controls affect each order. Free time weight adjusts the cost of delay. The target caps credit for time left. The half-life changes how fast scores fall with cost.</p>
+<div id="live" aria-live="polite"></div><button id="reset">Restore walking example</button>
+<noscript>Enable JavaScript for the adjustable example. All examples below remain available without it.</noscript>
+</div>
+<table class="stack"><thead><tr><th>Situation</th><th>Proposed order</th><th>What changed</th></tr></thead><tbody>
+<tr><td>Walk at 4 km/h</td><td class="seq">A G C D B F E</td><td>F is fragile. Just 2½ minutes remain.</td></tr>
+<tr><td>Bike at 7.5 km/h</td><td class="seq">A G C B F D E</td><td>B now has 36 minutes left. F has six. A 3 km ride takes 24 minutes.</td></tr>
+<tr><td>Walk with delay</td><td class="seq">A C G D E</td><td>Use 3 + 1.35 T instead of T. B and F end before arrival. D is still underway, but its start is missed.</td></tr>
+<tr><td>Walk, leave in 30 min</td><td class="seq">A C G D E</td><td>A and C tie on Q, then earlier A wins. F has ended. B ends before arrival. D is still available for 45 minutes.</td></tr>
+<tr><td>Walk, leave in 4 days</td><td class="seq">E</td><td>E moves from last to first. The other six have ended.</td></tr>
+</tbody></table>
+<p><strong>A near tie with a human explanation.</strong> G requires 15 minutes of walking. C needs 1½ minutes of walking and 28½ minutes free. Value a free minute at less than 47.4% of a walking minute and C moves ahead of G.</p>
+<h3>Show fragility without inventing precision</h3>
+<p>For a person who has to catch the beginning, slack is <strong>s − T</strong>. For someone hoping to spend at least <em>m</em> minutes there, it is <strong>e − T − m</strong>, provided the session lasts at least <em>m</em>. Use negative slack to explain what will be missed. Do not equate this with the event being over.</p>
+<p>The 3-minute delay and 35% increase are a stress test. I would label a result <strong>tight</strong> when the regular and slower estimates disagree about reaching the relevant boundary. A departure time without spare minutes is tight even if both times display as 2:00. Avoid a precise promise based on a straight line.</p>
+<h3>If travel evidence improves</h3>
+<p><a href="https://doi.org/10.1080/00045608.2013.834236">Chen et al. (2013)</a> extend space–time prisms to uncertain travel. For random trip time X, a drop-in of length m is possible with probability P(X ≤ e − m) if L ≥ m. For a required start use P(X ≤ s). With a separate last entry a, use the earlier of a and e − m.</p>
+<div class="note"><p><strong>A stronger model</strong> averages utility across trip scenarios, including zero benefit for a missed entry, the cost of a fruitless trip, and the user’s actual interest. Compute E[utility(X)] over scenarios. Scoring only the average travel time can miss a cliff at the door. Until BMApp has calibrated data, stick to approximate minutes and explicit warnings.</p></div>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>07 &nbsp; / &nbsp; 12</b></footer></section><section id="replay"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Schedule experiment</span></header><div class="body"><h2>Replay of the 2026 guide</h2>
+<p class="lead">Raw duration overwhelmed nearly every other signal. Even with delay included, 99.68% of the uncapped model’s top-ten positions came from sessions lasting at least four hours.</p>
+<p><strong>Original analysis.</strong> I used the <a href="https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026/APIData/APIData.bundle">iBurn data pinned by BMApp</a> and the guide’s <a href="https://github.com/rendall/bmapp2/blob/1de5ffbeeeb7c3bf3466b75fcd43a7e8606fba45/scripts/cities.ts">camp projection</a> and <a href="https://github.com/rendall/bmapp2/blob/1de5ffbeeeb7c3bf3466b75fcd43a7e8606fba45/src/lib/geometry.ts">art geometry</a>. Of 3,412 listings, 3,258 have points and 3,257 also have a valid time. Removing two reversed intervals leaves 6,563 sessions, 6,314 mapped. In the full guide, 989 listings recur, 163 sessions last under 20 minutes and 1,837 last at least four hours.</p>
+<p><strong>Sampling.</strong> Four pins at the Golden Spike, 3:00 &amp; B, 9:00 &amp; B and 6:00 &amp; F. Every 15 minutes from 18:00 Pacific on August 30 through 17:45 on September 6. Assume 4 km/h walking, flexible entry and equal interest. Score all mapped occurrences with time left on arrival, keep each listing’s best occurrence, and take ten per query. The active-only baseline instead uses the nearest listings underway at departure, even if they end during travel.</p>
+<div class="scroll"><table class="numeric dense"><thead><tr><th>Rule</th><th>Distinct<br>listings</th><th>Start<br>reachable</th><th>Short<br>remainder</th><th>4 h or<br>longer</th><th>At least<br>1 km</th><th>Miss end<br>if slower</th></tr></thead><tbody>
+<tr><td>Active, nearest</td><td>983</td><td>0.00%</td><td>8.60%</td><td>70.61%</td><td>3.65%</td><td>2.24%</td></tr>
+<tr><td>Earliest join</td><td>985</td><td>0.57%</td><td>8.26%</td><td>70.38%</td><td>3.30%</td><td>1.91%</td></tr>
+<tr><td>Cost C</td><td>977</td><td>1.92%</td><td>8.07%</td><td>69.80%</td><td>3.04%</td><td>1.74%</td></tr>
+<tr><td>Linear, travel only</td><td>94</td><td>93.82%</td><td>0.00%</td><td>99.92%</td><td>4.64%</td><td>0.00%</td></tr>
+<tr><td>Linear, with delay</td><td>274</td><td>11.05%</td><td>0.00%</td><td>99.68%</td><td>24.71%</td><td>0.00%</td></tr>
+<tr class="hilite"><td>What’s next? Q</td><td>1,025</td><td>2.34%</td><td>0.39%</td><td>72.84%</td><td>3.40%</td><td>0.00%</td></tr>
+<tr><td>Catch the start</td><td>2,240</td><td>100%</td><td>0.00%</td><td>32.11%</td><td>29.06%</td><td>0.00%</td></tr>
+<tr><td>With extra margin</td><td>2,239</td><td>100%</td><td>0.00%</td><td>32.52%</td><td>28.36%</td><td>0.00%</td></tr>
+</tbody></table></div>
+<p class="small"><strong>Denominators.</strong> Percentages count 26,880 positions per method including repeats, except active-nearest with 26,848. Short remainder means R &lt; min(20, L). For the same session, a slower miss means 3 + 1.35 T ≥ e. The last row requires 3 + 1.35 T ≤ s, then sorts by nominal C. Its start result follows from the rule.</p>
+<h3>What the comparison can establish</h3>
+<p>Against C alone, Q cut short remainders from 2,169 positions to 105, while changing the top result in 205 of 2,688 queries. This measures a property deliberately built into Q. Long listings also get more chances to appear. Even before sorting, 62.25% of mapped active session appearances in this time grid lasted at least four hours.</p>
+<p class="small">Four pins and equal weighting of night and day do not represent actual traffic. The model cannot observe cancellations, queues, dust, social detours, interest or late-entry policies. A zero in the slower test is specific to this sample.</p>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>08 &nbsp; / &nbsp; 12</b></footer></section><section id="coverage"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Discovery and coverage</span></header><div class="body"><h2>The case for a second view</h2>
+<p class="lead">The more interesting result is what a useful convenience sort leaves out. One simple change in the question exposes more of the guide than tuning the weights.</p>
+<div class="bars">
+<h4>Distinct listings appearing at least once</h4>
+<div class="bar"><span>Cost only</span><i style="width:29.997%"></i><em>977</em></div>
+<div class="bar"><span>What’s next?</span><i style="width:31.47%"></i><em>1,025</em></div>
+<div class="bar"><span>Plus one draw</span><i style="width:49.09%"></i><em>1,599</em></div>
+<div class="bar"><span>Plus start view</span><i style="width:69.82%;background:var(--hot)"></i><em>2,274</em></div>
+<figcaption>Scale ends at 3,257 mapped listings with a valid time. The last two bars each extend the same What’s next? top ten. One adds one draw per query. The other adds ten start options with extra margin. They have different display budgets.</figcaption>
+</div>
+<h3>Catch the start</h3>
+<p>Only 628 of 26,880 positions in Q allowed arrival by the start. In 2,369 of 2,688 queries, all ten results would already be underway on arrival. The extra-margin start list included <strong>505</strong> positions for sessions shorter than 20 minutes, versus <strong>17</strong> in Q. It also exposed longer trips. About a third of its results began more than an hour later, so label the control <strong>Catch the start</strong> and show the actual time.</p>
+<p>The ordinary start list admits T ≤ s. Under the slower scenario, 13.16% of its positions would miss the start. Put those in a visible <strong>Tight timing</strong> group when using a margin. Keep them available to people who know they move faster. The slower estimate is a sensitivity test, not a measured confidence bound.</p>
+<h3>Surprise me</h3>
+<p>In one fixed-seed replay I drew one additional listing per query, excluding those already in the first ten. Each remaining eligible listing’s selection probability was Q divided by the sum of remaining Q values. Across 2,688 draws, 61.16% were at least a kilometre away and 1.08% missed the end in the slower scenario. Many individually unlikely options accumulate a lot of probability together.</p>
+<p>Make the draw voluntary, honor active filters and disclose the trip before a person commits. Keep it stable until the next tap. Exposure alone cannot measure delight. As <a href="https://web-ainf.aau.at/pub/jannach/files/Conference_RecSys2010.pdf">Ge, Delgado-Battenfeld &amp; Jannach (2010)</a> emphasize, coverage and serendipity require different evaluation.</p>
+<div class="note"><h4>How stable is the finding?</h4><p>Shifting the entire grid by +5 or +10 minutes changed the share reachable by the start to 2.55% or 3.63%. At the original grid, changing the free-time weight to ¼ or ¾ yielded 4.45% or 1.36%. Changing the half-life to 10 or 40 minutes retained over 99% of top-ten IDs within each query on average. None of these settings solves the missing-beginnings problem.</p></div>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>09 &nbsp; / &nbsp; 12</b></footer></section><section id="design"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Interface proposal</span></header><div class="body"><h2>A decision in a few seconds</h2>
+<p class="lead">Use one short list with a visible way to change the question. Let the map answer direction and curiosity. Keep numbers on the screen that people can act on.</p>
+<div class="demo">
+<h4>Illustrative Explore rows · invented names</h4>
+<p><strong>From my pin &nbsp;·&nbsp; Now &nbsp;·&nbsp; Walk</strong></p>
+<p><span>What’s next?</span> &nbsp; &nbsp; Catch the start &nbsp; &nbsp; Distance &nbsp; &nbsp; Schedule</p>
+<div><strong>A &nbsp; Tea and tiny stories</strong><small>100 m &nbsp;·&nbsp; ~2 min walk &nbsp;·&nbsp; ~1 hour left on arrival</small></div>
+<div><strong>G &nbsp; The repair café</strong><small>1 km &nbsp;·&nbsp; ~15 min walk &nbsp;·&nbsp; ~2 h 45 min left on arrival</small></div>
+<div><strong>C &nbsp; Print your own postcard</strong><small>100 m &nbsp;·&nbsp; ~2 min walk &nbsp;·&nbsp; Starts in 30 min</small></div>
+<div><strong>F &nbsp; The final toast</strong><small>500 m &nbsp;·&nbsp; ~8 min walk &nbsp;·&nbsp; <b class="hot">Tight · only ~2–3 min left on arrival</b></small></div>
+</div>
+<p class="small">Selected rows from the example. Keep the venue address, names and save action. Only call something a drop-in when the listing establishes that. Display estimates at useful precision and use text as well as color for warnings.</p>
+<h3>What I would put in BMApp</h3>
+<ol class="steps">
+<li><strong>Start where the person already is.</strong> In Events, offer What’s next? when a pin exists. If it is missing, keep the schedule useful and offer “Mark a spot on the map.” Start with Walk, offer Bike in one tap, and show the pin so yesterday’s location is easy to correct.</li>
+<li><strong>Make time unambiguous.</strong> Label a future search “Leaving from this pin · Wed 3:00 pm.” Keep an existing “happening at 3” filter literal. Entering a forward search should visibly change that selection to “from 3.” Someone wishing to be there by 3 needs a separate arrive-by calculation.</li>
+<li><strong>Make alternatives cheap to reach.</strong> One tap switches to Catch the start. Keep Distance, Schedule, map and a voluntary Surprise me available. Preserve the search, category, day and previous scroll position. Never quietly discard a direct title match.</li>
+<li><strong>Use the map for exploration.</strong> Link selected rows to pins. Show the area in the chosen direction and let a pan change the origin only on explicit request. An optional travel-time ring is approximate. A travel-versus-duration plot is harder to read on the playa.</li>
+</ol>
+<p><strong>Urgency belongs on the row.</strong> A final listed session can deserve a “Last listed time” cue. Giving every near-ending event a ranking bonus would reward the smallest chances of participation.</p>
+<p class="small"><strong>Timing display.</strong> For an upcoming session with enough slack, show “Starts in 30 min.” When the start is close, prefer “Leave soon · ~5 min spare.” For an underway event, emphasize time left on arrival. For a missed start, distinguish “Already started” from “Likely over by arrival.”</p>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>10 &nbsp; / &nbsp; 12</b></footer></section><section id="engineering"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Implementation</span></header><div class="body"><h2>An offline implementation</h2>
+<p class="lead">A scan of the existing guide is enough. The valuable engineering work is making the times, positions and exceptions trustworthy.</p>
+<p>BMApp’s <a href="https://github.com/rendall/bmapp2/blob/1de5ffbeeeb7c3bf3466b75fcd43a7e8606fba45/README.md">guide</a> already describes a manually placed, persistent dot, straight-line distances and no GPS requirement. Its <a href="https://github.com/rendall/bmapp2/blob/1de5ffbeeeb7c3bf3466b75fcd43a7e8606fba45/src/lib/catalog.ts">catalog</a> has point, venue and slot information. Its <a href="https://github.com/rendall/bmapp2/blob/1de5ffbeeeb7c3bf3466b75fcd43a7e8606fba45/src/lib/time.ts">time display</a> separates the guide clock from selected-time behavior. Use a pure function of the selected pin, departure, mode and query. Keep it on the device.</p>
+<pre>for each matching event
+    compute travel once for its point, or note missing location
+    for each valid session matching explicit filters
+        calculate relative start and end, then J, W, R and Q
+        check verified entry constraints and slower estimate
+        retain best session per view and event ID
+order by view key, distance, start, stable ID
+render just the visible rows and preserve all other session times</pre>
+<h3>Data rules that matter</h3>
+<p><strong>Time.</strong> Use instants for arithmetic and America/Los_Angeles for display. Respect cross-midnight slots and half-open intervals [start, end). A selected future time stays fixed. Keep “ended now” separate from “would have ended by then.” Preserve invalid-time warnings from the <a href="https://github.com/rendall/bmapp2/blob/1de5ffbeeeb7c3bf3466b75fcd43a7e8606fba45/scripts/normalize.ts">importer</a>.</p>
+<p><strong>Entry and repeats.</strong> For a known required start or cutoff, rank late arrivals separately. Unknown entry remains eligible with “Already started.” Offer “Other times listed” on grouped rows and preserve saved individual sessions. A nearly over repeat should be able to lose to its later occurrence. Do not silently substitute dates in Saved.</p>
+<p><strong>Unknowns.</strong> Keep a visible “Location unclear” group with a count and address text, sorted by schedule. Never treat missing coordinates as zero distance. Keep ended, likely missed and unknown-time states separate and searchable.</p>
+<h3>Work per refresh</h3>
+<table class="stack dense"><thead><tr><th style="width:30%">Operation</th><th>Cost and practical choice</th></tr></thead><tbody>
+<tr><td>Compute and order</td><td>For S sessions and N events, O(S + N log N) time and O(N) space with full sorting. A heap for k rows gives O(S + N log k) time and O(k) extra space if slots are already grouped by event.</td></tr>
+<tr><td>Alternatives</td><td>A draw is O(N). A few travel scenarios cost O(S) each. A naïve skyline is O(N²). No special spatial index is needed for the score at this scale.</td></tr>
+<tr><td>Routes, if warranted</td><td>One Dijkstra search per origin and mode costs O((V + E) log V) on a graph with V vertices and E edges, using a binary heap. Cache it. Avoid running one search per listing.</td></tr>
+</tbody></table>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>11 &nbsp; / &nbsp; 12</b></footer></section><section id="validation"><header><span>BMApp &nbsp; / &nbsp; Black Rock City</span><span>Validation plan</span></header><div class="body"><h2>What would change the design?</h2>
+<p class="lead">Before tuning a single coefficient, find out whether the person arrived in time and whether the trip felt worthwhile.</p>
+<h3>Ship in stages</h3>
+<p><strong>First, improve the row.</strong> Show approximate trip time, time left on arrival, and an honest start warning in existing results. This delivers value even if people prefer manual ordering. Add the two event views next. Keep voluntary discovery as a separate experiment. Defer route optimization and learned personalization.</p>
+<p><strong>Protect attention.</strong> Recompute on a pin, mode, time or filter change. In live use, update visible labels about once a minute and when resuming the app. Avoid silently moving a row under a finger. Keep the current position and offer a refresh when the order changes. Do not advance a selected future time.</p>
+<h3>Experiments in priority order</h3>
+<table class="stack"><thead><tr><th style="width:24%">Uncertainty</th><th>Test and decision</th></tr></thead><tbody>
+<tr><td>Can we trust T?</td><td>Time volunteer walks and rides across short hops, radial streets, cross-city trips and open playa. Include groups, mobility differences and bike setup. Compare median and upper-tail error, missed starts and false warnings. If errors depend on the <a href="https://history.burningman.org/brc-history/event-archives/2026-event-archive/2026-black-rock-city-plan/">street layout</a>, test a small route graph before adjusting preferences.</td></tr>
+<tr><td>Which intent?</td><td>Counterbalance Distance with labels, Q alone and Q with Catch the start. Give groups both an open-ended task and a start-sensitive one. Measure time to an acceptable choice, misunderstandings of “leaving at,” and failure to find a known listing. Keep the simpler interface if the extra control costs more than it saves.</td></tr>
+<tr><td>Are the weights right?</td><td>Show pairs with the same activity but different trip, free time and remaining visit. Vary order. Test 10, 20 and 40 minutes separately for the stay target and the half-life. Include short complete performances, partial workshops and ongoing socials. Check whether a model fitted on some groups predicts choices of other groups.</td></tr>
+<tr><td>Was it worthwhile?</td><td>For consenting participants, ask whether they went, could join, felt it was worth the trip and discovered something unexpected. Separate a welcome detour from a missed event. Compare coverage of unique, short, distant and unmapped listings with ordinary browsing. Count people or groups as the unit of evidence.</td></tr>
+</tbody></table>
+<p class="small"><strong>Offline checks.</strong> Test a warmed and cold guide in airplane mode, low light and glare on ordinary phones. Measure interaction latency, scroll stability and battery cost. Keep research opt-in and separate from the app. No location trail is needed.</p>
+<div class="note"><h4>Reproduce the schedule experiment</h4>
+<p class="small">Run <code>node BMApp-replay.mjs</code> for the seven examples. Add the <a href="https://github.com/iBurnApp/iBurn-Data/tree/e95f254d6813e5fd2413cbfa99e2f586aa433f85/data/2026/APIData/APIData.bundle">2026 bundle</a> directory or BMApp’s 2026 raw cache as the first argument for the replay. A second argument of 5 or 10 shifts the grid in minutes. Node 22+ is sufficient. The script works locally without network requests or third-party packages.</p></div>
+</div><footer><span>Space–time accessibility &nbsp; / &nbsp; 30 Dec 2026</span><b>12 &nbsp; / &nbsp; 12</b></footer></section></main><script>const entries=[
+  ['A','Nearby, underway',100,-10,60],['B','Across town, underway',3000,-10,60],
+  ['C','Nearby, starts in 30 min',100,30,90],['D','Across town, starts in 1 h',3000,60,120],
+  ['E','At the pin, four days later',0,5760,5820],['F','The final toast',500,-20,10],['G','The repair café',1000,-60,180]
+]
+const el=id=>document.getElementById(id)
+const num=id=>Number(el(id).value)
+function minutes(n){
+  if (n>=1440) return +(n/1440).toFixed(2)+' d'
+  if (n>0 && n<.05) return '<0.1 min'
+  return +n.toFixed(1)+' min'
+}
+const trips={walk:d=>.015*d,bike:d=>.008*d,slow:d=>3+1.35*.015*d,
+ iWalk:d=>2+1.4*d/60,iBike:d=>2+.432258065*d/60}
+function update(){
+ const offset=num('departure'),w=num('weight'),target=num('target'),h=num('half')
+ const sort=el('sort').value
+ el('targetOut').value=target+' min'
+ el('halfOut').value=h+' min'
+ el('weightOut').value=w.toFixed(2)
+ el('weight').disabled=!['q','start','both','cost'].includes(sort)
+ el('target').disabled=sort!=='q'
+ el('half').disabled=!['q','both','linear'].includes(sort)
+ const items = entries.map(([id,name,d,a,b])=>{
+  const s=a-offset, e=b-offset,t=trips[el('pace').value](d)
+  const j=Math.max(t,s),r=Math.max(0,e-j),free=j-t,c=t+w*free
+  const factor=Math.min(1,r/Math.min(target,b-a))
+  const q=factor*2**(-c/h)
+  const reason=e<=0?'Ended':r===0?'Too late':sort==='start' && t>s?'Miss start':''
+  const key={distance:d,time:s,join:j,cost:c,start:c,q:c-h*Math.log2(factor),linear:t-h*Math.log2(r),both:c-h*Math.log2(r)}[sort]
+  const formatScore=x=>x<.001?x.toExponential(1):x.toFixed(3)
+  const label={q:'Q '+formatScore(q),time:(s<0?'−':'+')+minutes(Math.abs(s)),distance:d+' m',
+   start:minutes(c),cost:minutes(c),join:minutes(j),linear:formatScore(r*2**(-t/h)),both:formatScore(r*2**(-c/h))}[sort]
+  return {id,name,d,s,e,t,r,free,key,reason,label,
+   group:['distance','time'].includes(sort)?0:reason?1:0}
+ })
+ items.sort((a,b)=>a.group-b.group||(a.group?0:a.key-b.key)||a.d-b.d||a.s-b.s||a.id.localeCompare(b.id))
+ const root=el('live')
+ root.replaceChildren()
+ for(const a of items){
+  const row=document.createElement('div')
+  row.dataset.id=a.id
+  row.className=a.reason?'dim':''
+  const msg=a.e<=0?'Ended by departure':a.r===0?'Likely over by arrival':
+    (a.s>=a.t?minutes(a.free)+' spare before leaving': 'Underway on arrival')+' · '+minutes(a.r)+' left'
+  const desc=a.id==='C'?'Print your own postcard':a.id==='D'?'Across town, later':a.id==='E'?'At the pin':a.name
+  row.innerHTML='<span class="id">'+a.id+'</span><span><span class="name">'+desc+'</span><small>'+minutes(a.t)+' trip · '+msg+'</small></span><span class="value">'+(a.reason||a.label)+'</span>'
+  root.appendChild(row)
+ }
+}
+for(const input of document.querySelectorAll('input,select')) input.addEventListener('input',update)
+el('reset').addEventListener('click',()=>{
+ for(const select of document.querySelectorAll('select'))select.selectedIndex=0
+ for(const input of document.querySelectorAll('input'))input.value=input.defaultValue
+ update()
+})
+update()
+</script></body></html>
