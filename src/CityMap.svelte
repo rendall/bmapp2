@@ -9,7 +9,7 @@
   import LocationPrompt from './LocationPrompt.svelte'
   import { checkDisorient } from './lib/appearance.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
-  import { mapScale, type Units } from './lib/distance.ts'
+  import { distanceLabel, mapScale, type Units } from './lib/distance.ts'
 
   let {
     city,
@@ -131,6 +131,13 @@
   }
   function mapPoint(p: Point) {
     return { x: (p.x - cx) / scale, y: (p.y - cy) / scale }
+  }
+  function describePoint(p: Point) {
+    if (Math.hypot(p.x, p.y) < 50) return 'Near the Man'
+    const minutes = Math.round((Math.atan2(p.x, -p.y) * 360) / Math.PI / 5) * 5
+    const bearing = (minutes + 720) % 720
+    const direction = (Math.floor(bearing / 60) || 12) + ':' + String(bearing % 60).padStart(2, '0')
+    return 'About ' + distanceLabel({ x: 0, y: 0 }, p, units) + ' from the Man toward ' + direction
   }
   function message(text: string) {
     clearTimeout(hintTimer)
@@ -597,7 +604,13 @@
     {#if pending.action !== 'remove'}
       <span class="proposed-location" style:left={spot.x + 'px'} style:top={spot.y + 'px'}></span>
     {/if}
-    <LocationPrompt {frame} point={spot} action={pending.action} finish={finishLocation} />
+    <LocationPrompt
+      {frame}
+      description={describePoint(pending.point)}
+      point={spot}
+      action={pending.action}
+      finish={finishLocation}
+    />
   {/if}
   {#if hint}<div class="location-hint" role="status">{hint}</div>{/if}
   <div class="compass" aria-hidden="true">

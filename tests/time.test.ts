@@ -8,14 +8,14 @@ test('Playa Time uses the Black Rock City calendar and six hours of relative tim
   for (const [local, label] of [
     ['01T16:00', 'Yesterday at 4 PM'],
     ['02T08:30', '6 hours ago'],
-    ['02T10:00', '4½ hours ago'],
+    ['02T10:00', '4 hours 30 min ago'],
     ['02T13:30', 'An hour ago'],
     ['02T14:15', '15 minutes ago'],
     ['02T14:30', 'Now'],
     ['02T14:45', 'In 15 minutes'],
     ['02T15:30', 'In an hour'],
     ['02T17:30', 'In 3 hours'],
-    ['02T18:00', 'In 3½ hours'],
+    ['02T18:00', 'In 3 hours 30 min'],
     ['02T20:30', 'In 6 hours'],
     ['02T22:00', 'Tonight at 10 PM'],
     ['03T00:00', 'Tonight at midnight'],
@@ -32,20 +32,20 @@ test('Playa Time keeps minutes below an hour and rounds halfway up to the next q
     [59, '59 minutes'],
     [60, 'an hour'],
     [61, 'about an hour'],
-    [67.5, 'about 1¼ hours'],
+    [67.5, 'about 1 hour 15 min'],
     [112.5, 'about 2 hours'],
     [127.49, 'about 2 hours'],
-    [127.5, 'about 2¼ hours'],
-    [142.49, 'about 2¼ hours'],
-    [142.5, 'about 2½ hours'],
-    [157.5, 'about 2¾ hours'],
+    [127.5, 'about 2 hours 15 min'],
+    [142.49, 'about 2 hours 15 min'],
+    [142.5, 'about 2 hours 30 min'],
+    [157.5, 'about 2 hours 45 min'],
     [235, 'about 4 hours'],
     [240, '4 hours'],
     [247, 'about 4 hours'],
-    [248, 'about 4¼ hours'],
-    [255, '4¼ hours'],
-    [270, '4½ hours'],
-    [285, '4¾ hours'],
+    [248, 'about 4 hours 15 min'],
+    [255, '4 hours 15 min'],
+    [270, '4 hours 30 min'],
+    [285, '4 hours 45 min'],
   ] as const) {
     const distance = minutes * 60000
     assert.equal(view.full(now + distance), 'Starts in ' + label)
@@ -88,7 +88,7 @@ test('Playa Time names both sides of the event without changing the slider label
   assert.equal(time.full(start), 'Starts in 45 minutes')
   assert.equal(time.stamp(start), 'In 45 minutes')
   assert.equal(time.row(session, false), 'Starts in 45 minutes')
-  assert.equal(time.summary(session), 'Starts in 45 minutes · Ends in 1½ hours')
+  assert.equal(time.summary(session), 'Starts in 45 minutes · Ends in 1 hour 30 min')
   assert.equal(time.full(instant('02T22:00')), 'Starts tonight at 10 PM')
   assert.equal(time.full(instant('04T15:00')), 'Starts Friday at 3 PM')
   assert.equal(timeDisplay(start, true).row(session, true), 'Ends in 45 minutes')
@@ -102,7 +102,7 @@ test('a projected end uses the selected time in Explore without changing the gui
   assert.equal(view.row(talks, true, talks.start), 'Ends in an hour')
   assert.equal(view.row(talks, true, instant('02T12:00')), 'Ends in 30 minutes')
   assert.equal(view.row(talks, true, instant('02T12:15')), 'Ends in 15 minutes')
-  assert.equal(view.summary(talks), 'Starts in 45 minutes · Ends in 1¾ hours')
+  assert.equal(view.summary(talks), 'Starts in 45 minutes · Ends in 1 hour 45 min')
   assert.equal(view.ended(talks), false)
   assert.equal(timeDisplay(talks.end, true).row(talks, true, talks.start), 'Ended just now')
 })

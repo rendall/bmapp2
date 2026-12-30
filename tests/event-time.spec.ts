@@ -197,7 +197,7 @@ test('the compact time picker combines the date and time, and spans both landsca
     await open(page, site.origin)
     await select(page, 9)
     const picker = page.locator('.timebar.expanded')
-    await expect(picker.locator('strong')).toHaveText('In 2¼ hours')
+    await expect(picker.locator('strong')).toHaveText('In 2 hours 15 min')
     await expect(picker.locator('.time-label small')).toHaveText('Playa Time')
     await button(page, 'Switch to Default Time').tap()
     await expect(picker.locator('strong')).toHaveText('Thu, Sep 3 · 12:00 PM')
@@ -509,7 +509,7 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await expect(artwork.locator('.venue-time')).toHaveCount(7)
     await expect(artwork.locator('.venue-time.past')).toHaveCount(2)
     await button(page, 'Switch to Playa Time').tap()
-    await expect(artwork).toContainText('Starts in 1½ hours')
+    await expect(artwork).toContainText('Starts in 1 hour 30 min')
   } finally {
     await site.stop()
   }

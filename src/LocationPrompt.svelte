@@ -5,11 +5,13 @@
   let {
     frame,
     point,
+    description,
     action,
     finish,
   }: {
     frame: HTMLDivElement
     point: Point
+    description: string
     action: 'set' | 'move' | 'remove'
     finish: (confirmed: boolean) => void
   } = $props()
@@ -47,6 +49,7 @@
   style:--arrow={layout.arrow + 'px'}
   style:max-width={layout.maxWidth + 'px'}
   aria-labelledby="marker-question"
+  aria-describedby="marker-location"
   onclose={() => finish(dialog.returnValue === 'yes')}
 >
   <strong id="marker-question">
@@ -56,6 +59,7 @@
         ? 'Move your location here?'
         : 'Set your location here?'}
   </strong>
+  <span id="marker-location" class="sr-only">{description}</span>
   <form method="dialog">
     <button value="cancel">Cancel</button>
     <button value="yes" class="yes">{action === 'remove' ? 'Remove' : 'Yes'}</button>
