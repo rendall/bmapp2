@@ -6,7 +6,28 @@
     <meta name="theme-color" content="#fffefa" />
     <title>Send feedback · BMApp</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <script src="/feedback/appearance.js"></script>
     <style>
+      html {
+        background: var(--paper, #fffefa);
+      }
+      .night {
+        color-scheme: dark;
+        --text: #e7ded4;
+        --muted: #c3b6b0;
+        --border: #766b6a;
+        --link: #8ad8c4;
+        --field: #ffffff0d;
+        --action: #16544b;
+        --danger: #ffa185;
+      }
+      [data-mode^='pornj'] {
+        --link: #b90058;
+        --action: #bd005e;
+      }
+      .night[data-mode^='pornj'] {
+        --link: #ff91c0;
+      }
       * {
         box-sizing: border-box;
       }
@@ -14,8 +35,8 @@
         margin: 0 auto;
         padding: 0 22px 40px;
         max-width: 36rem;
-        color: #262522;
-        background: #fffefa;
+        color: var(--text, #262522);
+        background: var(--paper, #fffefa);
         font:
           1rem/1.5 system-ui,
           sans-serif;
@@ -29,14 +50,14 @@
       }
       header {
         padding: 16px 0;
-        border-bottom: 1px solid #e7e5df;
+        border-bottom: 1px solid var(--border, #e7e5df);
         font-size: 1.25rem;
       }
       a {
         margin-left: auto;
         min-height: 44px;
         font-size: 0.9rem;
-        color: #09776c;
+        color: var(--link, #09776c);
         text-underline-offset: 3px;
       }
       h1 {
@@ -55,7 +76,7 @@
       label span {
         font-size: 0.9rem;
         font-weight: 400;
-        color: #615f59;
+        color: var(--muted, #615f59);
       }
       input,
       textarea,
@@ -65,8 +86,8 @@
         padding: 12px;
         margin: 6px 0 0;
         color: inherit;
-        background: white;
-        border: 1px solid #aaa79e;
+        background: var(--field, white);
+        border: 1px solid var(--border, #aaa79e);
         border-radius: 11px;
         font: inherit;
       }
@@ -75,7 +96,7 @@
       }
       button {
         color: white;
-        background: #2c2a27;
+        background: var(--action, #2c2a27);
         border: none;
         font-weight: 650;
         cursor: pointer;
@@ -89,7 +110,7 @@
         outline-offset: 2px;
       }
       [role='alert'] {
-        color: #a03416;
+        color: var(--danger, #a03416);
       }
       .city {
         display: none;

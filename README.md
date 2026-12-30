@@ -34,7 +34,9 @@ Once you mark a spot, blue numbers beside addresses in Explore, details and Save
 
 ## Settings
 
-Tap the BMApp logo to open **Settings**. Choose **Freedom units** (feet and miles) or **Sensible units** (meters and kilometers). BMApp starts with your browser’s locale and remembers your choice across guide years, even offline. The map scale follows the same setting.
+Tap the BMApp logo to open **Settings**. Under **Appearance**, **System** follows your device as it switches between light and dark. Choose **Light** for daytime, **Dark** for a near-black map or **Bioluminescence** for softly glowing streets and landmarks. Your choice stays on this device across guides and offline restarts.
+
+Choose **Freedom units** (feet and miles) or **Sensible units** (meters and kilometers). BMApp starts with your browser’s locale and remembers your choice across guide years, even offline. The map scale follows the same setting.
 
 You can also switch between **Default Time** and **Playa Time**, turn online photographs on or off, or open **About BMApp** for feedback and update checks.
 

@@ -3,7 +3,7 @@
   padding: 0 var(--pad) 4px;
   min-width: 0;
   background: var(--paper);
-  box-shadow: inset 0 -1px #edeae4;
+  box-shadow: inset 0 -1px var(--line);
   --tools: 44px;
 }
 .portrait-main,
@@ -27,20 +27,20 @@
   z-index: -1;
   inset: 3px 0;
   border-radius: 13px;
-  background: #f6f4ee;
-  border: 1px solid #e8e4dc;
+  background: var(--shade);
+  border: 1px solid var(--border);
 }
 .icon-set button {
   position: relative;
   height: var(--tool-height, 44px);
   width: var(--tools);
   padding: 0;
-  color: #35332e;
+  color: var(--text);
 }
 .icon-set button + button:after {
   content: '';
   height: 17px;
-  background: #dbd8d0;
+  background: var(--border);
   width: 1px;
   position: absolute;
   left: 0;
@@ -60,7 +60,7 @@
   background: var(--red);
 }
 .icon-set .open {
-  color: #fff;
+  color: var(--on-red);
 }
 .icon-set .open:after,
 .icon-set .open + button:after {
@@ -96,7 +96,7 @@
   font-weight: 650;
   font-size: 13px;
   padding-inline: 9px 8px;
-  color: var(--ink, #554b3b);
+  color: var(--ink, var(--secondary));
   letter-spacing: -0.01em;
   gap: 5px;
   position: relative;
@@ -108,7 +108,7 @@
   position: absolute;
   inset: 4px 0;
   border-radius: 17px;
-  background: var(--wash, #f2efe8);
+  background: var(--wash, var(--shade));
 }
 .active-tag span {
   overflow: hidden;
@@ -119,12 +119,12 @@
   stroke-width: 2.1;
 }
 .active-tag.phrase {
-  --ink: #383530;
-  --wash: #efede7;
+  --ink: var(--text);
+  --wash: var(--shade);
 }
 .active-tag.paused {
-  --ink: #6d6860;
-  --wash: #f3f1ec;
+  --ink: var(--soft);
+  --wash: var(--shade);
   font-weight: 510;
 }
 .edit-query {
@@ -138,8 +138,8 @@
   align-items: center;
   height: 35px;
   flex: 1;
-  background: white;
-  border: 1px solid #cf7452;
+  background: var(--panel);
+  border: 1px solid var(--red);
   min-width: 0;
   border-radius: 12px;
   padding-inline: 12px 4px;
@@ -156,7 +156,7 @@
 .shared-field button {
   width: 36px;
   height: 36px;
-  color: #625f59;
+  color: var(--soft);
 }
 .confirm,
 .time-options .confirm {
@@ -167,7 +167,7 @@
   padding: 0;
   border-radius: 12px;
   background: var(--red);
-  color: white;
+  color: var(--on-red);
 }
 .portrait-tools .timebar.expanded {
   position: relative;

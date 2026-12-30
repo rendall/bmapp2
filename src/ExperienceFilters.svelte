@@ -204,9 +204,9 @@
     font-weight: 650;
   }
   .audiences label:has(:checked) {
-    background: #fff0e8;
-    color: #ad3514;
-    border-color: #de7044;
+    background: var(--wash-red);
+    color: var(--alert);
+    border-color: var(--red);
   }
   .audiences + p {
     margin: 10px 0 0;

@@ -111,11 +111,11 @@
     font-size: 14px;
   }
   button.yes {
-    color: white;
+    color: var(--on-red);
     background: var(--red);
     border-color: transparent;
   }
   button.yes:hover {
-    background: #b33518;
+    background: var(--alert);
   }
 </style>

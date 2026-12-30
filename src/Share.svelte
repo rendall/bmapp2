@@ -68,11 +68,11 @@
     align-self: center;
     font-weight: 650;
     font-size: 12px;
-    color: #09776c;
+    color: var(--success);
   }
   input {
     width: 100%;
-    background: #f5f2ea;
+    background: var(--shade);
     padding: 12px;
     border: 0;
     border-radius: 10px;

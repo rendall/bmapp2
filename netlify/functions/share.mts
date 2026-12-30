@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { launchStyles } from '../../scripts/launch.ts'
+import { appearanceScript, launchStyles } from '../../scripts/launch.ts'
 import { clock, shortDate, weekday, type Catalog, type Entry } from '../../src/lib/catalog.ts'
 import { photoURL } from '../../src/lib/photos.ts'
 import { shareLink } from '../../src/lib/sharing.ts'
@@ -65,6 +65,7 @@ function preview(origin: string, year: number, entry: Entry, image?: string) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffe6bc">
+<script>${appearanceScript}</script>
 <title>${title}</title>
 <link rel="canonical" href="${url}">
 <meta name="description" content="${description}">
@@ -90,7 +91,8 @@ ${launchStyles('share')}
   font: 600 16px/1.3 system-ui, sans-serif;
   text-decoration: none;
 }
-#open:focus-visible { outline: 3px solid #a43515; outline-offset: -5px }
+.night #open { color: #ffab84 }
+#open:focus-visible { outline: 3px solid currentColor; outline-offset: -5px }
 #open span {
   transform: translateY(77px);
   text-decoration: underline 1px;

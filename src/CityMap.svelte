@@ -7,6 +7,7 @@
   import Horizon from './Horizon.svelte'
   import { onDestroy, type Snippet } from 'svelte'
   import LocationPrompt from './LocationPrompt.svelte'
+  import { checkDisorient } from './lib/appearance.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
   import { mapScale, type Units } from './lib/distance.ts'
 
@@ -147,6 +148,7 @@
   function finishLocation(confirmed: boolean) {
     if (confirmed && pending) {
       marked = pending.action === 'remove' ? undefined : pending.point
+      if (marked) checkDisorient(marked, entries.values())
       if (!storeMapLocation(city.year, marked)) {
         message('Couldn’t save this change on your device.')
       }
@@ -387,7 +389,7 @@
           class="blocks"
           d={arc(outer) + ' L' + xy(10, 2500) + ' A2500 2500 0 1 0 ' + xy(2, 2500) + 'Z'}
         />
-        <g fill="#855739" opacity="0.5" pointer-events="none">
+        <g fill="var(--street,#855739)" opacity="0.5" pointer-events="none">
           {#each city.toilets ?? [] as [x, y, angle]}
             <rect
               transform={`translate(${x} ${y}) rotate(${angle})`}
@@ -693,12 +695,12 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    border: 2px solid #1565c4;
+    border: 2px solid var(--blue);
     box-shadow: 0 0 0 2px white;
     transform: translate(-50%, -50%);
   }
   .locate.placed {
-    color: #1565c4;
+    color: var(--blue);
     border-color: #1565c440;
   }
   .locate.placed :global(circle) {
