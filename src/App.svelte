@@ -20,6 +20,7 @@
   import { AppUpdates } from './lib/updates.svelte.ts'
   import { PhotoPreference } from './lib/photoPreference.svelte.ts'
   import About from './About.svelte'
+  import Developer, { type UpdatePreview } from './Developer.svelte'
   import Settings from './Settings.svelte'
   import { readUnits, unitsKey, type Units } from './lib/distance.ts'
   import Guide from './Guide.svelte'
@@ -62,6 +63,45 @@
   const photos = new PhotoPreference()
   let settings: Settings
   let developer = $state(false)
+  let panel = $state<Developer>()
+  let preview = $state<UpdatePreview>()
+  let previewSkipped = $state(false)
+  let checkButton: HTMLButtonElement
+  const appPreview = $derived(preview === 'app-major' || preview === 'app-minor' ? preview : undefined)
+  const guidePreview = $derived(preview === 'guide-major' || preview === 'guide-minor')
+
+  async function toggleDeveloper() {
+    developer = !developer
+    if (!developer) {
+      preview = undefined
+      return
+    }
+    await tick()
+    panel?.show()
+  }
+
+  async function simulateUpdate(scenario?: UpdatePreview) {
+    previewSkipped = false
+    preview = scenario
+    checked = checkFailed = false
+    dismissed = []
+    notice = ''
+    await tick()
+    if (scenario === 'app-minor') about.show()
+    if (scenario === 'guide-minor' && current === latest) {
+      manage()
+      checkButton.focus()
+    }
+    if (guidePreview && current !== latest) flash('Simulation · Tap the orange dot on Offline ready')
+  }
+
+  function finishPreview() {
+    const subject = appPreview ? 'App' : 'Guide'
+    preview = undefined
+    if (manager.open) manager.close()
+    flash(subject + ' update simulated')
+  }
+
   let units = $state<Units>(readUnits())
   function selectUnits(value: Units) {
     units = value
@@ -128,13 +168,31 @@
   const ready = $derived(Boolean(data && offlineReady))
   let current = $derived(data?.year ?? selected)
 
+  // The fake release exists only in the presentation layer. The catalog
+  // index, download URLs, stored skips and service worker stay untouched.
+  const simulated = $derived.by(() => {
+    const e = years.find((e) => e.year === current)
+    const saved = installed[current]
+    if (!guidePreview || !e || !saved) return
+    const [major, minor] = (installedVersion(saved, e) ?? '1.0').split('.').map(Number)
+    const big = preview === 'guide-major'
+    return {
+      ...e,
+      sha: 'simulation',
+      version: big ? major + 1 + '.0' : major + '.' + (minor + 1),
+      majorNote: big ? 'Camp placements are available.' : undefined,
+    }
+  })
+  const visibleYears = $derived(simulated ? [simulated] : years)
   function noticeFor(e: Edition) {
-    return installed[e.year] && revision(installed[e.year], e, e.year === latest, skipped[e.year])
+    if (guidePreview && e !== simulated) return
+    const skip = guidePreview ? (previewSkipped ? e.version : undefined) : skipped[e.year]
+    return installed[e.year] && revision(installed[e.year], e, e.year === latest, skip)
   }
-  const majorOffer = $derived(noticeFor(years[0]) === 'major' ? years[0] : undefined)
-  const dot = $derived(years.some((e) => e.year === current && noticeFor(e) === 'historical'))
+  const majorOffer = $derived(visibleYears.find((e) => e.year === latest && noticeFor(e) === 'major'))
+  const dot = $derived(visibleYears.some((e) => e.year === current && noticeFor(e) === 'historical'))
   const offers = $derived(
-    years.filter((e) => {
+    visibleYears.filter((e) => {
       if (checked && !dismissed.includes(e.year)) return !!noticeFor(e)
       return e === majorOffer || (dot && e.year === current)
     }),
@@ -159,8 +217,12 @@
 
   function skip(e: Edition) {
     if (!e.version) return
-    skipped[e.year] = e.version
     if (checked) dismissed.push(e.year)
+    if (guidePreview) {
+      previewSkipped = true
+      return
+    }
+    skipped[e.year] = e.version
     try {
       localStorage.setItem('bmapp.skip.' + e.year, e.version)
     } catch {
@@ -222,6 +284,10 @@
     checked = checkFailed = false
     dismissed = []
     try {
+      if (guidePreview) {
+        checked = true
+        return
+      }
       await syncInstalled()
       if (await checkForGuides()) checked = manager.open
       else checkFailed = true
@@ -411,6 +477,7 @@
       }
       if (!fresh && !starting && year !== latest) void checkForGuides()
       saved = await savedFor(db, year)
+      if (guidePreview) preview = undefined
       selected = year
       controlsHidden = false
       data = result.data
@@ -442,6 +509,7 @@
       error = ''
       failed = undefined
       if (data?.year === year) {
+        if (guidePreview) preview = undefined
         data = undefined
         await selectYear(db, 0)
         saved = new Map()
@@ -561,16 +629,17 @@
       </button>
     {/if}
   </header>
-  {#if updates.waiting}
+  {#if preview === 'app-major' || (!preview && updates.waiting)}
     <aside class="advisory" aria-label="App update">
       <div>
+        {#if appPreview}<small>Simulation · Major app update</small>{/if}
         <strong>A new version of BMApp is ready</strong>
         <p>Open tabs will restart after downloads finish. Your guides and favorites stay saved.</p>
       </div>
       <button
         class="primary"
         disabled={working || updates.restarting}
-        onclick={() => updates.activate()}
+        onclick={() => (appPreview ? finishPreview() : updates.activate())}
       >
         {updates.restarting ? 'Restarting…' : 'Update BMApp'}
       </button>
@@ -586,7 +655,7 @@
     {/if}
     {#if busy}
       <button class="advisory" onclick={manage}>Downloading {busy} · {percent}%</button>
-    {:else if majorOffer && !updates.waiting && !shellError}
+    {:else if majorOffer && !appPreview && (guidePreview || !updates.waiting) && !shellError}
       {@render offer(majorOffer)}
     {:else if pending && (!connected || failed === latest)}
       <button class="advisory problem" onclick={manage}>
@@ -601,7 +670,7 @@
   {/if}
   <Settings
     bind:this={settings}
-    {clockSettings}
+    openDeveloper={developer ? () => panel?.show() : undefined}
     {units}
     {selectUnits}
     {playa}
@@ -609,6 +678,17 @@
     {photos}
     about={() => about.show()}
   />
+  {#if developer}
+    <Developer
+      bind:this={panel}
+      {clockSettings}
+      {current}
+      historical={current !== latest}
+      {preview}
+      simulate={simulateUpdate}
+      disable={toggleDeveloper}
+    />
+  {/if}
 {/snippet}
 {#if data}
   {#key data}
@@ -683,6 +763,9 @@
 {#snippet offer(e: Edition)}
   <aside class="advisory guide-update" tabindex="-1" aria-label={e.year + ' guide update'}>
     <div>
+      {#if guidePreview}<small>
+          Simulation · {preview === 'guide-major' ? 'Major' : 'Minor'} guide update
+        </small>{/if}
       <strong>{e.year} guide update available</strong>
       <p>
         {installedVersion(installed[e.year], e)
@@ -692,7 +775,11 @@
       {#if e.majorNote && revision(installed[e.year], e, true) === 'major'}<p>{e.majorNote}</p>{/if}
     </div>
     <div class="guide-actions">
-      <button class="primary" disabled={working} onclick={() => load(e.year, { refresh: true })}>
+      <button
+        class="primary"
+        disabled={working}
+        onclick={() => (guidePreview ? finishPreview() : load(e.year, { refresh: true }))}
+      >
         Update now
       </button>
       <button disabled={working} onclick={() => skip(e)}>Skip</button>
@@ -771,8 +858,9 @@
               class="icon"
               aria-label={'Update ' + y}
               title="Update download"
-              disabled={!!busy}
+              disabled={!!busy || (guidePreview && current !== y)}
               onclick={() => {
+                if (guidePreview) return manualCheck()
                 if (!noticeFor(edition)) return load(y, { refresh: true })
                 checked = true
                 dismissed = []
@@ -785,7 +873,7 @@
               class="icon"
               aria-label={'Remove ' + y}
               title="Remove download"
-              disabled={!!busy}
+              disabled={!!busy || guidePreview}
               onclick={() => (confirmDelete = y)}
             >
               <Trash2 size={17} />
@@ -794,7 +882,7 @@
             <button
               class="outline"
               aria-label={'Download ' + y}
-              disabled={!!busy}
+              disabled={!!busy || guidePreview}
               onclick={() => load(y, { refresh: true })}
             >
               <Download size={16} />Download
@@ -803,7 +891,8 @@
         {/if}
       </div>
     {/each}
-    <button class="outline" disabled={working || checking} onclick={manualCheck}>
+    {#if guidePreview}<small class="preview-label">Simulation · {current} guide update</small>{/if}
+    <button bind:this={checkButton} class="outline" disabled={working || checking} onclick={manualCheck}>
       <RefreshCw size={16} />
       {checking ? 'Checking guides…' : 'Check for updates'}
     </button>
@@ -831,4 +920,12 @@
   </div>
 </dialog>
 
-<About bind:this={about} bind:developer {updates} {connected} />
+<About
+  bind:this={about}
+  {developer}
+  {toggleDeveloper}
+  {appPreview}
+  {finishPreview}
+  {updates}
+  {connected}
+/>

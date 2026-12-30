@@ -553,11 +553,12 @@ async function toggleDeveloper(page: Page, enable: boolean) {
   const toggle = page.getByRole('switch', { name: 'Developer mode' })
   await expect(toggle).toHaveAttribute('aria-checked', String(!enable))
   await toggle.tap()
-  await button(page, 'Close About').tap()
+  await button(page, enable ? 'Close developer mode panel' : 'Close About').tap()
 }
 
 async function simulate(page: Page, time: string, day = 'Wed, Sep 2') {
   await button(page, 'BMApp settings').tap()
+  await button(page, 'Developer mode').tap()
   await page.getByLabel('Burn week day').selectOption({ label: day })
   await page.getByLabel('Black Rock City time').fill(time)
   await button(page, 'Set').tap()

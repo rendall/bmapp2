@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
   import { ChevronRight, Clock3, Image, Info, Palette, Ruler, X } from '@lucide/svelte'
   import { appearance, modes, selectMode, type Mode } from './lib/appearance.svelte.ts'
   import { clockFormat, selectClock } from './lib/clockFormat.svelte.ts'
@@ -7,7 +6,7 @@
   import type { PhotoPreference } from './lib/photoPreference.svelte.ts'
 
   let {
-    clockSettings,
+    openDeveloper,
     units,
     selectUnits,
     playa,
@@ -15,7 +14,7 @@
     photos,
     about,
   }: {
-    clockSettings?: Snippet
+    openDeveloper?: () => void
     units: Units
     selectUnits: (units: Units) => void
     playa: boolean
@@ -38,7 +37,18 @@
     <button class="icon" aria-label="Close settings" onclick={() => dialog.close()}><X /></button>
   </div>
   <div class="dialog-content" bind:this={content}>
-    {@render clockSettings?.()}
+    {#if openDeveloper}
+      <button
+        class="about developer"
+        aria-haspopup="dialog"
+        onclick={() => {
+          dialog.close()
+          openDeveloper?.()
+        }}
+      >
+        <Clock3 size={18} /> Developer mode <ChevronRight size={18} />
+      </button>
+    {/if}
     <fieldset class="appearance">
       <legend><Palette size={18} /> Appearance</legend>
       <div class="options">
@@ -255,6 +265,12 @@
     min-height: 48px;
     font-size: 15px;
     text-align: left;
+  }
+  .developer {
+    grid-column: 1/-1;
+    color: var(--success);
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--line);
   }
   .about :global(svg:last-child) {
     margin-left: auto;

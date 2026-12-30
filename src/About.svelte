@@ -3,11 +3,17 @@
   import type { AppUpdates } from './lib/updates.svelte.ts'
 
   let {
-    developer = $bindable(),
+    developer,
+    toggleDeveloper,
+    appPreview,
+    finishPreview,
     updates,
     connected,
   }: {
     developer: boolean
+    toggleDeveloper: () => void
+    appPreview?: 'app-minor' | 'app-major'
+    finishPreview: () => void
     updates: AppUpdates
     connected: boolean
   } = $props()
@@ -22,6 +28,7 @@
     message = ''
     checked = false
     dialog.showModal()
+    if (appPreview) dialog.querySelector<HTMLButtonElement>('.preview-check')?.focus()
   }
 
   async function copyAddress() {
@@ -72,7 +79,33 @@
     <a href="/feedback" target="_blank" rel="noopener noreferrer">
       Send feedback <ExternalLink size={15} /> <span>Online only</span>
     </a>
-    {#if updates.build}
+    {#if appPreview === 'app-major'}
+      <section>
+        <p>Simulation · Major app update</p>
+        <p>Update ready. Close About and choose Update BMApp to restart.</p>
+      </section>
+    {:else if appPreview === 'app-minor'}
+      <section>
+        <p>Simulation · Minor app update</p>
+        {#if checked}
+          <strong role="status">A new version of BMApp is ready</strong>
+          <p>Improved map labels and search.</p>
+          <button
+            class="primary"
+            onclick={() => {
+              dialog.close()
+              finishPreview()
+            }}
+          >
+            Update BMApp
+          </button>
+        {:else}
+          <button class="outline preview-check" onclick={() => (checked = true)}>
+            Check for app updates
+          </button>
+        {/if}
+      </section>
+    {:else if updates.build}
       <section>
         <p>App build {updates.build.replace('bmapp-', '')}</p>
         {#if updates.waiting}
@@ -103,11 +136,15 @@
         class="setting-switch"
         role="switch"
         aria-checked={developer}
-        onclick={() => (developer = !developer)}
+        onclick={() => {
+          if (!developer) dialog.close()
+          checked = false
+          toggleDeveloper()
+        }}
       >
         Developer mode <span aria-hidden="true"></span>
       </button>
-      <p>Adds Simulate Now to Settings for this session.</p>
+      <p>Simulate Now and preview updates for this session.</p>
     </section>
     <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>
@@ -121,7 +158,7 @@
     align-items: center;
     gap: 8px;
   }
-  strong {
+  p strong {
     white-space: nowrap;
     color: var(--text);
   }
