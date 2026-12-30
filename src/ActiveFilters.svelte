@@ -61,7 +61,7 @@
     {@render tag(
       stamp + (pausedTime ? ' · Paused' : ''),
       () => change({ at: null }),
-      pausedTime ? 'paused' : 'event',
+      pausedTime ? 'paused' : 'event time',
       'time ' + stamp,
       Clock3,
     )}

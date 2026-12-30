@@ -30,7 +30,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: #126e63;
+    color: var(--success);
     font-size: 12px;
     font-weight: 690;
     white-space: nowrap;

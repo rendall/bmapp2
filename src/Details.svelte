@@ -205,7 +205,7 @@
 <style>
   .program {
     margin: 12px 0;
-    color: #09776c;
+    color: var(--success);
     line-height: 1.45;
   }
   .program p {
@@ -213,6 +213,6 @@
   }
   .program b {
     font-size: 14px;
-    color: #95471d;
+    color: var(--warning);
   }
 </style>

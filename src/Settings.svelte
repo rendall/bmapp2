@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ChevronRight, Clock3, Image, Info, Ruler, X } from '@lucide/svelte'
+  import { ChevronRight, Clock3, Image, Info, Palette, Ruler, X } from '@lucide/svelte'
+  import { appearance, modes, selectMode, type Mode } from './lib/appearance.svelte.ts'
   import type { Units } from './lib/distance.ts'
   import type { PhotoPreference } from './lib/photoPreference.svelte.ts'
 
@@ -33,6 +34,24 @@
     <button class="icon" aria-label="Close settings" onclick={() => dialog.close()}><X /></button>
   </div>
   <div class="dialog-content" bind:this={content}>
+    <fieldset class="appearance">
+      <legend><Palette size={18} /> Appearance</legend>
+      <div class="options">
+        {#each Object.keys(modes) as Mode[] as mode (mode)}
+          {#if appearance.unlocked || !mode.startsWith('pornj')}
+            <label>
+              <input
+                type="radio"
+                name="appearance"
+                checked={appearance.mode === mode}
+                onchange={() => selectMode(mode)}
+              />
+              <span class={mode}></span>{modes[mode]}
+            </label>
+          {/if}
+        {/each}
+      </div>
+    </fieldset>
     <fieldset>
       <legend><Ruler size={18} /> Distance</legend>
       <div class="options">
@@ -129,14 +148,49 @@
     min-height: 62px;
     text-align: center;
     padding: 6px 3px;
-    border: 1px solid #dcd9d1;
+    border: 1px solid var(--border);
     border-radius: 12px;
     font-weight: 730;
     font-size: 15px;
     cursor: pointer;
   }
+  .appearance label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 42px;
+    font-size: 13px;
+    padding-inline: 7px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .appearance span {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px #0002;
+    background: linear-gradient(120deg, #fff1d2 50%, #251f24 50%);
+  }
+  span.light {
+    background: linear-gradient(#ff8349 48%, #ffe1a0 48%);
+  }
+  span.dark {
+    background: radial-gradient(circle at 64% 30%, #e0b281 16%, #100906 20%);
+  }
+  span.bio {
+    background: radial-gradient(circle at 58% 65%, #64ffe5, #392873 42%, #101022 70%);
+  }
+  span.pornj-day,
+  span.pornj-night {
+    background: linear-gradient(#ff0088 42%, #ff8800 42% 65%, #fff1d2 65%);
+  }
+  span.pornj-night {
+    background: linear-gradient(#ff8800 42%, #ff0088 42% 65%, #310624 65%);
+  }
   input {
     position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     margin: 0;
@@ -149,16 +203,16 @@
     font-weight: 520;
   }
   label:has(input:checked) {
-    background: #e6f5f0;
-    color: #075e55;
-    border-color: #09776c;
-    box-shadow: inset 0 0 0 1px #09776c;
+    background: var(--mint);
+    color: var(--success);
+    border-color: var(--success);
+    box-shadow: inset 0 0 0 1px var(--success);
   }
   label:has(input:checked) small {
-    color: #116c61;
+    color: var(--success);
   }
   label:has(input:focus-visible) {
-    outline: 3px solid #2e719d;
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
   .dialog-content p {
@@ -182,7 +236,7 @@
   }
   .dialog-content :global(svg) {
     flex-shrink: 0;
-    color: #625e55;
+    color: var(--secondary);
   }
   .photos {
     padding: 5px 0;
@@ -204,21 +258,33 @@
     display: block;
     width: 17px;
     height: 17px;
-    background: white;
+    background: var(--paper);
     border-radius: 50%;
   }
   [aria-checked='true'] span {
-    background: #09776c;
+    background: var(--success);
   }
   [aria-checked='true'] span::before {
     margin-left: auto;
   }
   .dialog-content [role='alert'] {
-    color: #913115;
+    color: var(--alert);
   }
-  @media (max-width: 365px) {
+  @media (max-width: 389px) {
     .dialog-content {
       padding-inline: 14px;
+    }
+    .appearance .options {
+      grid-template-columns: 46% minmax(0, 1fr);
+    }
+    .appearance label {
+      font-size: 12px;
+      padding-inline: 4px;
+      gap: 4px;
+    }
+    .appearance span {
+      width: 15px;
+      height: 15px;
     }
     label {
       font-size: 14px;
@@ -236,6 +302,20 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 18px;
       padding: 12px 16px 6px;
+    }
+    .appearance {
+      grid-column: 1 / -1;
+    }
+    @media (min-width: 620px) {
+      .appearance .options {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    .appearance label {
+      font-size: 12px;
+      padding-inline: 4px;
+      gap: 4px;
+      min-height: 36px;
     }
     fieldset {
       margin-bottom: 10px;

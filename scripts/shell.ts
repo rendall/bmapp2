@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
@@ -35,3 +36,14 @@ writeFileSync(
   'const version = "bmapp-' + version + '"\nconst assets = ' + JSON.stringify(assets) + '\n' + source,
 )
 console.log('Offline shell:', assets.length, 'files,', version)
+
+// Count the worker as well as everything it caches. PNGs and WOFF2 fonts
+// are already compressed. Each text file is a separate HTTP response.
+let bytes = 0
+let compressed = 0
+for (const { url } of [...assets, { url: '/sw.js' }]) {
+  const file = readFileSync('dist' + url)
+  bytes += file.length
+  compressed += /\.(png|woff2)$/.test(url) ? file.length : gzipSync(file, { level: 9 }).length
+}
+console.log(`Shell including worker: ${bytes} bytes, ${compressed} bytes with gzip`)

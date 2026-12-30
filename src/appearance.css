@@ -1,0 +1,275 @@
+/* The first-paint script sets --paper and resolves System before the app loads. */
+:root {
+  --secondary: #605d58;
+  --panel: white;
+  --border: #dbd9d3;
+  --shade: #f4f2ec;
+  --grip: #bdb9b2;
+  --focus: #2e719d;
+  --on-red: white;
+  --action: #2c2a27;
+  --wash-red: #ffede4;
+  --success: #096f64;
+  --mint: #e3f3ec;
+  --warning: #8d4309;
+  --warm: #ffecd2;
+  --alert: #a03416;
+  --blue: #1565c4;
+  --distance: #235e98;
+}
+
+:root.night {
+  --text: #c3b5a4;
+  --secondary: #ab9a8d;
+  --soft: #978679;
+  --line: #291f1b;
+  --panel: #130f0d;
+  --border: #48362a;
+  --shade: var(--panel);
+  --grip: #54473e;
+  --red: #de8851;
+  --on-red: var(--paper);
+  --action: var(--text);
+  --wash-red: #28150d;
+  --success: #84ac9c;
+  --mint: #101c18;
+  --warning: #ecb37a;
+  --warm: #2a1c12;
+  --alert: #ffa285;
+  --blue: #83b1dd;
+  --focus: var(--blue);
+  --distance: var(--blue);
+  --shadow: 0 2px 6px #0008;
+  --sky: linear-gradient(#020102, #100909 29%, #563224 51%, #130904 56%, #040202 61%, transparent 80%);
+  --floor: #000;
+  --center: #060301;
+  --block: #0b0603;
+  --street: #845936;
+  --ring: #b37d4b;
+  --label: #c8a47f;
+}
+.night .event {
+  --ink: var(--red);
+  --paint: #421f14;
+}
+.night .camp {
+  --ink: #72ccbb;
+  --wash: #10332b;
+  --paint: #144f49;
+}
+.night .art {
+  --ink: #c6a0f4;
+  --wash: #291e39;
+  --paint: #4c3066;
+}
+.night .chips button:not([aria-pressed='true']) svg {
+  color: var(--ink);
+}
+.night .pin span {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.night .chips button:hover {
+  border-color: var(--ink);
+}
+.night .notice {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.night .sidebar {
+  border-color: var(--line);
+}
+.night img[src='/mark.svg'] {
+  filter: drop-shadow(0 0 1px #ffdbabbb);
+}
+.night .pin.event span {
+  color: var(--text);
+  border-color: var(--red);
+}
+.night .contours {
+  opacity: 0.09;
+}
+.night .texture {
+  mix-blend-mode: soft-light;
+  opacity: 0.12;
+}
+.night .compass circle {
+  fill: var(--panel);
+}
+.night .compass path:first-of-type {
+  fill: var(--soft);
+}
+.night .compass path:nth-of-type(2) {
+  fill: var(--red);
+}
+.night .my-location::before {
+  border-color: #bfddff;
+}
+.night .temple svg {
+  color: var(--ring);
+}
+
+:root[data-mode='bio'] {
+  --text: #eae7ef;
+  --secondary: #bcbcd0;
+  --soft: #aaa8bd;
+  --line: #292a42;
+  --panel: #1c1e34;
+  --border: #393b57;
+  --grip: #53546a;
+  --red: #ff9179;
+  --wash-red: #321e28;
+  --success: #66dec9;
+  --mint: #102c30;
+  --blue: #8ebeff;
+  --sky: linear-gradient(#0b0c1e, #292352 35%, #764063 54%, #090b18 58%, transparent 86%);
+  --floor: #090b18;
+  --center: #121329;
+  --block: #161b31;
+  --street: #56748b;
+  --ring: #6fc4c9;
+  --label: #c0d8e6;
+}
+[data-mode='bio'] .event {
+  --paint: #722e3c;
+}
+[data-mode='bio'] .roads .major:first-child {
+  stroke: #73ddd6;
+  filter: drop-shadow(0 0 75px #3ff1d75c);
+}
+[data-mode='bio'] .roads circle {
+  stroke: #8ae5da;
+  fill: #375d65;
+}
+[data-mode='bio'] .my-location::before {
+  box-shadow:
+    0 0 7px 3px #248ef5aa,
+    0 0 16px 7px #1574ed66;
+}
+[data-mode='bio'] .temple svg {
+  color: #dbc1ff;
+  filter: drop-shadow(0 0 5px #b58aff99);
+}
+[data-mode='bio'] .pin span {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ink) 55%, transparent);
+}
+[data-mode='bio'] .badge svg {
+  filter: drop-shadow(0 0 4px currentColor);
+}
+[data-mode='bio'] .man img {
+  filter: drop-shadow(0 0 6px #ff8757ac);
+}
+
+:root[data-mode='pornj-day'] {
+  --text: #39162a;
+  --secondary: #694657;
+  --soft: #795564;
+  --line: #f1ddda;
+  --panel: #fffaf6;
+  --border: #edcfc6;
+  --shade: #fff0ea;
+  --red: #b90058;
+  --wash-red: #ffdeeb;
+  --alert: #9e004a;
+  --success: #ad005a;
+  --mint: #ffdfec;
+  --distance: #ad005a;
+  --sky:
+    radial-gradient(ellipse 29% 56% at 50% 53%, #ffd06a, transparent),
+    linear-gradient(#ff78ae, #ffae99 28%, #ffce94 48%, #ffd1a8 62%, transparent 86%);
+  --floor: #ffded0;
+  --center: #fff8df;
+  --block: #ffd0ad;
+  --street: #b93b62;
+  --label: #481534;
+  --spoke: #cc4c0d;
+  --badge: #dc0065;
+  --session: #ae3f00;
+}
+:root[data-mode='pornj-night'] {
+  --text: #fff3ec;
+  --secondary: #edc6d4;
+  --soft: #d59ab4;
+  --line: #432039;
+  --panel: #321125;
+  --border: #69304a;
+  --red: #ff86bb;
+  --wash-red: #4a1133;
+  --mint: #4a1133;
+  --success: #ff91c0;
+  --distance: #ff91c0;
+  --warm: #421b19;
+  --warning: #ffaf61;
+  --sky:
+    radial-gradient(ellipse 45% 50% at 50% 50%, #ff3b0066, transparent),
+    linear-gradient(
+      #230723,
+      #6e0a46 27%,
+      #ca085f 45%,
+      #ff0088 52%,
+      #ff7600 55%,
+      #5f0d33 56%,
+      #330921 63%,
+      transparent 85%
+    );
+  --floor: #150518;
+  --center: #340b24;
+  --block: #3a0d26;
+  --street: #c13a75;
+  --label: #ffd1b3;
+  --spoke: #e06a43;
+  --badge: #ff6dac;
+  --session: #ffa357;
+}
+:root[data-mode^='pornj'] {
+  --pink: #ff0088;
+  --orange: #ff8800;
+  --ring: var(--pink);
+  --grip: linear-gradient(90deg, var(--pink) 50%, var(--orange) 50%);
+}
+[data-mode^='pornj'] .event {
+  --ink: var(--session);
+  --wash: var(--warm);
+  --paint: var(--pink);
+}
+[data-mode^='pornj'] .active-tag.time {
+  --ink: var(--red);
+  --wash: var(--wash-red);
+}
+[data-mode^='pornj'] .event .badge {
+  --ink: var(--badge);
+  --wash: var(--wash-red);
+}
+[data-mode^='pornj'] .status.ready {
+  color: var(--warning);
+  background: var(--warm);
+}
+[data-mode^='pornj'] .result.underway:not(.past) .occurrence {
+  color: var(--session);
+}
+[data-mode^='pornj'] .group-heading {
+  background: linear-gradient(100deg, var(--wash-red), var(--warm));
+}
+[data-mode^='pornj'] .roads .major:first-child {
+  stroke: var(--orange);
+  stroke-width: 100;
+}
+[data-mode^='pornj'] .roads path[stroke-width]:not(.major) {
+  stroke: var(--spoke);
+}
+[data-mode^='pornj'] .temple svg {
+  color: var(--red);
+}
+[data-mode='pornj-night'] .pin.event span {
+  color: #fff5df;
+  border-color: #ffba76;
+  background: #c0015f;
+  box-shadow: 0 0 8px #ff008888;
+}
+[data-mode='pornj-night'] .roads circle {
+  stroke: var(--orange);
+}
+.night .map .pin.hot span {
+  border-color: var(--text);
+}

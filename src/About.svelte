@@ -113,7 +113,7 @@
     color: var(--text);
   }
   .address {
-    background: #f5f2ea;
+    background: var(--shade);
     border-radius: 10px;
     padding-left: 10px;
     gap: 0;
@@ -129,7 +129,7 @@
   [role='status'],
   a {
     font-size: 14px;
-    color: #09776c;
+    color: var(--success);
     font-weight: 650;
   }
   [role='status']:not(:empty) {
