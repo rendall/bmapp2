@@ -6,6 +6,8 @@ BMApp is an open-source project inspired by the culture of Burning Man. We make 
 
 The [Ten Principles of Burning Man](https://burningman.org/about-us/10-principles/) inform how we approach this project and how we relate to one another. Some of those principles have particular relevance to our little corner of the internet.
 
+This Code of Conduct applies only to those who choose to participate in the creation and maintainance of BMApp, and not to the users of the software. 
+
 ## Our Principles
 
 ### Radical Inclusion
