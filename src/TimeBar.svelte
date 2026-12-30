@@ -29,6 +29,7 @@
     change: (n: number) => void
     refresh: () => void
   } = $props()
+  const clock = $derived(time.clock)
   const last = $derived(lastDay + day - quarter)
   let preview = $state<number>()
   const value = $derived(Math.max(start, preview ?? at ?? start))
@@ -147,7 +148,7 @@
     >
       <CalendarDays size={21} /><span id="collapsed-time">
         <b>{time.playa ? label : shortDate(value)}</b>
-        {#if !time.playa}<small>{time.clock(value)}</small>{/if}
+        {#if !time.playa}<small>{clock(value)}</small>{/if}
       </span><ChevronDown size={16} />
     </button>
   {/if}
@@ -171,7 +172,7 @@
         step="1"
         value={step}
         aria-label="Timeline"
-        aria-valuetext={time.playa ? label : time.day(value) + ', ' + time.clock(value)}
+        aria-valuetext={time.playa ? label : time.day(value) + ', ' + clock(value)}
         disabled={steps === 0}
         oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
       />
