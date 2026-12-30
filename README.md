@@ -10,7 +10,7 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 
 ## Before you head to the playa
 
-1. Open BMApp on your phone while you still have internet access. Tap the year to check which guide you’re using.
+1. [Open BMApp](https://bmapp2.netlify.app/) on your phone while you still have internet access. Tap the year to check which guide you’re using.
 2. If you want a home screen icon, choose **Install app** in Chrome or **Share → Add to Home Screen** in Safari. Open the installed app while you’re still online.
 3. Wait for the **Offline ready** badge in the top right. Confirm: Close BMApp, switch to airplane mode with Wi-Fi off, then reopen it. Check the map and your saved plans. If it works offline, you are ready for the playa. 
 
