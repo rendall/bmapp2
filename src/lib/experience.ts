@@ -1,12 +1,31 @@
 import type { Entry } from './catalog.ts'
 
 export const audiences = {
-  all: 'All audiences',
+  all: 'Everything',
   kids: 'Kid-friendly',
   mature: 'Mature',
   exclude: 'Exclude mature',
 }
 export type Audience = keyof typeof audiences
+
+const audienceKey = 'bmapp.audience'
+export function readAudience(): Audience {
+  try {
+    const value = localStorage.getItem(audienceKey)
+    if (value === 'all' || value === 'kids' || value === 'mature') return value
+  } catch {
+    // Storage can be disabled.
+  }
+  return 'exclude'
+}
+
+export function saveAudience(value: Audience) {
+  try {
+    localStorage.setItem(audienceKey, value)
+  } catch {
+    // Keep using the selected audience for this guide.
+  }
+}
 
 // Preserve the original category on each event for display and text searches.
 export function categoryOf(label: string) {

@@ -40,7 +40,7 @@
     apply(
       {
         ...(withKind ? { kind: clear ? 'all' : type } : {}),
-        ...(clear ? { categories: [], audience: 'all' } : { categories: choices, audience }),
+        ...(clear ? { categories: [], audience: filters.audience } : { categories: choices, audience }),
       },
       !clear && past,
     )

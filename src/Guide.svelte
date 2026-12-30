@@ -46,7 +46,7 @@
   import CityMap from './CityMap.svelte'
   import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
-  import { audiences, categoryOf } from './lib/experience.ts'
+  import { readAudience, saveAudience, categoryOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photos.ts'
   import Details from './Details.svelte'
   import TimeBar from './TimeBar.svelte'
@@ -121,7 +121,7 @@
   const toggleMode = () => selectTimeMode(!time.playa)
   let showPast = $state(false)
   const leftEdge = $derived(showPast ? opening : now)
-  let filters = $state<Filters>({ ...initial })
+  let filters = $state<Filters>({ ...initial, audience: readAudience() })
   const live = $derived(filters.at === now)
   const selectedTime = $derived(filters.at ?? leftEdge)
   const projected = $derived(time.playa && selectedTime > now)
@@ -131,12 +131,8 @@
   let request = 0
   let searchTimer: ReturnType<typeof setTimeout>
   let filterDialog: ExperienceFilters
-  let experience = $derived(filters.categories.length > 0 || filters.audience !== 'all')
-  let summary = $derived(
-    [...(filters.audience === 'all' ? [] : [audiences[filters.audience]]), ...filters.categories].join(
-      ' · ',
-    ),
-  )
+  let experience = $derived(filters.categories.length > 0)
+  let summary = $derived(filters.categories.join(' · '))
   let input = $state<HTMLInputElement>()
   let scroller: HTMLDivElement
   let scroll = $state(0),
@@ -462,6 +458,7 @@
       filters.categories.length === partial.categories?.length &&
       filters.categories.every((activity, i) => activity === partial.categories?.[i])
     Object.assign(filters, partial)
+    saveAudience(filters.audience)
     query(keepPosition)
   }
   function removePast() {
@@ -760,7 +757,7 @@
             class="clear-experience"
             aria-label="Clear experience filters"
             title={summary}
-            onclick={() => change({ categories: [], audience: 'all' })}
+            onclick={() => change({ categories: [] })}
           >
             <span>{filters.kind === 'art' ? 'Paused for art · ' : ''}{summary}</span>
             <X size={14} />
@@ -932,7 +929,7 @@
                 class="outline"
                 onclick={() => {
                   showPast = false
-                  change(initial)
+                  change({ ...initial, audience: filters.audience })
                 }}
               >
                 Clear all filters

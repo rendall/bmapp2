@@ -9,7 +9,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
-    await expect(page.getByText('10,020 results')).toBeVisible()
+    await expect(page.getByText('9,620 results')).toBeVisible()
     await expect(page.locator('.result').nth(4)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.topbar')).toHaveCSS('height', '38px')
     await button('Save Opening Night').tap()
@@ -136,7 +136,7 @@ test('landscape search expands in place and retains the query across categories 
     await button('Search').tap()
     await expect(search).toBeFocused()
     await search.fill('yoga')
-    await expect(page.getByText('358 results')).toBeVisible()
+    await expect(page.getByText('352 results')).toBeVisible()
     await expect(page.locator('.results')).toHaveCSS('height', '282px')
     await button('Done searching').tap()
     await expect(search).toBeHidden()
@@ -166,7 +166,7 @@ test('landscape search expands in place and retains the query across categories 
     await expect(search).toBeFocused()
     await search.press('Escape')
     await expect(search).toBeHidden()
-    await expect(page.getByText('10,020 results')).toBeVisible()
+    await expect(page.getByText('9,620 results')).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -246,7 +246,7 @@ test('rotate, scroll and pan behind results offline without losing your place', 
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
-    await expect(page.getByText('10,020 results')).toBeVisible()
+    await expect(page.getByText('9,620 results')).toBeVisible()
     await context.setOffline(true)
     await results.evaluate((el) => {
       el.scrollTop = el.querySelector('.result')!.clientHeight * 18
