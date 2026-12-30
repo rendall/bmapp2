@@ -62,6 +62,8 @@ Compare the latest release with the version actually installed. For the current 
 
 Keep the existing guide usable while checking and downloading. Verify the replacement before saving it and its version together. If the connection drops, storage runs out or verification fails, keep the previous guide and version. Preserve saved plans, marked locations, settings and the selected year.
 
-## Future proposal for BMApp itself
+## App releases
 
-The app and each guide have independent release schedules. A guide revision alone should never require an app restart. We could apply the same attention rule to software releases, reserving prominent restart prompts for important fixes and letting people check for routine improvements in **Settings → About BMApp**. The app’s release numbering and notification rules remain open.
+The app and each guide have independent release schedules. A guide revision alone should never require an app restart.
+
+Reserve a [major app version](deployment.md#app-versions) for a fix important enough to interrupt someone on the playa, such as a failure to open the map or access saved plans. Routine improvements download quietly and take effect after all BMApp windows and tabs close. People can check for updates in **Settings → About BMApp**.
