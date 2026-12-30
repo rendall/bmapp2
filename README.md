@@ -28,6 +28,8 @@ When you open an event from a camp or artwork, use **Back** to pick up where you
 
 Press and hold a spot on the map for a second, then tap **Yes**. Tap the crosshair to return to the blue dot at your current zoom. Hold a different spot to move it, or tap the dot to remove it. With a keyboard, focus the map, pan with the arrow keys and press Enter to mark the center.
 
+Zoom out with two fingers or tap **−** to bring the city back toward the middle of the map.
+
 The dot stays where you put it. BMApp saves one point per guide year on this device, works offline and never requests GPS access. Removing a downloaded guide also clears its point.
 
 Once you mark a spot, blue numbers beside addresses in Explore, details and Saved show approximate straight-line distances from your dot. Moving the dot updates the distances immediately and keeps the same result order. Unmapped places have no distance.
