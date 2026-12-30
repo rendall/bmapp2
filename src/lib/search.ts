@@ -1,4 +1,4 @@
-import { placeId, regions } from './geography.ts'
+import { regions, searchPlaces } from './geography.ts'
 import { matchesExperience } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
@@ -69,10 +69,10 @@ export class SearchEngine {
       (at === null || e.kind !== 'event' || sort === 'time' || e.times?.some((t) => t.end > at))
     const matches: Entry[] = []
     if (q) {
-      const place = placeId(q)
+      const places = searchPlaces(q)
       // Keep abbreviated place searches like LA or US from matching
       // every mention of "playa" or "dust" in the guide.
-      const abbreviation = place && /^[a-z]{2,3}$/.test(q) ? new RegExp('\\b' + q + '\\b') : null
+      const abbreviation = places && /^[a-z]{2,3}$/.test(q) ? new RegExp('\\b' + q + '\\b') : null
       const contains = (value: string) => (abbreviation ? abbreviation.test(value) : value.includes(q))
       const exact: Entry[] = [],
         prefix: Entry[] = [],
@@ -85,14 +85,14 @@ export class SearchEngine {
         else if (contains(row.name) || contains(row.artist)) partial.push(row.entry)
         else if (
           (q === 'us' ? /\bUS\b/.test(row.entry.description) : contains(row.body)) ||
-          (place && row.regions ? row.regions.has(place) : contains(row.hometown))
+          (places && row.regions ? places.some((id) => row.regions?.has(id)) : contains(row.hometown))
         )
           body.push(row.entry)
       }
       matches.push(...exact, ...prefix, ...partial, ...body)
       // A known place is already resolved. Fuzzy matching "Ibiza" against
       // listing names also returns every event about "civilization".
-      if (!place && q.length >= 5 && q.length <= 64) {
+      if (!places && q.length >= 5 && q.length <= 64) {
         const seen = new Set(matches)
         for (const {
           item: { entry },

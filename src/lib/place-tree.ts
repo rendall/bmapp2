@@ -490,7 +490,7 @@ export const placeTree: [number, number, string][] = [
   // Maui
   [379, 372, 'Haiku'],
   // Texas
-  [380, 310, 'Austin'],
+  [380, 310, 'Austin|Austin TX|Austin Texas'],
   [381, 310, 'Dallas'],
   [382, 310, 'Fort Worth'],
   [383, 310, 'Houston'],
@@ -676,7 +676,7 @@ export const placeTree: [number, number, string][] = [
   // Connecticut
   [546, 340, 'Danbury'],
   [547, 340, 'New Haven'],
-  [548, 340, 'Bridgeport'],
+  [548, 340, 'Bridgeport CT|Bridgeport Connecticut'],
   // Vermont
   [549, 341, 'Burlington VT'],
   [550, 341, 'Waterbury Center'],
@@ -1181,4 +1181,8 @@ export const placeTree: [number, number, string][] = [
   [969, 358, 'Painesville'],
   // Colorado
   [970, 332, 'Oak Creek CO'],
+  // Eastern Sierra
+  [971, 644, 'Bridgeport CA|Bridgeport California'],
+  // Nevada
+  [972, 331, 'Austin NV|Austin Nevada'],
 ]

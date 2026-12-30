@@ -96,3 +96,33 @@ test('geographic aliases expand upwards, deduplicate results and apply to hosted
   assert.deepEqual(engine.search({ ...filter, at: 3 }), [])
   assert.deepEqual(engine.search({ ...filter, categories: ['Food'] }), [])
 })
+
+test('same-name cities share a search term without sharing states or countries', () => {
+  const entries: Entry[] = []
+  for (const [id, hometown] of [
+    ['ca', 'Bridgeport, CA'],
+    ['ct', 'Bridgeport, CT'],
+    ['nv', 'Austin, Nevada'],
+    ['tx', 'Austin, TX'],
+    ['wa', 'Vancouver, WA'],
+    ['bc', 'Vancouver, BC'],
+  ]) {
+    const base = { name: 'Gathering', description: '', category: 'Other', address: '' }
+    entries.push({ ...base, kind: 'camp', id, hometown, places: hometownPlaces(hometown) })
+    entries.push({ ...base, kind: 'event', id: id + '-event', venue: id })
+  }
+  const engine = new SearchEngine(entries)
+  function find(text: string) {
+    return engine.search({ ...initial, sort: 'discover', kind: 'event', text }).sort()
+  }
+  assert.deepEqual(find('Bridgeport'), ['ca-event', 'ct-event'])
+  assert.deepEqual(find('California'), ['ca-event'])
+  assert.deepEqual(find('Connecticut'), ['ct-event'])
+  assert.deepEqual(find('New England'), ['ct-event'])
+  assert.deepEqual(hometownPlaces('Bridgeport'), [])
+  assert.deepEqual(find('Austin'), ['nv-event', 'tx-event'])
+  assert.deepEqual(find('Texas'), ['tx-event'])
+  assert.deepEqual(find('Nevada'), ['nv-event'])
+  assert.deepEqual(find('Vancouver'), ['bc-event', 'wa-event'])
+  assert.deepEqual(find('Canada'), ['bc-event'])
+})
