@@ -1054,7 +1054,6 @@ dialog::backdrop {
 }
 .result.past .copy :is(strong, .metadata, .eyebrow),
 .slot.past,
-.slot.past strong,
 .venue-time.past,
 .plan-row.past .link-row :is(strong, b) {
   color: var(--soft);
@@ -1063,7 +1062,14 @@ dialog::backdrop {
   background: var(--shade);
   color: var(--soft);
 }
-.slot.matched {
+.slot.past > span {
+  color: color-mix(in srgb, var(--soft) 94%, var(--paper));
+}
+.slot.past strong {
+  color: inherit;
+  font-weight: 520;
+}
+.slot.matched:not(.past) {
   color: var(--red);
 }
 .plan-row {

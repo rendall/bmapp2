@@ -476,7 +476,7 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await expect(page.locator('.details')).not.toContainText(/Aug |Sep /)
     await slots
       .nth(1)
-      .getByRole('button', { name: /Save session\. Yesterday/ })
+      .getByRole('button', { name: /Save session\. Started yesterday/ })
       .tap()
     await slots
       .nth(3)
