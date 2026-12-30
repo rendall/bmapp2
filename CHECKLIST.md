@@ -78,13 +78,15 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 
 ### Exploring the schedule
 
-Open 2026 with **Start time** selected. Drag the slider to Wednesday, September 2 at 2:15 PM. Slide up from the track to fine-tune the time in 15-minute increments. Check that **Cameltopia Hump Day Party** is first. Scroll up one row for **Connect Deeper Because It Feels Good**. Scroll down again through Cameltopia to **Watts and Harps** at 2:30 PM. The map follows the visible rows.
+Open 2026 with **Start time** selected. Drag the slider to Wednesday, September 2 at 2:15 PM. Slide up from the track to fine-tune the time in 15-minute increments. Check that **Cameltopia Hump Day Party** is first. Scroll up one row into **Underway** for **AA Meeting (Alcoholics Anonymous)**. Scroll down again through Cameltopia to **Watts and Harps** at 2:30 PM. The map follows the visible rows.
 
 Move the slider to 2:45 PM. The list opens at the 3 PM starts. Scroll up to find **Watts and Harps**. The session of **Connect Deeper Because It Feels Good** that ended at 2:45 PM should be gone. Check that crossing midnight in either direction works without choosing a day.
 
-During the selected year’s Burn week, open the guide. Check that **Now** is selected at the far left and the slider spans the rest of the week. Scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag to a future time and check that it stays fixed while its relative label changes. Return to the left edge to follow **Now** again. Remove the time pill in portrait or choose **All week** on the map, then reopen the slider to check that you can reach the first day.
+Simulate **Now** at 2:30 PM on Wednesday in **Playa Time**. Leave **Watts and Harps** in view for a minute. Check that it stays in place under **Underway** and changes from **Ends in 30 minutes** to **Ends in 29 minutes**. Tap the refresh arrow beside Now. Check for **Starts in 29 minutes** and scroll up one row for **Connect Deeper Because It Feels Good**, ending in 14 minutes.
 
-**Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown. In **All week**, events stay chronological and you can choose which sessions to save.
+During the selected year’s Burn week, open the guide. Check that **Now** is selected at the far left and the slider spans the rest of the week. Scroll ahead and return to the app a few minutes later. Check that the selected time advances without losing your place. Drag to a future time and check that it stays fixed while its relative label changes. Return to the left edge to follow **Now** again. Enable **Show past events** in Filters and drag all the way left to reach the first day.
+
+**Also Thu & Fri** means you can catch another session. **Last chance** marks the final session of a recurring event. Tap the bookmark to save the time shown.
 
 ### 2017 itinerary and time filter
 

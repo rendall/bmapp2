@@ -31,7 +31,7 @@ const search = new SearchEngine(entries)
 function activeIds(engine: SearchEngine, at: number) {
   return engine
     .sections({ ...initial, kind: 'event', at })
-    .flatMap((group) => (group.start !== null && group.start <= at ? group.ids : []))
+    .flatMap((group) => (group.start === 'underway' || group.start === at ? group.ids : []))
 }
 const results = activeIds(search, at)
 assert.deepEqual(results.sort(), expected)

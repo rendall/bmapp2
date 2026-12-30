@@ -16,7 +16,7 @@ test('Playa Time uses the Black Rock City calendar and six hours of relative tim
     ['02T17:30', 'In 3 hours'],
     ['02T18:00', 'In 3½ hours'],
     ['02T20:30', 'In 6 hours'],
-    ['02T22:00', 'Tonight at 10'],
+    ['02T22:00', 'Tonight at 10 PM'],
     ['03T00:00', 'Tonight at midnight'],
     ['03T09:00', 'Tomorrow at 9 AM'],
     ['04T15:00', 'Friday at 3 PM'],
@@ -43,6 +43,33 @@ test('the chosen time cannot change the status of an occurrence', () => {
   assert.equal(view.row(slot, true), 'Ends in 45 minutes')
   assert.equal(view.end({ ...slot, end: now }), 'Ended just now')
   assert.equal(view.when(instant('03T12:00')), 'Tomorrow at noon')
-  assert.equal(view.when(instant('02T20:31')), 'Tonight at 8:31')
+  assert.equal(view.when(instant('02T20:31')), 'Tonight at 8:31 PM')
   assert.equal(view.row({ start: instant('02T18:00'), end: instant('02T19:30') }, true), '1h 30m')
+})
+
+test('Playa Time names both sides of the event without changing the slider label', () => {
+  const time = timeDisplay(now, true)
+  const start = instant('02T15:15')
+  const session = { start, end: instant('02T16:00') }
+  assert.equal(time.full(now), 'Starts now')
+  assert.equal(time.full(start), 'Starts in 45 minutes')
+  assert.equal(time.stamp(start), 'In 45 minutes')
+  assert.equal(time.row(session, false), 'Starts in 45 minutes')
+  assert.equal(time.summary(session), 'Starts in 45 minutes · Ends in 1½ hours')
+  assert.equal(time.full(instant('02T22:00')), 'Starts tonight at 10 PM')
+  assert.equal(time.full(instant('04T15:00')), 'Starts Friday at 3 PM')
+  assert.equal(timeDisplay(start, true).row(session, true), 'Ends in 45 minutes')
+  assert.equal(timeDisplay(instant('02T23:45'), true).full(instant('03T00:00')), 'Starts in 15 minutes')
+})
+
+test('a projected end uses the selected time in Explore without changing the guide clock', () => {
+  const view = timeDisplay(instant('02T10:45'), true)
+  const talks = { start: instant('02T11:30'), end: instant('02T12:30') }
+  assert.equal(view.row(talks, true, instant('02T11:00')), '1h')
+  assert.equal(view.row(talks, true, talks.start), 'Ends in an hour')
+  assert.equal(view.row(talks, true, instant('02T12:00')), 'Ends in 30 minutes')
+  assert.equal(view.row(talks, true, instant('02T12:15')), 'Ends in 15 minutes')
+  assert.equal(view.summary(talks), 'Starts in 45 minutes · Ends in 1 hr 45 min')
+  assert.equal(view.ended(talks), false)
+  assert.equal(timeDisplay(talks.end, true).row(talks, true, talks.start), 'Ended just now')
 })

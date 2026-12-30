@@ -20,8 +20,9 @@
     SearchX,
   } from '@lucide/svelte'
   import { initial, type Filters, type Response } from './lib/search.ts'
-  import { inWeek, recurrence, sessionAt, type SearchSection } from './lib/schedule.ts'
+  import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
+    advance,
     landing,
     layoutGroups,
     readingPosition,
@@ -123,6 +124,7 @@
   let filters = $state<Filters>({ ...initial })
   const live = $derived(filters.at === now)
   const selectedTime = $derived(filters.at ?? leftEdge)
+  const projected = $derived(time.playa && selectedTime > now)
   let worker: Worker
   let searching = $state(true)
   let broken = $state(false)
@@ -172,9 +174,9 @@
   const visible = $derived.by(() => {
     const rows = new Map<Entry, Slot | undefined>()
     for (const group of windows) {
-      for (const id of group.ids.slice(group.first, group.end)) {
-        const entry = entries.get(id)!
-        if (!rows.has(entry)) rows.set(entry, slotFor(entry, group.start))
+      for (let i = group.first; i < group.end; i++) {
+        const entry = entries.get(group.ids[i])!
+        if (!rows.has(entry)) rows.set(entry, slotFor(entry, rowStart(group, i)))
       }
     }
     return rows
@@ -280,6 +282,14 @@
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
     else run()
   }
+  function advanceTimeline() {
+    const next = advance(results, selectedTime)
+    if (next === results) return
+    const position = readingPosition(sections, scroll, rowHeight)
+    results = next
+    positionList(restorePosition(sections, position, rowHeight) ?? target)
+  }
+
   // This offset lives only as long as this guide. A change to Now jumps the
   // timeline to it, but a normal tick must leave a future selection alone.
   let simulatedOffset = $state<number>()
@@ -314,7 +324,10 @@
       change({ at: now })
     } else if (duringBurn) {
       if (wasLive || (filters.at !== null && filters.at < leftEdge)) filters.at = minute
-      if (previous !== selectedTime && !pausedTime) query(true)
+      if (previous !== selectedTime && !pausedTime) {
+        if (filters.sort === 'time') advanceTimeline()
+        else query(true)
+      }
     }
     minuteTimer = setTimeout(refreshClock, 60000 - (timestamp % 60000))
   }
@@ -456,13 +469,19 @@
     setPast(false)
     query(previous === selectedTime)
   }
-  function rowId(entry: Entry, start: number | null) {
-    return entry.id + (start === null ? '' : '-' + start)
+  function sectionLabel(start: SearchSection['start']) {
+    if (start === null) return 'Places & unscheduled'
+    if (start === 'underway') return projected ? 'Underway at ' + clock(selectedTime) : 'Underway'
+    if (projected && start === selectedTime) return 'Starts at ' + clock(start)
+    return time.full(start)
+  }
+  function rowId(id: string, start: number | null) {
+    return id + (start === null ? '' : '-' + start)
   }
   function openEntry(e: Entry, slot?: Slot) {
     const match = slot ?? (!id && !itinerary ? visible.get(e) : undefined)
     if (!id) {
-      focus = rowId(e, grouped ? (match?.start ?? null) : null)
+      focus = rowId(e.id, grouped ? (match?.start ?? null) : null)
     }
     open(e, {
       layout: layout === 'map' ? 'split' : layout,
@@ -673,6 +692,7 @@
         {toggleMode}
         {duringBurn}
         change={setTime}
+        refresh={query}
         bind:show={picking}
         controls={toolButtons}
       />
@@ -786,7 +806,7 @@
       {
         highlight: hovered === entry.id,
         past: slot && time.ended(slot),
-        underway: slot && resultTime !== null && active(slot, resultTime),
+        underway: slot && resultTime !== null && active(slot, selectedTime),
       },
     ]}
     role="listitem"
@@ -797,7 +817,7 @@
   >
     <button
       class="result-info"
-      id={'row-' + rowId(entry, start)}
+      id={'row-' + rowId(entry.id, start)}
       onclick={() => openEntry(entry, slot)}
       onfocus={() => (hovered = entry.id)}
       onblur={() => (hovered = '')}
@@ -815,7 +835,7 @@
         <strong>{entry.name}</strong>
         <span class="metadata">
           {#if slot}<span class="occurrence">
-              <Clock3 />{time.row(slot, grouped)}
+              <Clock3 />{time.row(slot, grouped, selectedTime)}
               {#if time.state(slot) && !(time.playa && time.ended(slot))}<span class="sr-only">
                   {time.state(slot)}
                 </span>{/if}
@@ -921,32 +941,27 @@
         {:else}
           <div style:height={extent + 'px'} style:padding-top={(windows[0]?.top ?? 0) + 'px'}>
             {#each windows as group (group.start)}
+              {const label = $derived(sectionLabel(group.start))}
               <div>
-                {#if group.start !== null}
+                {#if grouped}
                   <h3 class="group-heading">
-                    {#if time.playa}
-                      {time.when(group.start)}
-                    {:else}
+                    {#if !time.playa && typeof group.start === 'number'}
                       {clock(group.start)}<small>{time.day(group.start)}</small>
+                    {:else}
+                      {label}
                     {/if}
                   </h3>
-                {:else if grouped}
-                  <h3 class="group-heading">Places &amp; unscheduled</h3>
                 {/if}
                 <div
                   role={grouped ? 'list' : undefined}
-                  aria-label={group.start !== null
-                    ? time.full(group.start)
-                    : grouped
-                      ? 'Camps & art'
-                      : undefined}
+                  aria-label={grouped ? label : undefined}
                   style:height={group.ids.length * rowHeight + 'px'}
                 >
                   <div style:transform={'translateY(' + group.from * rowHeight + 'px)'}>
-                    {#each group.ids.slice(group.from, group.to) as entryId, i (entryId)}
+                    {#each group.ids.slice(group.from, group.to) as entryId, i (rowId(entryId, rowStart(group, group.from + i)))}
                       {@render resultRow(
                         entries.get(entryId)!,
-                        group.start,
+                        rowStart(group, group.from + i),
                         group.from + i + 1,
                         group.ids.length,
                       )}
@@ -1064,6 +1079,7 @@
         {duringBurn}
         quick={compact && minimal}
         change={setTime}
+        refresh={query}
       />{/if}
   </section>
   <button

@@ -46,7 +46,7 @@ export function relativeTime(t: number, now: number) {
   const delta = calendarDay(t) - calendarDay(now)
   const time = spokenClock(t)
   if (delta === 1 && time === 'midnight') return 'Tonight at midnight'
-  if (delta === 0 && Number(hour(t)) >= 18) return 'Tonight at ' + time.replace(' PM', '')
+  if (delta === 0 && Number(hour(t)) >= 18) return 'Tonight at ' + time
   if (delta === 0 && time === 'midnight') return 'Midnight this morning'
   const day = delta === 0 ? 'Today' : delta === 1 ? 'Tomorrow' : delta === -1 ? 'Yesterday' : dayName(t)
   return day + ' at ' + time
@@ -59,6 +59,17 @@ function duration(slot: Slot) {
   return [h && h + 'h', rest && rest + 'm'].filter(Boolean).join(' ')
 }
 
+function phrase(verb: string, label: string) {
+  // Keep the capitals on weekdays and AM/PM.
+  return (
+    verb +
+    ' ' +
+    label.replace(/^(In |Today |Tonight |Tomorrow |Yesterday |Now$|An |Midnight )/, (s) =>
+      s.toLowerCase(),
+    )
+  )
+}
+
 export function timeDisplay(now: number, playa: boolean) {
   const when = (t: number) => relativeTime(t, now)
   const day = (t: number) => {
@@ -68,29 +79,29 @@ export function timeDisplay(now: number, playa: boolean) {
   }
   const compact = (t: number) => (playa ? when(t) : weekday(t) + ' ' + clock(t))
   const stamp = (t: number) => (playa ? when(t) : weekday(t) + ', ' + shortDate(t) + ' · ' + clock(t))
-  const full = (t: number) => (playa ? when(t) : fullDay(t) + ' ' + clock(t))
+  const full = (t: number) => {
+    if (!playa) return fullDay(t) + ' ' + clock(t)
+    return phrase(t < now ? 'Started' : 'Starts', when(t))
+  }
   const ended = (s: Slot) => s.end <= now
   const state = (s: Slot) => (ended(s) ? 'Ended' : active(s, now) ? 'Happening now' : '')
-  const start = (s: Slot) => (active(s, now) ? 'Happening now' : when(s.start))
+  const start = (s: Slot) =>
+    active(s, now) ? 'Happening now' : ended(s) ? when(s.start) : full(s.start)
   const end = (s: Slot) => {
     if (s.end === now) return 'Ended just now'
-    const label = when(s.end)
-    return (
-      (ended(s) ? 'Ended ' : 'Ends ') +
-      (/^(In |Today |Tonight |Tomorrow |Yesterday )/.test(label)
-        ? label[0].toLowerCase() + label.slice(1)
-        : label)
-    )
+    return phrase(ended(s) ? 'Ended' : 'Ends', when(s.end))
   }
   const summary = (s: Slot) => {
     if (!playa) return fullDay(s.start) + ' · ' + span(s)
     return start(s) + ' · ' + end(s)
   }
-  const row = (s: Slot, grouped: boolean) => {
+  const row = (s: Slot, grouped: boolean, at = now) => {
     if (!playa) return grouped ? span(s) : compact(s.start)
-    if (active(s, now)) return end(s)
-    if (ended(s)) return grouped ? 'Ended · ' + duration(s) : end(s)
-    return grouped ? duration(s) : when(s.start)
+    // Only the remaining time at a future stop uses the slider as its origin.
+    // Whether the session has ended always comes from the guide clock.
+    if (grouped && at > now && active(s, at)) return phrase('Ends', relativeTime(s.end, at))
+    if (active(s, now) || ended(s)) return end(s)
+    return grouped ? duration(s) : full(s.start)
   }
   return { now, playa, when, day, compact, stamp, full, ended, state, start, end, summary, row }
 }
