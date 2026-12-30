@@ -11,6 +11,7 @@
     time,
     toggleMode,
     duringBurn,
+    previewCount,
     change,
     refresh,
     quick = false,
@@ -28,6 +29,7 @@
     setPicker: (open: boolean) => void
     controls?: Snippet
     quick?: boolean
+    previewCount: (at: number) => string
     change: (n: number) => void
     refresh: () => void
   } = $props()
@@ -35,6 +37,7 @@
   const last = $derived(lastDay + day - quarter)
   let preview = $state<number>()
   const value = $derived(Math.max(start, preview ?? at ?? start))
+  const count = $derived(previewCount(value))
   const following = $derived(value === time.now)
   const label = $derived(time.stamp(value))
   const spoken = $derived(label.replace(/ min(?= ago|$)/, ' minutes'))
@@ -110,13 +113,14 @@
 <div class={['timebar', { expanded: show, scrubbing, timed: at !== null }]}>
   {#if show}
     <div class="time-options">
-      {#if controls}{@render controls()}{:else}<Clock3 size={16} />{/if}
       {#if preview !== undefined}
+        <span class="time-count">{count}</span>
         <div class="time-label">
           <strong>{label}</strong>
           {@render dragHint()}
         </div>
       {:else}
+        {#if controls}{@render controls()}{:else}<Clock3 size={16} />{/if}
         <TimeSwitch playa={time.playa} toggle={toggleMode} headline={label} />
         {#if time.playa && following && duringBurn}
           <button
@@ -141,7 +145,10 @@
     </div>
   {:else}
     {#if scrubbing && preview !== undefined}
-      {@render dragHint()}
+      <span class="quick-preview">
+        <span class="time-count">{count}</span>
+        {@render dragHint()}
+      </span>
     {/if}
     <button
       class="when"
@@ -157,6 +164,7 @@
     </button>
   {/if}
   {#if show || scrubbing}
+    <span id="timeline-count" hidden>{count}</span>
     <!-- Handle pointer gestures on the track so the native thumb doesn't jump
              to the raw touch position while fine-tuning. The range keeps keyboard and screen reader support. -->
     <span
@@ -176,6 +184,7 @@
         step="1"
         value={step}
         aria-label="Timeline"
+        aria-describedby="timeline-count"
         aria-valuetext={time.playa ? spoken : time.day(value) + ', ' + clock(value)}
         disabled={steps === 0}
         oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
@@ -183,3 +192,18 @@
     </span>
   {/if}
 </div>
+
+<style>
+  .time-count {
+    color: var(--success);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 7.5em;
+  }
+  .quick-preview {
+    display: grid;
+    gap: 2px;
+  }
+</style>

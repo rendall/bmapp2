@@ -142,7 +142,7 @@ test('interacting with a card replaces its history entry and Close returns strai
     await page.locator('.status.ready').waitFor()
     await button(page, 'Filters').tap()
     await button(page, 'Camps').tap()
-    await button(page, 'Apply filters').tap()
+    await button(page, 'Close filters').tap()
     await button(page, 'Search').tap()
     await page.getByRole('searchbox').fill('Disorient')
     await button(page, 'Done searching').tap()

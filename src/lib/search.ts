@@ -9,7 +9,10 @@ export { initial, type Filters } from './filters.ts'
 export interface Query extends Filters {
   request: number
 }
-export type Response = { request: number; at: number | null; sections: SearchSection[] }
+export type PreviewQuery = Omit<Query, 'at'> & { preview: true }
+export type Response =
+  | { request: number; at: number | null; sections: SearchSection[] }
+  | { request: number; ends: Float64Array }
 const fold = (s: string) =>
   s
     .normalize('NFD')
@@ -61,7 +64,7 @@ export class SearchEngine {
   search(filters: Filters) {
     return this.sections(filters).flatMap((section) => section.ids)
   }
-  sections({ text, kind, categories, audience, at, sort }: Filters): SearchSection[] {
+  private matches({ text, kind, categories, audience, at, sort }: Filters) {
     const q = fold(text.trim())
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
@@ -102,6 +105,27 @@ export class SearchEngine {
     } else {
       for (const { entry } of this.rows) if (eligible(entry)) matches.push(entry)
     }
+    return matches
+  }
+
+  // One expiry per possible result. Moving the slider then only needs to
+  // count unexpired rows, without re-running fuzzy search or sorting.
+  timelineEnds(filters: Omit<Filters, 'at'>) {
+    const ends: number[] = []
+    for (const entry of this.matches({ ...filters, at: null })) {
+      if (entry.kind !== 'event') ends.push(Infinity)
+      else if (entry.times?.length) {
+        if (filters.sort === 'time') {
+          for (const slot of entry.times) ends.push(slot.end)
+        } else ends.push(Math.max(...entry.times.map((slot) => slot.end)))
+      } else if (filters.kind === 'all' && filters.sort === 'time') ends.push(Infinity)
+    }
+    return new Float64Array(ends)
+  }
+
+  sections(filters: Filters): SearchSection[] {
+    const { at, sort, kind } = filters
+    const matches = this.matches(filters)
     if (sort === 'time') {
       const timeline = byTime(matches, at ?? -Infinity)
       // A schedule can only count sessions. Keep unscheduled listings

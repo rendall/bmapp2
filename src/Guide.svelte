@@ -20,7 +20,7 @@
     SearchX,
   } from '@lucide/svelte'
   import { initial, type Filters } from './lib/filters.ts'
-  import type { Response } from './lib/search.ts'
+  import type { PreviewQuery, Response } from './lib/search.ts'
   import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
     advance,
@@ -124,11 +124,22 @@
   let showPast = $state(false)
   const leftEdge = $derived(showPast ? opening : now)
   let filters = $state<Filters>({ ...initial, audience: readAudience() })
+  function countLabel(count: number, kind: Filters['kind'], specific = false) {
+    const unit =
+      kind === 'event' && filters.sort === 'time'
+        ? 'session'
+        : specific && kind !== 'all'
+          ? kind === 'art'
+            ? 'artwork'
+            : kind
+          : 'result'
+    return count.toLocaleString('en-US') + ' ' + unit + (count === 1 ? '' : 's')
+  }
   const live = $derived(filters.at === now)
   const timePill = $derived(filters.at !== null && !live ? time.compact(filters.at) : '')
   const selectedTime = $derived(filters.at ?? leftEdge)
   const projected = $derived(time.playa && selectedTime > now)
-  let worker: Worker
+  let worker = $state.raw<Worker>()
   let searching = $state(true)
   let broken = $state(false)
   let request = 0
@@ -247,6 +258,10 @@
     broken = false
     worker = new Worker(new URL('./lib/search.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
+      if ('ends' in data) {
+        if (data.request === previewRequest) previewEnds = data.ends
+        return
+      }
       if (data.request !== request) return
       const position =
         preserveScroll && Math.abs(scroll - target) > 1
@@ -274,7 +289,7 @@
     clearTimeout(searchTimer)
     // Keep the time for the return to events. Places have no schedule.
     const run = () =>
-      worker.postMessage({
+      worker?.postMessage({
         ...$state.snapshot(filters),
         at: pausedTime ? null : filters.sort === 'time' ? selectedTime : filters.at,
         request,
@@ -341,7 +356,7 @@
     return () => {
       clearTimeout(searchTimer)
       clearTimeout(minuteTimer)
-      worker.terminate()
+      worker?.terminate()
     }
   })
   // New cards inherit the divider. Back and Forward restore each visit's
@@ -452,23 +467,20 @@
     if (previous < leftEdge) filters.at = now
     else if (previous !== leftEdge) filters.at = previous
   }
-  function applyFilters(partial: Partial<Filters>, past: boolean) {
+  function applyFilters(partial: Partial<Filters>, past = showPast) {
     const previous = selectedTime
     setPast(past)
     const keepPosition =
       previous === selectedTime &&
       (partial.kind ?? filters.kind) === filters.kind &&
-      filters.audience === partial.audience &&
-      filters.categories.length === partial.categories?.length &&
-      filters.categories.every((activity, i) => activity === partial.categories?.[i])
+      (partial.audience ?? filters.audience) === filters.audience &&
+      (!partial.categories || (!partial.categories.length && !filters.categories.length))
+    if (partial.audience) saveAudience(partial.audience)
     Object.assign(filters, partial)
-    saveAudience(filters.audience)
     query(keepPosition)
   }
   function removePast() {
-    const previous = selectedTime
-    setPast(false)
-    query(previous === selectedTime)
+    applyFilters({}, false)
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
@@ -493,11 +505,32 @@
   function category(kind: Filters['kind']) {
     change({ kind })
   }
+  // A first time selection opens Events. If the reader subsequently
+  // removes the Events pill, keep All while they adjust the time.
+  const timelineKind = $derived(filters.kind === 'all' && filters.at !== null ? 'all' : 'event')
+  let previewRequest = 0
+  let previewEnds = $state.raw<Float64Array>()
+  $effect(() => {
+    if (!worker || !(picking || (minimal && filters.at !== null))) return
+    previewEnds = undefined
+    worker.postMessage({
+      preview: true,
+      request: ++previewRequest,
+      kind: timelineKind,
+      text: filters.text,
+      categories: [...filters.categories],
+      audience: filters.audience,
+      sort: filters.sort,
+    } satisfies PreviewQuery)
+  })
+  function previewCount(at: number) {
+    if (!previewEnds) return '…'
+    let count = 0
+    for (const end of previewEnds) if (end > at) count++
+    return countLabel(count, timelineKind)
+  }
   function setTime(at: number) {
-    // A first time selection opens Events. If the reader subsequently
-    // removes the Events pill, keep All while they adjust the time.
-    const mixed = filters.kind === 'all' && filters.at !== null
-    change({ at, kind: mixed ? 'all' : 'event' })
+    change({ at, kind: timelineKind })
   }
   async function setPicker(open: boolean) {
     picking = open
@@ -572,17 +605,7 @@
 {/snippet}
 {#snippet resultSummary()}
   <h2 aria-live="polite">
-    {searching && !results.length
-      ? 'Searching…'
-      : resultCount.toLocaleString('en-US') +
-        ' ' +
-        (filters.sort === 'time' && filters.kind === 'event'
-          ? resultCount === 1
-            ? 'session'
-            : 'sessions'
-          : resultCount === 1
-            ? 'result'
-            : 'results')}
+    {searching && !results.length ? 'Searching…' : countLabel(resultCount, filters.kind)}
   </h2>
   <label class="sorting" title="Sort results">
     <ArrowDownWideNarrow size={16} /><span>
@@ -702,6 +725,7 @@
         {time}
         {toggleMode}
         {duringBurn}
+        {previewCount}
         change={setTime}
         refresh={query}
         show={picking}
@@ -1091,6 +1115,7 @@
         {toggleMode}
         {duringBurn}
         quick={compact && minimal}
+        {previewCount}
         change={setTime}
         refresh={query}
       />{/if}
@@ -1117,5 +1142,6 @@
   {activities}
   {hasProfiles}
   {showPast}
-  apply={applyFilters}
+  change={applyFilters}
+  count={searching || broken ? '' : countLabel(resultCount, filters.kind, true)}
 />
