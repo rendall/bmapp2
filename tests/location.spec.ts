@@ -138,8 +138,10 @@ test('keyboard marking stays specific to a guide and removing that guide clears 
     await guides.waitFor()
     const map = page.getByRole('application', { name: /City map/ })
     await map.press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // Escape hides the native dialog before its close handler clears the pending point.
+    await expect(page.locator('#marker-question')).toHaveCount(0)
     await map.press('Enter')
     await button(page, 'Yes').click()
     await expect(button(page, 'Your location')).toBeVisible()

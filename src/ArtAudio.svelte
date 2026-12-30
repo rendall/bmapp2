@@ -19,7 +19,7 @@
   <div class={['tour-player', { mini: !entry }]} role="group" aria-label="Art audio tour">
     <button
       class="play"
-      aria-label={(playing ? 'Pause' : loading ? 'Cancel' : 'Play') +
+      aria-label={(loading ? 'Cancel' : playing ? 'Pause' : 'Play') +
         ' audio for ' +
         (entry?.name ?? player.name)}
       onclick={() => {

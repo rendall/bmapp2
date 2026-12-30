@@ -49,6 +49,18 @@ test('audio is optional, follows playback across navigation and respects removal
   const pause = button('Pause audio for Resonance Tree')
   const ready = page.getByRole('button', { name: /Offline ready/ })
   const url = site.origin + '/#/explore/2026/' + id
+  // A browser can fire "play" before the play() promise resolves. Keep that
+  // window open long enough to check which action the button offers.
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = async function () {
+      await play.call(this)
+      if (!sessionStorage.getItem('holdFirstPlay')) {
+        sessionStorage.setItem('holdFirstPlay', 'true')
+        await new Promise((resolve) => window.addEventListener('releaseplay', resolve, { once: true }))
+      }
+    }
+  })
   const requests: string[] = []
   await page.route(recordings, async (route) => {
     const req = route.request()
@@ -62,9 +74,14 @@ test('audio is optional, follows playback across navigation and respects removal
     await expect(play).toBeVisible()
     expect(requests).toEqual([])
     await play.tap()
+    await page.waitForFunction(() => sessionStorage.getItem('holdFirstPlay') === 'true')
+    await expect(button('Cancel audio for Resonance Tree')).toBeVisible()
+    await page.evaluate(() => window.dispatchEvent(new Event('releaseplay')))
     await expect(pause).toBeVisible()
     await button('Close details').tap()
+    await expect(button('Stop audio')).toBeVisible()
     await pause.tap()
+    await expect(play).toBeVisible()
     await expect(button('Stop audio')).toBeVisible()
     await context.setOffline(true)
     await page.goto(url)
