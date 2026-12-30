@@ -195,13 +195,13 @@ test('the compact time picker combines the date and time, and spans both landsca
   try {
     await page.clock.setFixedTime(new Date('2026-09-03T09:45:00-07:00'))
     await open(page, site.origin)
-    await select(page, 8)
+    await select(page, 9)
     const picker = page.locator('.timebar.expanded')
-    await expect(picker.locator('strong')).toHaveText('In 2 hours')
+    await expect(picker.locator('strong')).toHaveText('In 2¼ hours')
     await expect(picker.locator('.time-label small')).toHaveText('Playa Time')
     await button(page, 'Switch to Default Time').tap()
-    await expect(picker.locator('strong')).toHaveText('Thu, Sep 3 · 11:45 AM')
-    await expect(slider(page)).toHaveValue('8')
+    await expect(picker.locator('strong')).toHaveText('Thu, Sep 3 · 12:00 PM')
+    await expect(slider(page)).toHaveValue('9')
     await button(page, 'Switch to Playa Time').tap()
     await expect(picker).not.toContainText(/Black Rock City|Playa time/)
     await expect(picker.getByRole('group', { name: 'Explore tools' }).getByRole('button')).toHaveCount(3)
@@ -616,8 +616,9 @@ test('browsing is independent of simulated Now, including after sleep and across
     await expect(slider(page)).toHaveValue('0')
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await select(page, 12)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 3 hours')
     await wake(5)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 2 hr 55 min')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In about 3 hours')
     await expect(page.getByRole('heading', { name: 'Starts at 3:00 PM' })).toBeInViewport()
     await expect(page.locator('.result').filter({ hasText: 'EcoMeditation' }).first()).toContainText(
       'Ends in an hour',

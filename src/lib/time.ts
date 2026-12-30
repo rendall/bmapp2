@@ -1,6 +1,7 @@
 import { active, clock, fullDay, shortDate, span, weekday, zone, type Slot } from './catalog.ts'
 
 const relative = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' })
+const fractions = ['', '¼', '½', '¾']
 const dayName = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long' }).format
 const localDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: zone,
@@ -20,17 +21,18 @@ function calendarDay(t: number) {
 
 function elapsed(minutes: number) {
   const distance = Math.abs(minutes)
-  if (distance === 0) return 'Now'
-  if (distance === 60) return minutes > 0 ? 'In an hour' : 'An hour ago'
-  if (distance < 60 || distance % 60 === 0) {
-    const text =
-      distance < 60 ? relative.format(minutes, 'minute') : relative.format(minutes / 60, 'hour')
+  if (distance < 60) {
+    const whole = Math.round(distance)
+    if (!whole) return 'Now'
+    const text = relative.format(minutes > 0 ? whole : -whole, 'minute')
     return text[0].toUpperCase() + text.slice(1)
   }
-  const h = Math.floor(distance / 60)
-  const rest = distance % 60
-  const length = rest === 30 ? h + '½ hours' : h + ' hr ' + rest + ' min'
-  return minutes > 0 ? 'In ' + length : length + ' ago'
+  // Round the interval once so the midpoint is exactly 7½ minutes in either direction.
+  const quarters = Math.round(distance / 15)
+  const length =
+    quarters === 4 ? 'an hour' : Math.floor(quarters / 4) + fractions[quarters % 4] + ' hours'
+  const label = distance === quarters * 15 ? length : 'about ' + length
+  return minutes > 0 ? 'In ' + label : label[0].toUpperCase() + label.slice(1) + ' ago'
 }
 
 function spokenClock(t: number) {
@@ -41,7 +43,7 @@ function spokenClock(t: number) {
 }
 
 export function relativeTime(t: number, now: number) {
-  const minutes = Math.round((t - now) / 60000)
+  const minutes = (t - now) / 60000
   if (Math.abs(minutes) <= 360) return elapsed(minutes)
   const delta = calendarDay(t) - calendarDay(now)
   const time = spokenClock(t)
@@ -64,7 +66,7 @@ function phrase(verb: string, label: string) {
   return (
     verb +
     ' ' +
-    label.replace(/^(In |Today |Tonight |Tomorrow |Yesterday |Now$|An |Midnight )/, (s) =>
+    label.replace(/^(In |Today |Tonight |Tomorrow |Yesterday |Now$|An |About |Midnight )/, (s) =>
       s.toLowerCase(),
     )
   )
