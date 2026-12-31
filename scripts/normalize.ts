@@ -1,5 +1,7 @@
 import { hometownPlaces } from './hometowns.ts'
 import { photoURL } from '../src/lib/photos.ts'
+import { activities2026 } from './activities2026.ts'
+import { categoryOf } from '../src/lib/experience.ts'
 import { classifyCamps } from './programs.ts'
 import { TZDateMini } from '@date-fns/tz'
 import { day, validate, zone, type Entry, type Slot, type Kind } from '../src/lib/catalog.ts'
@@ -99,6 +101,9 @@ export function normalize(raw: Raw, year: number) {
       }
       entries.push(e)
       if (kind === 'event') {
+        const label = categoryOf(e.category)
+        if (year === 2026 && (label === 'Mature' || label === 'Kid-friendly'))
+          e.activity = activities2026.get(id)
         const linked = places.get(r.hosted_by_camp || r.located_at_art || '')
         const venue = linked?.kind === (r.hosted_by_camp ? 'camp' : 'art') ? linked : undefined
         e.venue = venue?.id

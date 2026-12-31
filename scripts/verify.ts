@@ -1,3 +1,4 @@
+import { activities2026 } from './activities2026.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { archive, legacy } from './source.ts'
@@ -150,6 +151,25 @@ function verify2026() {
   assert.equal(active.length, 355)
   const engine = new SearchEngine(guide.entries)
   const kids = { ...initial, kind: 'event', audience: 'kids' } as const
+  const categories = ['Arts & Crafts', 'Beverages', 'Class/Workshop', 'Food', 'Music/Party', 'Other']
+  const reviewed = events.filter((e) =>
+    ['Mature Audiences', 'Kids Activities'].includes(e.event_type?.label ?? ''),
+  )
+  assert.equal(reviewed.length, 164)
+  assert.equal(activities2026.size, reviewed.length)
+  for (const event of reviewed) {
+    const row = byId.get(event.uid)!
+    assert.equal(row.category, event.event_type?.label)
+    assert(categories.includes(row.activity!))
+    assert.equal(row.activity, activities2026.get(event.uid))
+  }
+  for (const audience of ['kids', 'mature', 'exclude', 'all'] as const) {
+    const filters = { ...kids, audience }
+    assert.deepEqual(engine.search({ ...filters, categories }), engine.search(filters))
+    assert.deepEqual(engine.timelineEnds({ ...filters, categories }), engine.timelineEnds(filters))
+  }
+  assert.equal(engine.search({ ...kids, categories: ['Arts & Crafts'] }).length, 28)
+  assert.equal(engine.search({ ...kids, audience: 'mature', categories: ['Beverages'] }).length, 13)
   const whole = engine.search(kids)
   assert.deepEqual(whole, engine.search({ ...kids, at: guide.firstDay }))
   assert.equal(whole.length, 105)

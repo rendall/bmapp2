@@ -443,3 +443,23 @@ test('artwork filters use explicit venue links and respect hidden mature listing
   assert.deepEqual(engine.search({ ...events, at: music.times![0].end }), [])
   assert.deepEqual(engine.search({ ...events, categories: ['Workshop'] }), [])
 })
+
+test('reviewed activities keep the original audience and count only matching sessions at mixed camps', () => {
+  const { entries } = normalize(fixture(), 2024)
+  const [camp, , event] = entries
+  camp.program = { total: 4, counts: { Mature: 2, 'Kid-friendly': 2 }, tags: ['Mature', 'Kid-friendly'] }
+  const mature = { ...event, id: 'adult', category: 'Mature Audiences', activity: 'Beverages' }
+  const kids = { ...event, id: 'child', category: 'Kids Activities', activity: 'Arts & Crafts' }
+  const engine = new SearchEngine([camp, mature, kids])
+  const drinks = { ...initial, categories: ['Beverages'], sort: 'name' as const }
+  assert.deepEqual(engine.search({ ...drinks, audience: 'mature' }).sort(), ['C', 'adult'])
+  assert.deepEqual(engine.search({ ...drinks, audience: 'kids' }), [])
+  assert.deepEqual(engine.search({ ...drinks, audience: 'exclude' }), [])
+  assert.deepEqual(
+    engine.search({ ...drinks, audience: 'kids', categories: ['Arts & Crafts'] }).sort(),
+    ['C', 'child'],
+  )
+  assert.deepEqual(engine.search({ ...drinks, text: 'Mature Audiences', audience: 'mature' }), ['adult'])
+  const old = new SearchEngine([{ ...kids, activity: undefined }])
+  assert.deepEqual(old.search({ ...drinks, audience: 'kids', categories: ['Other'] }), ['child'])
+})
