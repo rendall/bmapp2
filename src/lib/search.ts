@@ -45,7 +45,8 @@ function discover(entries: Entry[]) {
 }
 
 export class SearchEngine {
-  private readonly artEvents = new Map<string, Entry[]>()
+  private readonly artIds = new Set<string>()
+  private readonly eventsByVenue = new Map<string, Entry[]>()
   private readonly rows
   private readonly fuse
   private readonly alphabetical = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
@@ -55,10 +56,15 @@ export class SearchEngine {
     const camps = new Map<string, Set<number>>()
     for (const entry of entries) {
       if (entry.kind === 'camp' && entry.places) camps.set(entry.id, regions(entry.places))
-      if (entry.kind === 'art') this.artEvents.set(entry.id, [])
+      if (entry.kind === 'art') this.artIds.add(entry.id)
     }
-    for (const entry of entries)
-      if (entry.kind === 'event' && entry.venue) this.artEvents.get(entry.venue)?.push(entry)
+    // Use all linked listings, including unscheduled ones, before applying search or time filters.
+    for (const entry of entries) {
+      if (entry.kind !== 'event' || !entry.venue) continue
+      const events = this.eventsByVenue.get(entry.venue)
+      if (events) events.push(entry)
+      else this.eventsByVenue.set(entry.venue, [entry])
+    }
     this.rows = discover(entries).map((entry) => ({
       entry,
       regions: camps.get(entry.kind === 'event' ? (entry.venue ?? '') : entry.id),
@@ -81,9 +87,14 @@ export class SearchEngine {
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
       (!withAudio || audioIds?.has(e.id)) &&
-      (!withEvents || this.artEvents.get(e.id)?.some((event) => visibleAtVenue(event, audience))) &&
-      (!atArt || (e.venue && this.artEvents.has(e.venue))) &&
-      matchesExperience(e, audience, categories) &&
+      (!withEvents || this.eventsByVenue.get(e.id)?.some((event) => visibleAtVenue(event, audience))) &&
+      (!atArt || (e.venue && this.artIds.has(e.venue))) &&
+      matchesExperience(
+        e,
+        audience,
+        categories,
+        e.kind === 'camp' ? this.eventsByVenue.get(e.id) : undefined,
+      ) &&
       (at === null || e.kind !== 'event' || sort === 'time' || e.times?.some((t) => t.end > at))
     const matches: Entry[] = []
     if (q) {

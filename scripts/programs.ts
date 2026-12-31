@@ -12,7 +12,7 @@ export function classifyCamps(entries: Entry[]) {
     const label = categoryOf(event.category)
     const sessions = event.times?.length ?? 0
     if (!sessions) {
-      // Exclude mature also covers listings whose times could not be parsed.
+      // Camp details still note mature listings without a scheduled session.
       if (label === 'Mature') camp.hasUnscheduledMature = true
       continue
     }

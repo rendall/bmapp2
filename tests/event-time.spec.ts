@@ -413,7 +413,7 @@ test('an offline guide enters and leaves Burn week on Playa time', async ({ page
     await expect(slider(page)).toBeEnabled()
     await expect(slider(page)).toHaveAttribute('max', '767')
     await button(page, 'Collapse time controls').tap()
-    await expect(page.getByText('7,773 results')).toBeVisible()
+    await expect(page.getByText('7,830 results')).toBeVisible()
   } finally {
     await site.stop()
   }
