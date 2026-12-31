@@ -585,8 +585,8 @@
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
-    if (start === 'underway') return projected ? 'Underway at ' + time.clock(selectedTime) : 'Underway'
-    if (projected && start === selectedTime) return 'Starts at ' + time.clock(start)
+    if (start === 'underway') return projected ? 'Underway at ' + time.headingClock(selectedTime) : 'Underway'
+    if (projected && start === selectedTime) return 'Starts at ' + time.headingClock(start)
     return time.full(start)
   }
   function rowId(id: string, start: number | null) {
@@ -742,6 +742,7 @@
     aria-label="Search events, camps, art"
     placeholder="Search events, camps, art…"
     type="search"
+    autocapitalize="none"
     enterkeyhint="search"
     bind:this={input}
     value={filters.text}

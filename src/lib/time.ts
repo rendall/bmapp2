@@ -46,18 +46,17 @@ function elapsed(minutes: number) {
   return minutes > 0 ? 'In ' + label : label[0].toUpperCase() + label.slice(1) + ' ago'
 }
 
-function spokenClock(t: number, clock: typeof clock12) {
-  const value = clock(t)
-  if (value === '12:00 AM') return 'midnight'
-  if (value === '12:00 PM') return 'noon'
-  return value.replace(':00 ', ' ')
+function namedClock(value: string) {
+  if (value === '12:00 AM' || value === '00:00') return 'midnight'
+  if (value === '12:00 PM' || value === '12:00') return 'noon'
+  return value
 }
 
 export function relativeTime(t: number, now: number, clock = clock12) {
   const minutes = (t - now) / 60000
   if (Math.abs(minutes) <= 360) return elapsed(minutes)
   const delta = calendarDay(t) - calendarDay(now)
-  const time = spokenClock(t, clock)
+  const time = namedClock(clock(t)).replace(':00 ', ' ')
   if (delta === 1 && time === 'midnight') return 'Tonight at midnight'
   if (delta === 0 && Number(hour(t)) >= 18) return 'Tonight at ' + time
   if (delta === 0 && time === 'midnight') return 'Midnight this morning'
@@ -121,6 +120,7 @@ export function timeDisplay(now: number, playa: boolean, use24 = false) {
     now,
     playa,
     clock,
+    headingClock: (t: number) => (playa ? namedClock(clock(t)) : clock(t)),
     span,
     when,
     day,

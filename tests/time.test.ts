@@ -129,6 +129,26 @@ test('24-hour clocks use Black Rock City midnight and keep relative durations', 
   }
   const time = timeDisplay(now, true, true)
   assert.equal(time.full(slot.start), 'Starts tonight at 23:45')
-  assert.equal(time.full(slot.end), 'Starts tomorrow at 00:00')
+  assert.equal(time.full(slot.end), 'Starts tonight at midnight')
   assert.equal(time.full(now + 600000), 'Starts in 10 minutes')
+})
+
+test('Playa Time names noon and midnight in both formats without changing nearby countdowns', () => {
+  const slot = { start: instant('02T21:00'), end: instant('03T00:00') }
+  for (const use24 of [false, true]) {
+    const view = timeDisplay(now, true, use24)
+    assert.equal(
+      view.summary(slot),
+      'Starts tonight at ' + (use24 ? '21:00' : '9 PM') + ' · Ends tonight at midnight',
+    )
+    assert.equal(view.stamp(instant('02T00:00')), 'Midnight this morning')
+    assert.equal(view.compact(instant('03T12:00')), 'Tomorrow at noon')
+    assert.equal(view.headingClock(slot.end), 'midnight')
+    assert.equal(view.headingClock(instant('03T12:00')), 'noon')
+    assert.equal(timeDisplay(instant('02T23:45'), true, use24).end(slot), 'Ends in 15 minutes')
+  }
+  const time = timeDisplay(now, true, true)
+  assert.equal(time.full(instant('03T00:15')), 'Starts tomorrow at 00:15')
+  assert.equal(time.full(instant('03T12:15')), 'Starts tomorrow at 12:15')
+  assert.equal(timeDisplay(now, false, true).headingClock(slot.end), '00:00')
 })
