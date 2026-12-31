@@ -57,7 +57,7 @@
   import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { readAudience, saveAudience, categoryOf } from './lib/experience.ts'
-  import { photoLookup } from './lib/photos.ts'
+  import { photoLookup } from './lib/photoLibrary.svelte.ts'
   import Details from './Details.svelte'
   import TimeBar from './TimeBar.svelte'
   import TimeSwitch from './TimeSwitch.svelte'
@@ -106,7 +106,9 @@
   } = $props()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
   let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
-  const photoFor = $derived(showPhotos ? photoLookup(catalog.year, getAbortSignal()) : undefined)
+  const photoFor = $derived(
+    showPhotos ? photoLookup(catalog.year, connected, getAbortSignal()) : undefined,
+  )
   const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
   const activities = untrack(() =>
     [

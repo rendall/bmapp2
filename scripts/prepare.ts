@@ -43,7 +43,8 @@ const manifest = selected.map((year) => {
   for (const camp of data.entries)
     if (camp.kind === 'camp' && camp.hometown && !hometownPlaces(camp.hometown))
       unreviewed.add(camp.hometown)
-  writeFileSync('public/data/photos/' + year + '.json', JSON.stringify(photoIndex(raw)))
+  const photos = photoIndex(raw)
+  writeFileSync('public/data/photos/' + year + '.json', JSON.stringify(photos))
   const contacts = Object.fromEntries(
     [...raw.camps, ...(raw.arts ?? raw.art ?? [])].map((row) => [
       row.uid,
@@ -69,7 +70,7 @@ const manifest = selected.map((year) => {
   const release = releases[year] ?? { version: '1.0' }
   if (!validVersion(release.version) || (release.majorNote?.length ?? 0) > 240)
     throw new Error('Invalid release for ' + year)
-  return { year, bytes: bytes.length, sha, url, ...release }
+  return { year, bytes: bytes.length, sha, url, ...release, photoCount: Object.keys(photos).length }
 })
 writeFileSync('src/catalogs.generated.json', JSON.stringify(manifest))
 // Service workers may be serving a previous build when a new year is published.

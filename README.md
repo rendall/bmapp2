@@ -14,7 +14,7 @@ BMApp is free, open source and independently maintained. You don’t need an acc
 2. If you want a home screen icon, choose **Install app** in Chrome or **Share → Add to Home Screen** in Safari. Open the installed app while you’re still online.
 3. Wait for the **Offline ready** badge in the top right. Confirm: Close BMApp, switch to airplane mode with Wi-Fi off, then reopen it. Check the map and your saved plans. If it works offline, you are ready for the playa. 
 
-The map, schedules, descriptions and itinerary can work offline. Photos, camp and artwork contact links and feedback need an internet connection. All times are local to Black Rock City.
+The map, schedules, descriptions and itinerary can work offline. You can save photos separately. Camp and artwork contact links and feedback need an internet connection. All times are local to Black Rock City.
 
 ## Browsing on a phone
 
@@ -48,7 +48,7 @@ Choose **Freedom units** (feet and miles) or **Sensible units** (meters and kilo
 
 **Clock format** starts with your device’s preference. Choose **12-hour** (2:30 PM) or **24-hour** (14:30) to override it across guides. Both show Black Rock City time. Street addresses keep their clock directions.
 
-You can also switch between **Default Time** and **Playa Time**, turn online photographs on or off, or open **About BMApp** for feedback and update checks.
+You can also switch between **Default Time** and **Playa Time**, turn photographs on or off, or open **About BMApp** for feedback and update checks.
 
 ## Finding events by time
 
@@ -90,6 +90,12 @@ Looking for a camp from back home? Search for **Helsinki**, **Suomi**, **Finland
 
 Some camps and artworks link to each other. For example, open **Resonance Tree** in 2026 to find its support camp, **Resonance**, at 2:45 & F. Tap the camp to see its listing and the link back to the artwork. These connections work offline with previously downloaded guides.
 
+## Offline photographs
+
+Tap **Offline ready** and choose **Download** beside **Photographs** under a saved year. This enables **Show photographs**. Pause and resume whenever you like. The row shows how many photos are saved and their combined file size, including after an offline restart. A check mark means all listed photos are saved. Refresh checks for new or changed links. Some older image hosts only allow online viewing.
+
+With photographs enabled, opening a listing also saves its photo when possible. Turning the setting off hides photos and pauses downloads. Use the trash icon next to **Photographs** to delete that year’s images and stop automatic saving until you explicitly download again. Removing a guide removes its photos too. Both actions keep bookmarks.
+
 ## Art audio tours
 
 Open an artwork such as **Resonance Tree** and tap **Play** to hear its Art Discovery recording. You can close the artwork and keep listening while you explore. Your phone may also offer playback controls on the lock screen.
@@ -110,11 +116,11 @@ When you open a camp or artwork online, BMApp asks its own server for that listi
 
 When you play an unsaved recording or download a tour, your browser requests the audio directly from `raw.githubusercontent.com`. GitHub receives your IP address and the requested year and artwork ID. BMApp omits credentials and the referring page. Browsing and installing a guide make no audio requests.
 
-**Photographs are off by default.** Tap the BMApp logo and choose **Show photographs when online** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
+**Photographs are off by default.** Tap the BMApp logo and choose **Show photographs** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
 
 When an event has a linked camp or artwork with a photo, you’ll see a thumbnail beside the venue name. Expand the details panel to see the larger photo under the event title, labeled **Host camp** or **Artwork**.
 
-With photos on, the image host receives your IP address and the address of the photo you view. All 2025 and 2026 photos come from `burningman.widen.net`. Older guides also use `embed.widencdn.net` and a few other hosts. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
+With photos on, the image host receives your IP address and the address of each photo you view or download. All 2025 and 2026 photos come from `burningman.widen.net`. Older guides also use `embed.widencdn.net` and a few other hosts. Searching and browsing the map never request photos. Turning photos off hides the current image and stops new requests.
 
 Messaging apps can fetch a camp or artwork photo to preview a shared link even when photos are off in BMApp. Opening the link keeps your own photo setting.
 

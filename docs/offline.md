@@ -26,14 +26,18 @@ The bottom of **Settings → About BMApp** shows the running version. Choose **C
 
 Before replacing a catalog, BMApp streams the download, checks the byte count and SHA-256, parses it and validates its structure. The app saves the new catalog and its version together in a single IndexedDB transaction. A separate store keeps favorite snapshots by year, ID and occurrence start time. Removing a guide preserves its bookmarks for the next download. **Clearing site data or OS eviction can erase both.** BMApp has no accounts, analytics, cloud sync or external map service.
 
-## Online photos
+## Photographs
 
-Photos start off for new and existing installations. The **Show photographs when online** switch in **Settings** stores an opt-in in local storage for all guide years. Other open tabs follow changes. An absent or unreadable preference leaves photos off.
+Photos start off for new and existing installations. The **Show photographs** switch in **Settings** stores an opt-in in local storage for all guide years. Other open tabs follow changes. An absent or unreadable preference leaves photos off.
 
-The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. Only after opt-in, while online, does the first eligible detail view request this index. The guide shares links in memory. Turning photos off cancels a pending lookup, drops the index and removes the current image. Search results and map pins never fetch photos.
+The build extracts the first usable thumbnail link for each artwork or camp into a separate `/data/photos/<year>.json` file. Only after opt-in, while online, does a download or the first uncached detail view request this index. The guide shares links in memory. Turning photos off cancels a pending lookup, drops the index and removes the current image. Search results and map pins never fetch photos.
 
 Event details use the linked camp or artwork in the same year’s guide. A free-text address alone never triggers an image lookup. Split view shows a thumbnail on the venue button. Expanding the panel moves the same image below the event title and labels the venue. Resizing the panel makes no additional image request.
 
-Images load directly from the archive’s image hosts over HTTPS. Those hosts receive the visitor’s IP address. BMApp omits credentials and the referring page. Both the index and image requests use `no-store`. Neither is included in the offline app, downloaded guides or favorites. The image disappears if the device goes offline. Missing or unreachable images leave the text and controls intact.
+Photos come directly from approved HTTPS hosts, which receive the visitor’s IP address. BMApp omits credentials and the referring page. The photo index and remote requests use `no-store`. BMApp stores decoded, readable image files as blobs in IndexedDB alongside the guide, separate from the service worker cache. When a host prevents cross-origin reads, a controlled online detail view can still display the original image without retaining it.
+
+**Offline guides → Photographs** saves three images at a time. Progress counts committed files and sums their byte lengths in decimal KB or MB, excluding database overhead. On resume or refresh BMApp checks the published links, skips matching copies, and retries missing files. Closing the dialog lets downloads continue. Losing connectivity or turning off photos pauses them. The next launch can resume manually. Reading a saved photo requires no network lookup.
+
+Removing photos records an opt-out for that guide year, even across restarts. Explicitly downloading photographs re-enables saving. Removing a guide deletes the blobs with the guide in one transaction. Guide and audio availability are independent of photo failures.
 
 See the [phone checks](../CHECKLIST.md#physical-phone-checks) for an offline restart and update test.

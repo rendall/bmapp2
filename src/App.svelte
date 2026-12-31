@@ -24,6 +24,8 @@
   import Settings from './Settings.svelte'
   import { readUnits, unitsKey, type Units } from './lib/distance.ts'
   import { connectAudio, tours, player } from './lib/audio.svelte.ts'
+  import { album, connectPhotos, downloadingPhotos, pausePhotos } from './lib/photoLibrary.svelte.ts'
+  import PhotoDownload from './PhotoDownload.svelte'
   import TourDownload from './TourDownload.svelte'
   import ArtAudio from './ArtAudio.svelte'
   import Guide from './Guide.svelte'
@@ -161,6 +163,10 @@
   let manager: HTMLDialogElement
   let confirmDelete = $state<number>()
   let removingAudio = $state<number>()
+  let removingPhotos = $state<number>()
+  $effect(() => {
+    if (!photos.enabled || !connected) pausePhotos()
+  })
   let route = $state(location.hash)
   let visit = $state.raw<CardVisit>()
   let closing = false
@@ -235,7 +241,10 @@
 
   const working = $derived(starting || !!busy || saving > 0)
   const restartBlocked = $derived(
-    working || player.loading || Object.values(tours).some((tour) => tour.controller),
+    working ||
+      player.loading ||
+      downloadingPhotos() ||
+      Object.values(tours).some((tour) => tour.controller),
   )
 
   // Avoid flashing the latest year's header while resolving a shared year.
@@ -265,7 +274,9 @@
   )
 
   async function syncInstalled() {
-    installed = await installedGuides(db, shipped)
+    const guides = await installedGuides(db, shipped)
+    for (const year of Object.keys(guides)) album(Number(year))
+    installed = guides
     readSkips()
   }
 
@@ -416,6 +427,7 @@
     try {
       db = await openLibrary()
       connectAudio(db)
+      connectPhotos(db)
       await syncInstalled()
       years = editions(bundled, await db.get('preferences', 'editions'))
       const previous = await db.get('preferences', 'selected')
@@ -510,7 +522,9 @@
     saving++
     try {
       tours[year]?.stop()
+      album(year).controller?.abort()
       await removeCatalog(db, year)
+      album(year).removed()
       await tours[year]?.refresh()
       storeMapLocation(year)
       await syncInstalled()
@@ -708,7 +722,7 @@
       {selectTimeMode}
       {header}
       {connected}
-      showPhotos={photos.enabled && connected}
+      showPhotos={photos.enabled}
       catalog={data}
       bind:controlsHidden
       {saved}
@@ -802,7 +816,7 @@
 <dialog
   onclose={() => {
     checked = checkFailed = false
-    removingAudio = undefined
+    removingAudio = removingPhotos = undefined
   }}
   bind:this={manager}
   class="manager"
@@ -855,7 +869,9 @@
         <strong>{y}</strong>
         {#if confirmDelete === y}
           <span>
-            {tours[y]?.saved.size ? 'Audio is removed. Saved items stay.' : 'Saved items stay.'}
+            {album(y).saved.size || tours[y]?.saved.size
+              ? 'Downloads removed. Saved items stay.'
+              : 'Saved items stay.'}
           </span>
           <button onclick={() => (confirmDelete = undefined)}>Cancel</button>
           <button class="danger" onclick={() => remove(y)}>Remove guide</button>
@@ -906,6 +922,9 @@
           {/if}
         {/if}
       </div>
+      {#if copy && confirmDelete !== y}
+        <PhotoDownload year={y} {connected} {photos} bind:removing={removingPhotos} />
+      {/if}
       {#if copy && tours[y] && confirmDelete !== y}
         <TourDownload year={y} {connected} bind:removing={removingAudio} />
       {/if}
