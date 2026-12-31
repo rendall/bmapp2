@@ -127,7 +127,7 @@
         aria-checked={photos.enabled}
         onclick={() => photos.set(!photos.enabled)}
       >
-        <Image size={18} /> Show photographs when online <span aria-hidden="true"></span>
+        <Image size={18} /> Show photographs <span aria-hidden="true"></span>
       </button>
       {#if photos.failed}
         <p role="alert">

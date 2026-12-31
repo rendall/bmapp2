@@ -89,14 +89,25 @@ export const audioRange = (year: number) =>
   IDBKeyRange.bound(audioPrefix(year), audioPrefix(year) + '\uffff')
 export const retainKey = (year: number) => 'retainAudio:' + year
 
+export const photoPrefix = (year: number) => 'photo:' + year + ':'
+export const photoChoice = (year: number) => 'retainPhotos:' + year
+export function photoRange(year: number, id?: string) {
+  const prefix = photoPrefix(year) + (id ? id + ':' : '')
+  return IDBKeyRange.bound(prefix, prefix + '\uffff')
+}
+
 export async function removeCatalog(db: LibraryDB, year: number) {
   const tx = db.transaction(['catalogs', 'preferences'], 'readwrite')
   const prefs = tx.objectStore('preferences')
+  if ((await prefs.count(photoRange(year))) || (await prefs.get(photoChoice(year))) === true)
+    await prefs.put(false, photoChoice(year))
   if ((await prefs.count(audioRange(year))) || (await prefs.get(retainKey(year))) === true)
     await prefs.put(false, retainKey(year))
   await Promise.all([
     tx.objectStore('catalogs').delete(year),
-    tx.objectStore('preferences').delete(audioRange(year)),
+    prefs.delete(photoRange(year)),
+    prefs.delete('photoCount:' + year),
+    prefs.delete(audioRange(year)),
     tx.objectStore('preferences').delete('installed:' + year),
     tx.done,
   ])

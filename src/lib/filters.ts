@@ -1,9 +1,22 @@
 import type { Kind } from './catalog.ts'
 import type { Audience } from './experience.ts'
 
+export const featureLabels = {
+  audio: 'With audio',
+  events: 'With events',
+  atArt: 'At artwork',
+}
+export type Feature = keyof typeof featureLabels
+
+export function featureOptions(kind: Filters['kind'], hasTour: boolean): Feature[] {
+  if (kind === 'art') return hasTour ? ['audio', 'events'] : ['events']
+  return kind === 'event' ? ['atArt'] : []
+}
+
 export interface Filters {
   text: string
   kind: 'all' | Kind
+  features: Feature[]
   categories: string[]
   audience: Audience
   at: number | null
@@ -12,6 +25,7 @@ export interface Filters {
 export const initial: Filters = {
   text: '',
   kind: 'all',
+  features: [],
   categories: [],
   audience: 'all',
   at: null,
@@ -21,6 +35,7 @@ export const initial: Filters = {
 type Sorts = Record<Filters['kind'], Filters['sort']>
 interface Preferences {
   kind?: Filters['kind']
+  features: Feature[]
   categories: string[]
   showPast: boolean
   sorts: Sorts
@@ -32,12 +47,14 @@ export function isPlace(kind: Filters['kind']) {
   return kind === 'camp' || kind === 'art'
 }
 
-export function readPreferences(activities: string[]): Preferences {
+export function readPreferences(activities: string[], hasTour: boolean): Preferences {
   const sorts: Sorts = { all: 'time', event: 'time', camp: 'discover', art: 'discover' }
-  const prefs: Preferences = { categories: [], showPast: false, sorts }
+  const prefs: Preferences = { features: [], categories: [], showPast: false, sorts }
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (typeof data?.kind === 'string' && Object.hasOwn(sorts, data.kind)) prefs.kind = data.kind
+    if (prefs.kind && Array.isArray(data?.features))
+      prefs.features = featureOptions(prefs.kind, hasTour).filter((key) => data.features.includes(key))
     if (Array.isArray(data?.categories))
       prefs.categories = activities.filter((activity) => data.categories.includes(activity))
     prefs.showPast = data?.showPast === true

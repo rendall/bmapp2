@@ -2,6 +2,7 @@
   import { getAbortSignal, onMount, type Snippet } from 'svelte'
   import type { CardVisit } from './lib/cardHistory.ts'
   import ArtAudio from './ArtAudio.svelte'
+  import type { Photo } from './lib/photoLibrary.svelte.ts'
   import EntryPhoto from './EntryPhoto.svelte'
   import Share from './Share.svelte'
   import {
@@ -20,7 +21,7 @@
   import type { TimeDisplay } from './lib/time.ts'
   import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
-  import { categoryOf, type Audience } from './lib/experience.ts'
+  import { visibleAtVenue, type Audience } from './lib/experience.ts'
   import { relatedPlaces } from './lib/artCamps.ts'
   import { fetchContact } from './lib/contact.ts'
   import { kinds } from './lib/kinds.ts'
@@ -49,7 +50,7 @@
     audience: Audience
     entry?: Entry
     connected: boolean
-    photoFor?: (entry: Entry) => Promise<string | undefined>
+    photoFor?: (entry: Entry) => Promise<Photo | undefined>
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
     open: (e: Entry, t?: Slot) => void
@@ -81,11 +82,7 @@
   const session = $derived(
     visit.initial.slot ?? (entry && at !== null ? sessionAt(entry, at) : undefined),
   )
-  const schedule = $derived(
-    audience === 'kids' || audience === 'exclude'
-      ? events.filter((e) => categoryOf(e.category) !== 'Mature')
-      : events,
-  )
+  const schedule = $derived(events.filter((e) => visibleAtVenue(e, audience)))
 </script>
 
 {#snippet description()}
@@ -125,14 +122,14 @@
       <div class="detail-intro">
         <h1>{entry.name}</h1>
         {#if photoFor && photoSource}
-          {#await photoFor(photoSource) then url}
-            {#if url && venue}
+          {#await photoFor(photoSource) then photo}
+            {#if photo && venue}
               <figure>
-                <EntryPhoto {url} name={venue.name} />
+                <EntryPhoto {photo} name={venue.name} />
                 <figcaption>{venue.kind === 'art' ? 'Artwork' : 'Host camp'} · {venue.name}</figcaption>
               </figure>
-            {:else if url}
-              <EntryPhoto {url} name={entry.name} />
+            {:else if photo}
+              <EntryPhoto {photo} name={entry.name} />
             {/if}
           {/await}
         {/if}

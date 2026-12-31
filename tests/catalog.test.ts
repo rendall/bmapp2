@@ -215,7 +215,10 @@ test('experience profiles count normalized sessions, keep ties, and never classi
     engine.search({ ...initial, kind: 'art', audience: 'mature', categories: ['Food'] }),
     ['A'],
   )
-  assert.deepEqual(engine.search({ ...initial, kind: 'camp', text: 'parasul', audience: 'exclude' }), [])
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', text: 'parasul', audience: 'exclude' }), [
+    'C',
+  ])
+  assert.deepEqual(engine.search({ ...initial, kind: 'camp', audience: 'exclude' }), ['C', 'unlinked'])
   assert.deepEqual(engine.search({ ...initial, kind: 'event', sort: 'name', audience: 'mature' }), [
     'event6',
   ])
@@ -269,7 +272,7 @@ test('six Food sessions lead three separate workshops, even with duplicate slots
   assert.deepEqual(engine.search({ ...initial, kind: 'camp', categories: ['Food'] }), ['C'])
 })
 
-test('a mature listing with no valid session still excludes its host without adding votes', () => {
+test('Exclude mature checks all listings, including unscheduled events, independently of camp tags', () => {
   const raw = fixture()
   raw.events.push({
     ...raw.events[0],
@@ -280,10 +283,25 @@ test('a mature listing with no valid session still excludes its host without add
   const { entries } = normalize(raw, 2024)
   assert.equal(entries[0].program?.total, 2)
   assert.equal(entries[0].program?.counts.Mature, undefined)
-  assert.deepEqual(
-    new SearchEngine(entries).search({ ...initial, kind: 'camp', audience: 'exclude' }),
-    [],
-  )
+  const camps = { ...initial, kind: 'camp', audience: 'exclude' } as const
+  assert.deepEqual(new SearchEngine(entries).search(camps), ['C'])
+
+  // A single mature event is enough if it's the entire program, even without a time.
+  const only = entries.filter((entry) => entry.id !== 'E')
+  assert.deepEqual(new SearchEngine(only).search(camps), [])
+  assert.deepEqual(new SearchEngine(only).search({ ...camps, audience: 'all' }), ['C'])
+
+  raw.events[0].event_type = { label: 'Mature Audiences' }
+  const scheduled = normalize(raw, 2024).entries
+  assert.deepEqual(new SearchEngine(scheduled).search(camps), [])
+  const mixed = scheduled.map((e) => (e.id === 'invalid' ? { ...e, category: 'Food' } : e))
+  const engine = new SearchEngine(mixed.reverse())
+  assert.deepEqual(engine.search(camps), ['C'])
+  assert.deepEqual(engine.search({ ...camps, kind: 'event', sort: 'name' }).sort(), [
+    'M',
+    'U',
+    'invalid',
+  ])
 })
 
 test('older guides with no profiles stay readable and never supply guessed camp matches', () => {
@@ -398,4 +416,30 @@ test('camp and art contacts accept web links and single email addresses and stay
   for (const unsafe of [email + '?bcc=someone@example.org', email + '%0A', 'mailto:' + email, null]) {
     assert.equal(listingContact(url, unsafe).email, undefined)
   }
+})
+
+test('artwork filters use explicit venue links and respect hidden mature listings', () => {
+  const { entries } = normalize(fixture(), 2024)
+  const [, art, , music] = entries
+  const restricted = { ...art, id: 'B' }
+  const mature = { ...music, id: 'R', venue: 'B', category: 'Adult-oriented' }
+  const unlinked = { ...music, id: 'X', venue: 'missing', address: art.name }
+  const engine = new SearchEngine([mature, unlinked, ...entries.slice().reverse(), restricted])
+  const artworks = { ...initial, kind: 'art' as const, sort: 'name' as const }
+  assert.deepEqual(engine.search({ ...artworks, features: ['events'], audience: 'exclude' }), ['A'])
+  assert.deepEqual(
+    engine.search({ ...artworks, features: ['events', 'audio'], audioIds: new Set(['B']) }),
+    ['B'],
+  )
+  assert.deepEqual(engine.search({ ...artworks, features: ['audio'], audioIds: new Set() }), [])
+  const events = {
+    ...initial,
+    kind: 'event' as const,
+    features: ['atArt' as const],
+    audience: 'exclude' as const,
+  }
+  assert.deepEqual(engine.search(events), ['M'])
+  assert.deepEqual([...engine.timelineEnds(events)], [music.times![0].end])
+  assert.deepEqual(engine.search({ ...events, at: music.times![0].end }), [])
+  assert.deepEqual(engine.search({ ...events, categories: ['Workshop'] }), [])
 })

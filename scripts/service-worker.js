@@ -56,7 +56,7 @@ self.addEventListener('fetch', (event) => {
       return
     }
   }
-  // Remote thumbnails are for the open detail view only. Bypass both
+  // Display-only fallback for hosts that block readable fetches. Bypass both
   // Cache Storage and the browser HTTP cache, even for cacheable CDNs.
   if (request.destination === 'image' && url.origin !== location.origin && url.protocol === 'https:') {
     event.respondWith(

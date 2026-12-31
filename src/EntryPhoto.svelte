@@ -1,43 +1,43 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { viewPhoto, type Photo } from './lib/photoLibrary.svelte.ts'
 
-  let { url, name }: { url: string; name: string } = $props()
+  let { photo, name }: { photo: Photo; name: string } = $props()
   let src = $state<string>()
   let loaded = $state(false)
 
-  onMount(() => {
-    const workers = navigator.serviceWorker
+  $effect(() => {
+    const source = photo
     const controller = new AbortController()
     let objectURL: string | undefined
-    // The controlling worker can fetch an ordinary cross-origin image with
-    // no-store even when its host doesn't allow reading the bytes via CORS.
-    function useWorker() {
-      controller.abort()
-      src = url
-    }
-    if (workers?.controller) useWorker()
-    else {
-      // First visit or no service worker. Keep the same no-store policy.
-      workers?.addEventListener('controllerchange', useWorker, { once: true })
-      fetch(url, {
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+    src = undefined
+    loaded = false
+    viewPhoto(source, controller.signal)
+      .then((blob) => {
+        if (!controller.signal.aborted) src = objectURL = URL.createObjectURL(blob)
       })
-        .then(async (response) => {
-          if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) return
-          const blob = await response.blob()
-          if (controller.signal.aborted) return
-          workers?.removeEventListener('controllerchange', useWorker)
-          objectURL = URL.createObjectURL(blob)
-          src = objectURL
-        })
-        .catch(() => {})
-    }
+      .catch((error) => {
+        // Some archives permit display but block cross-origin reads. Keep those
+        // photos online-only, using the worker's credential-free image request.
+        const workers = navigator.serviceWorker
+        if (
+          !(error instanceof TypeError) ||
+          source instanceof Blob ||
+          controller.signal.aborted ||
+          !workers
+        )
+          return
+        const display = () => {
+          if (navigator.onLine && workers.controller) src = source.url
+        }
+        if (workers.controller) display()
+        else
+          workers.addEventListener('controllerchange', display, {
+            once: true,
+            signal: controller.signal,
+          })
+      })
     return () => {
       controller.abort()
-      workers?.removeEventListener('controllerchange', useWorker)
       if (objectURL) URL.revokeObjectURL(objectURL)
     }
   })

@@ -11,7 +11,7 @@ The [build step](../scripts/programs.ts) uses each year's structured host links 
 - The [category mapping](../src/lib/experience.ts) groups For Kids, Kid-friendly and Kids Activities together. Adult-oriented and Mature Audiences both count as Mature. None and Miscellaneous count as Other. Event details retain the original labels. Beverages says nothing about alcohol.
 - A camp earns a tag for **at least two sessions** in a category that either ties for the largest count, leads outright or accounts for **at least 25%** of the total. Other counts toward the total but never earns a tag. Tags appear in descending count order. A one-off event stays independently searchable.
 - Select an audience and any number of activities. A match must satisfy the audience and at least one selected activity. Events have one published category, so combining Kid-friendly or Mature with a specific activity can match camps only. Art ignores these choices. Text still applies to every view.
-- Kid-friendly allows mixed camps and hides mature listings in their schedules. Exclude mature removes every camp with any known mature listing, even one. Unclassified programming offers no guarantee about what visitors will encounter.
+- Kid-friendly allows mixed camps and hides mature listings in their schedules. **Exclude mature** hides individual mature events and camps whose linked events are all mature. Mixed camps keep their other events visible. Camps with no linked events remain visible. This uses the full guide, including unscheduled listings, regardless of search or time selection. Unclassified programming offers no guarantee about what visitors will encounter.
 
 The build stores session counts, total, unit and tags in the year's guide. Older profiles without a unit still display their original event counts. Update older guides in **Offline guides** to use the new classification.
 
@@ -34,6 +34,6 @@ Each column counts camps. Audience columns can overlap. “With sessions” requ
 
 ## Examples
 
-- Crepiphany in 2026 lists one Food event with six sessions. It qualifies for Food. With Audience set to Everything, 85 camps now qualify for Food, up from 42. The default Exclude mature view returns 79.
+- Crepiphany in 2026 lists one Food event with six sessions. It qualifies for Food. Both Everything and Exclude mature return 85 Food camps.
 - Six Food sessions and three separate single-session workshops produce Food first and Class/Workshop second. Both clear the 25% threshold.
-- Black Rock Cinemas in 2025 has 22 sessions. Seven Kid-friendly and six Mature sessions qualify for tags. Eight Other and one Music/Party session count toward the total. The Kid-friendly view still hides the mature events.
+- Black Rock Cinemas in 2025 has 22 sessions. Seven Kid-friendly and six Mature sessions qualify for tags. Eight Other and one Music/Party session count toward the total. Both Kid-friendly and Exclude mature show the camp and hide the mature events.

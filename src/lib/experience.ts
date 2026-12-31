@@ -44,13 +44,26 @@ export function categoryOf(label: string) {
   }
 }
 
-export function matchesExperience(e: Entry, audience: Audience, activities: string[]) {
+// A venue shows its full program except for hidden mature listings.
+export function visibleAtVenue(event: Entry, audience: Audience) {
+  return (audience !== 'kids' && audience !== 'exclude') || categoryOf(event.category) !== 'Mature'
+}
+
+export function matchesExperience(
+  e: Entry,
+  audience: Audience,
+  activities: string[],
+  hosted: Entry[] | undefined,
+) {
   if (e.kind === 'art') return true
   const published = categoryOf(e.category)
   const has = (tag: string) => (e.kind === 'event' ? published === tag : e.program?.tags.includes(tag))
   if (audience === 'kids' && !has('Kid-friendly')) return false
   if (audience === 'mature' && !has('Mature')) return false
-  if (audience === 'exclude' && (has('Mature') || e.program?.counts.Mature || e.hasUnscheduledMature))
-    return false
+  if (audience === 'exclude') {
+    if (e.kind === 'event' && published === 'Mature') return false
+    if (e.kind === 'camp' && hosted?.length && !hosted.some((event) => visibleAtVenue(event, audience)))
+      return false
+  }
   return !activities.length || activities.some(has)
 }

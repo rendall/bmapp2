@@ -1,12 +1,15 @@
 import { regions, searchPlaces } from './geography.ts'
-import { matchesExperience } from './experience.ts'
+import { matchesExperience, visibleAtVenue } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
 import type { Entry, Point } from './catalog.ts'
 import { isPlace, type Filters } from './filters.ts'
 export { initial, type Filters } from './filters.ts'
 
-export interface Query extends Filters {
+interface SearchFilters extends Filters {
+  audioIds?: Set<string>
+}
+export interface Query extends SearchFilters {
   request: number
   origin?: Point
 }
@@ -42,6 +45,8 @@ function discover(entries: Entry[]) {
 }
 
 export class SearchEngine {
+  private readonly artIds = new Set<string>()
+  private readonly eventsByVenue = new Map<string, Entry[]>()
   private readonly rows
   private readonly fuse
   private readonly alphabetical = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
@@ -49,8 +54,17 @@ export class SearchEngine {
     // Share one set per camp. Resolve links before sorting, regardless of venue
     // order or whether the camp itself passes the current filters.
     const camps = new Map<string, Set<number>>()
-    for (const entry of entries)
+    for (const entry of entries) {
       if (entry.kind === 'camp' && entry.places) camps.set(entry.id, regions(entry.places))
+      if (entry.kind === 'art') this.artIds.add(entry.id)
+    }
+    // Use all linked listings, including unscheduled ones, before applying search or time filters.
+    for (const entry of entries) {
+      if (entry.kind !== 'event' || !entry.venue) continue
+      const events = this.eventsByVenue.get(entry.venue)
+      if (events) events.push(entry)
+      else this.eventsByVenue.set(entry.venue, [entry])
+    }
     this.rows = discover(entries).map((entry) => ({
       entry,
       regions: camps.get(entry.kind === 'event' ? (entry.venue ?? '') : entry.id),
@@ -62,14 +76,25 @@ export class SearchEngine {
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })
   }
-  search(filters: Filters, origin?: Point) {
+  search(filters: SearchFilters, origin?: Point) {
     return this.sections(filters, origin).flatMap((section) => section.ids)
   }
-  private matches({ text, kind, categories, audience, at, sort }: Filters) {
+  private matches({ text, kind, categories, audience, at, sort, features, audioIds }: SearchFilters) {
+    const withAudio = features.includes('audio')
+    const withEvents = features.includes('events')
+    const atArt = features.includes('atArt')
     const q = fold(text.trim())
     const eligible = (e: Entry) =>
       (kind === 'all' || e.kind === kind) &&
-      matchesExperience(e, audience, categories) &&
+      (!withAudio || audioIds?.has(e.id)) &&
+      (!withEvents || this.eventsByVenue.get(e.id)?.some((event) => visibleAtVenue(event, audience))) &&
+      (!atArt || (e.venue && this.artIds.has(e.venue))) &&
+      matchesExperience(
+        e,
+        audience,
+        categories,
+        e.kind === 'camp' ? this.eventsByVenue.get(e.id) : undefined,
+      ) &&
       (at === null || e.kind !== 'event' || sort === 'time' || e.times?.some((t) => t.end > at))
     const matches: Entry[] = []
     if (q) {
@@ -124,7 +149,7 @@ export class SearchEngine {
     return new Float64Array(ends)
   }
 
-  sections(filters: Filters, origin?: Point): SearchSection[] {
+  sections(filters: SearchFilters, origin?: Point): SearchSection[] {
     const { at, sort, kind } = filters
     const matches = this.matches(filters)
     if (sort === 'time') {

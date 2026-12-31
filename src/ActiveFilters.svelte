@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Clock3, Search, X } from '@lucide/svelte'
   import { kinds } from './lib/kinds.ts'
-  import type { Filters } from './lib/search.ts'
+  import { featureLabels, type Filters } from './lib/filters.ts'
   let {
     filters,
     timePill,
@@ -68,6 +68,14 @@
     {const conf = $derived(kinds[filters.kind as keyof typeof kinds])}
     {@render tag(conf.name, () => change({ kind: 'all' }), filters.kind, conf.name, conf.icon)}
   {/if}
+  {#each filters.features as feature (feature)}
+    {@render tag(
+      featureLabels[feature],
+      () => change({ features: filters.features.filter((f) => f !== feature) }),
+      filters.kind,
+      featureLabels[feature],
+    )}
+  {/each}
   {#each filters.categories as activity (activity)}
     {@render tag(
       activity,

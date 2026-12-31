@@ -237,3 +237,51 @@ test('headphones follow listening availability in results and Saved without pref
     await site.stop()
   }
 })
+
+test('With audio follows offline availability and never starts a download', async ({
+  page,
+  context,
+}) => {
+  const site = await serve()
+  const stop = silentStop(site)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  let requests = 0
+  await page.route(recordings, async (route) => {
+    requests++
+    await route.fulfill({ body: stop, headers, contentType: 'audio/mp4' })
+  })
+  try {
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await button('Filters').tap()
+    await button('Art').tap()
+    await page.getByLabel('With audio', { exact: true }).check()
+    await expect(button('Show 85 artworks')).toBeVisible()
+    await context.setOffline(true)
+    await expect(button('Show 0 artworks')).toBeVisible()
+    await context.setOffline(false)
+    await button('Show 85 artworks').tap()
+    await button('Search').tap()
+    await page.getByRole('searchbox').fill('Resonance Tree')
+    await expect(page.getByText('1 result', { exact: true })).toBeVisible()
+    await page.locator('.result-info').filter({ hasText: 'Resonance Tree' }).tap()
+    expect(requests).toBe(0)
+    await button('Play audio for Resonance Tree').tap()
+    await expect(button('Pause audio for Resonance Tree')).toBeVisible()
+    await button('Close details').tap()
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByText('1 result', { exact: true })).toBeVisible()
+    await expect(page.getByText('Resonance Tree', { exact: true })).toBeVisible()
+    await page.locator('.status.ready').tap()
+    await button('Remove audio tour for 2026').tap()
+    await button('Remove audio').tap()
+    await button('Close downloads').tap()
+    await expect(page.getByText('No audio is saved offline for this guide.')).toBeVisible()
+    await context.setOffline(false)
+    await expect(page.getByText('85 results', { exact: true })).toBeVisible()
+    expect(requests).toBe(1)
+  } finally {
+    await site.stop()
+  }
+})

@@ -66,7 +66,8 @@ Use the [local production preview](README.md#running-locally) or a deployed buil
 
 ### Photos and search
 
-- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **Settings**, enable **Show photographs when online** and check the images when available. Artwork can have photos in any guide. The 2025 and 2026 guides also have camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
+- In Offline guides, download photographs, pause, reopen and resume. Check the saved count and size. Restart offline and check a camp, an artwork and an event venue. Delete only the photos and verify online viewing no longer saves them until Download is selected again.
+- In 2025, open **Temple of the Deep** and [**Halloween Camp**](docs/camp.png) online. Check that photos start off. In **Settings**, enable **Show photographs** and check the images when available. Artwork can have photos in any guide. The 2025 and 2026 guides also have camp photos. Go offline, turn photos off and reconnect. Verify that photos stay hidden and saved items, descriptions, addresses and schedules still work.
 - In 2025, choose [**Camps → Experience Filters → Kid-friendly**](docs/filters.png). In portrait, open **Filters** first, then choose **Camps** and **Kid-friendly**. Open Black Rock Cinemas and check the program breakdown. Switch to Events and Art with the same filters. Compare the results with the [classification rules and counts](docs/experience.md).
 - Clear filters, select 2019 and search **All** and **Camps** for **Helsinki** (Steam of Life) and **Ibiza** (Diver UP Camp). Hometown searches match the listed text. A country name matches only if the listing includes it.
 
