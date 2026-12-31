@@ -95,9 +95,7 @@
         <Icon size={17} />{featureLabels[feature]}
       </label>
     {/each}
-    {#if type === 'art'}
-      <p>Time and activities pause while you browse art.</p>
-    {:else}
+    {#if type !== 'art'}
       <label class="show-past">
         <input
           type="checkbox"
