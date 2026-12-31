@@ -1,4 +1,5 @@
 import type { Entry } from './catalog.ts'
+import { activityOf } from './experience.ts'
 
 // Illustration only. A title must name the offering. Descriptions can confirm
 // a clue like "café", but never trigger a pin by themselves.
@@ -49,4 +50,43 @@ export function eventPin({
   )
     return 'music'
   return 'calendar'
+}
+
+// A specific offering takes precedence over the guide's broader activity.
+// The original audience and category fields still drive search and filters.
+export function listingSymbol(entry: Entry) {
+  if (entry.kind === 'art') return 'art'
+  if (entry.kind === 'camp') {
+    const name = entry.name.trim()
+    if (/^Playa Info(?:\/(?:VRT|V-Spot))?$/i.test(name)) return 'info'
+    // The 2015 and 2017 satellites used short names. Require evidence in
+    // the description for those names, and never infer sales at an outpost.
+    if (
+      /^Arctica Ice Sales(?:\s*-\s*Ice (?:Cubed|Nine|9|3))?$/i.test(name) ||
+      (/^Ice (?:Cubed|Nine|9|3)$/i.test(name) &&
+        /\b(?:ice sales|resource for ice)\b/i.test(entry.description))
+    )
+      return 'snowflake'
+    return 'camp'
+  }
+  const category = activityOf(entry)
+  const specific = eventPin({ name: entry.name, description: entry.description, category })
+  if (specific !== 'calendar') return specific
+  switch (category) {
+    case 'Music/Party':
+    case 'Live Music':
+    case 'Gathering/Party':
+      return 'music'
+    case 'Arts & Crafts':
+      return 'palette'
+    case 'Beverages':
+    case 'Coffee/Tea':
+      return 'drink'
+    case 'Food':
+      return 'food'
+    case 'Class/Workshop':
+      return 'workshop'
+    default:
+      return 'calendar'
+  }
 }

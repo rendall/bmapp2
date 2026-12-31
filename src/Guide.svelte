@@ -39,7 +39,8 @@
     windowGroups,
   } from './lib/timeline.ts'
   import { tours } from './lib/audio.svelte.ts'
-  import { kinds } from './lib/kinds.ts'
+  import { Torille } from './lib/torille.svelte.ts'
+  import { kinds, listingIcon } from './lib/kinds.ts'
   import {
     bookmarkId,
     active,
@@ -104,6 +105,7 @@
     explore: () => void
     close: () => void
   } = $props()
+  const torille = new Torille()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
   let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
   const photoFor = $derived(
@@ -290,6 +292,10 @@
     broken = false
     worker = new Worker(new URL('./lib/search.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
+      if ('finnishCamps' in data) {
+        torille.camps = data.finnishCamps.map((id) => entries.get(id)!)
+        return
+      }
       if ('ends' in data) {
         if (data.request === previewRequest) previewEnds = data.ends
         return
@@ -579,8 +585,9 @@
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
-    if (start === 'underway') return projected ? 'Underway at ' + time.clock(selectedTime) : 'Underway'
-    if (projected && start === selectedTime) return 'Starts at ' + time.clock(start)
+    if (start === 'underway')
+      return projected ? 'Underway at ' + time.headingClock(selectedTime) : 'Underway'
+    if (projected && start === selectedTime) return 'Starts at ' + time.headingClock(start)
     return time.full(start)
   }
   function rowId(id: string, start: number | null) {
@@ -736,6 +743,7 @@
     aria-label="Search events, camps, art"
     placeholder="Search events, camps, art…"
     type="search"
+    autocapitalize="none"
     enterkeyhint="search"
     bind:this={input}
     value={filters.text}
@@ -944,7 +952,7 @@
       <Headphones size={16} role="img" aria-label="Audio tour available" />
     </span>
   {:else}
-    <strong>{entry.name}</strong>
+    <strong>{torille.name(entry)}</strong>
   {/if}
 {/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
@@ -953,7 +961,7 @@
     slot && resultTime !== null ? recurrence(entry, slot, time.playa ? time.when : time.clock) : '',
   )}
   {const choose = $derived(resultTime === null && (entry.times?.length ?? 0) > 1)}
-  {const Icon = $derived(kinds[entry.kind].icon)}
+  {const Icon = $derived(listingIcon(entry))}
   {const booked = $derived(
     choose
       ? entry.times?.some((t) => saved.has(bookmarkId(entry.id, t.start)))
@@ -1182,6 +1190,8 @@
               id={'row-' + e.id + '-' + i}
               onclick={() => openEntry(e, plan.slot)}
             >
+              {const Icon = $derived(listingIcon(e))}
+              <Icon size={20} aria-hidden="true" />
               <span>
                 {#if plan.slot}<b>
                     {time.playa
@@ -1208,6 +1218,7 @@
     {/if}
     {#if id && visit}
       {#key visit}<Details
+          {torille}
           {visit}
           {address}
           year={catalog.year}
@@ -1229,6 +1240,7 @@
   </section>
   <section class="map" aria-label="Black Rock City map">
     <CityMap
+      {torille}
       city={catalog.city}
       {marked}
       {choosingDistance}

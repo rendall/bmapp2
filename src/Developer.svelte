@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { Download, X } from '@lucide/svelte'
+  import { resetTorille } from './lib/torille.svelte.ts'
   import { resetDisorient } from './lib/appearance.svelte.ts'
 
   let {
@@ -64,7 +65,15 @@
         <button class="reset" onclick={() => simulate()}>Reset update simulation</button>
       {/if}
     </section>
-    <button class="outline mystery" onclick={resetDisorient}>Does this button even do anything?</button>
+    <button
+      class="outline mystery"
+      onclick={() => {
+        resetDisorient()
+        resetTorille()
+      }}
+    >
+      Does this button even do anything?
+    </button>
     <button
       class="off"
       onclick={() => {

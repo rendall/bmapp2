@@ -15,6 +15,7 @@ export interface Query extends SearchFilters {
 }
 export type PreviewQuery = Omit<Query, 'at'> & { preview: true }
 export type Response =
+  | { finnishCamps: string[] }
   | { request: number; at: number | null; sections: SearchSection[] }
   | { request: number; ends: Float64Array }
 const fold = (s: string) =>
