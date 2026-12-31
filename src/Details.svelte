@@ -25,7 +25,7 @@
   import { relatedPlaces } from './lib/artCamps.ts'
   import { fetchContact } from './lib/contact.ts'
   import type { Torille } from './lib/torille.svelte.ts'
-  import { kinds } from './lib/kinds.ts'
+  import { listingIcon } from './lib/kinds.ts'
   let {
     year,
     address,
@@ -120,7 +120,7 @@
     <button class="icon" onclick={close} aria-label="Close details"><X size={20} /></button>
   </div>
   {#if entry}
-    {const Icon = $derived(kinds[entry.kind].icon)}
+    {const Icon = $derived(listingIcon(entry))}
     <div class="detail-body">
       <div class="detail-kind {entry.kind}">
         <Icon size={20} />{entry.category}{entry.activity ? ' · ' + entry.activity : ''}
@@ -217,7 +217,7 @@
         {@render favorite(entry)}
       {/if}
       {#each related as { place, label } (place.id)}
-        {const PlaceIcon = $derived(kinds[place.kind].icon)}
+        {const PlaceIcon = $derived(listingIcon(place))}
         <button class="link-row related {place.kind}" onclick={() => open(place)}>
           <PlaceIcon size={20} />
           <span>

@@ -1,25 +1,9 @@
 <script lang="ts">
   import type { CardVisit, MapView } from './lib/cardHistory.ts'
-  import {
-    Plus,
-    Minus,
-    LocateFixed,
-    Layers,
-    X,
-    Check,
-    Bike,
-    Coffee,
-    Droplet,
-    Film,
-    IceCreamCone,
-    Martini,
-    Music,
-    Pizza,
-  } from '@lucide/svelte'
+  import { Plus, Minus, LocateFixed, Layers, X, Check } from '@lucide/svelte'
   import type { City, Entry, Point } from './lib/catalog.ts'
   import { polar, street, plazaRadius } from './lib/geometry.ts'
-  import { kinds } from './lib/kinds.ts'
-  import { eventPin } from './lib/eventPin.ts'
+  import { listingIcon } from './lib/kinds.ts'
   import Horizon from './Horizon.svelte'
   import { onDestroy, type Snippet } from 'svelte'
   import LocationPrompt from './LocationPrompt.svelte'
@@ -27,18 +11,6 @@
   import { checkDisorient } from './lib/appearance.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
   import { distanceLabel, mapScale, type Units } from './lib/distance.ts'
-
-  const eventIcons = {
-    calendar: kinds.event.icon,
-    bike: Bike,
-    water: Droplet,
-    film: Film,
-    pizza: Pizza,
-    iceCream: IceCreamCone,
-    cocktail: Martini,
-    coffee: Coffee,
-    music: Music,
-  }
 
   let {
     city,
@@ -619,9 +591,7 @@
         {const first = $derived(cluster.items[0])}
         {const multi = $derived(cluster.items.length > 1)}
         {const flag = $derived(!multi && torille.flagged(first))}
-        {const Icon = $derived(
-          first.kind === 'event' ? eventIcons[eventPin(first)] : kinds[first.kind].icon,
-        )}
+        {const Icon = $derived(listingIcon(first))}
         <button
           class={['pin', first.kind, { hot: cluster.items.some((e) => e.id === hovered) }]}
           aria-label={multi

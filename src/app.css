@@ -1112,6 +1112,15 @@ dialog::backdrop {
 }
 .plan-row .link-row {
   border: none;
+  min-width: 0;
+}
+.plan-row .link-row > svg {
+  color: var(--ink);
+  flex: none;
+}
+.plan-row .link-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .itinerary .empty {
   margin-top: 12%;

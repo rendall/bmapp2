@@ -40,7 +40,7 @@
   } from './lib/timeline.ts'
   import { tours } from './lib/audio.svelte.ts'
   import { Torille } from './lib/torille.svelte.ts'
-  import { kinds } from './lib/kinds.ts'
+  import { kinds, listingIcon } from './lib/kinds.ts'
   import {
     bookmarkId,
     active,
@@ -585,7 +585,8 @@
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
-    if (start === 'underway') return projected ? 'Underway at ' + time.headingClock(selectedTime) : 'Underway'
+    if (start === 'underway')
+      return projected ? 'Underway at ' + time.headingClock(selectedTime) : 'Underway'
     if (projected && start === selectedTime) return 'Starts at ' + time.headingClock(start)
     return time.full(start)
   }
@@ -960,7 +961,7 @@
     slot && resultTime !== null ? recurrence(entry, slot, time.playa ? time.when : time.clock) : '',
   )}
   {const choose = $derived(resultTime === null && (entry.times?.length ?? 0) > 1)}
-  {const Icon = $derived(kinds[entry.kind].icon)}
+  {const Icon = $derived(listingIcon(entry))}
   {const booked = $derived(
     choose
       ? entry.times?.some((t) => saved.has(bookmarkId(entry.id, t.start)))
@@ -1189,6 +1190,8 @@
               id={'row-' + e.id + '-' + i}
               onclick={() => openEntry(e, plan.slot)}
             >
+              {const Icon = $derived(listingIcon(e))}
+              <Icon size={20} aria-hidden="true" />
               <span>
                 {#if plan.slot}<b>
                     {time.playa
