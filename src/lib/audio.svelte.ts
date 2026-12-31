@@ -25,6 +25,12 @@ class Track {
   get key() {
     return audioPrefix(this.year) + this.id + ':' + this.digest
   }
+  get saved() {
+    return tours[this.year].saved.has(this.key)
+  }
+  available(connected: boolean) {
+    return connected || this.saved
+  }
   async fetch(signal: AbortSignal) {
     const response = await fetch(base + '/' + this.year + '/' + this.id + '.m4a', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
@@ -56,6 +62,9 @@ class Tour {
       ([id, [bytes, seconds, digest]]) =>
         new Track(year, id, Number(bytes), Number(seconds), String(digest)),
     )
+  }
+  track(id: string) {
+    return this.tracks.find((track) => track.id === id)
   }
   async refresh() {
     const version = ++this.version

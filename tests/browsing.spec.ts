@@ -176,3 +176,29 @@ test('desktop Distance follows the current guide’s marker without losing the s
     await site.stop()
   }
 })
+
+test('only single-type place lists drop their category line', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    const rows = page.locator('.results .result')
+    for (const [kind, label] of [
+      ['art', 'Art'],
+      ['camp', 'Camps'],
+    ]) {
+      await choose(page, label)
+      await expect(rows.first()).toHaveClass(new RegExp(kind))
+      await expect(rows.locator('.event-line')).toHaveCount(0)
+      await expect(rows.first().locator('.badge')).toBeVisible()
+    }
+    await choose(page, 'Events')
+    await expect(rows.first().locator('.eyebrow')).toHaveText(/\S/)
+    await choose(page, 'All')
+    await page.getByLabel('Sort results').selectOption('discover')
+    for (const kind of ['art', 'camp'])
+      await expect(page.locator('.result.' + kind + ' .eyebrow').first()).toHaveText(kind)
+  } finally {
+    await site.stop()
+  }
+})

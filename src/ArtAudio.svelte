@@ -4,9 +4,8 @@
   import type { Entry } from './lib/catalog.ts'
   let { year, entry, connected }: { year: number; entry?: Entry; connected: boolean } = $props()
   const tour = $derived(tours[year])
-  const track = $derived(entry ? tour?.tracks.find((t) => t.id === entry?.id) : player.track)
+  const track = $derived(entry ? tour?.track(entry.id) : player.track)
   const active = $derived(track && player.track === track)
-  const saved = $derived(track && tours[track.year].saved.has(track.key))
   const playing = $derived(active && player.playing)
   const loading = $derived(active && player.loading)
   const error = $derived(active && player.error)
@@ -15,7 +14,7 @@
   }
 </script>
 
-{#if track && (active || connected || saved)}
+{#if track && (active || track.available(connected))}
   <div class={['tour-player', { mini: !entry }]} role="group" aria-label="Art audio tour">
     <button
       class="play"
@@ -49,7 +48,7 @@
           aria-valuetext={clock(player.position) + ' of ' + clock(track.seconds)}
           oninput={(e) => player.seek(e.currentTarget.valueAsNumber)}
         />
-      {:else}<span>{saved ? 'Saved offline' : 'Listen'}</span>{/if}
+      {:else}<span>{track.saved ? 'Saved offline' : 'Listen'}</span>{/if}
     </div>
     {#if !error && !loading}<span class="time">
         {active ? clock(player.position) + ' / ' : ''}{clock(track.seconds)}
