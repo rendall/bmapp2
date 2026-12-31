@@ -23,6 +23,7 @@
   import Horizon from './Horizon.svelte'
   import { onDestroy, type Snippet } from 'svelte'
   import LocationPrompt from './LocationPrompt.svelte'
+  import type { Torille } from './lib/torille.svelte.ts'
   import { checkDisorient } from './lib/appearance.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
   import { distanceLabel, mapScale, type Units } from './lib/distance.ts'
@@ -55,6 +56,7 @@
     highlight,
     id,
     visit,
+    torille,
     entries,
   }: {
     city: City
@@ -72,6 +74,7 @@
     highlight: (id: string) => void
     id?: string
     visit?: CardVisit
+    torille: Torille
     entries: Map<string, Entry>
   } = $props()
   let width = $state(0),
@@ -165,6 +168,7 @@
   // split and rotating the phone all change the map-to-screen transform.
   let pending = $state.raw<{ action: 'set' | 'move' | 'remove'; point: Point }>()
   let pressing = $state.raw<Point>()
+  const celebration = '🇫🇮 Torille!\nPerkeleen voima on nyt sinun!'
   let hint = $state('')
   let hintTimer: ReturnType<typeof setTimeout>
   let pressTimer: ReturnType<typeof setTimeout>
@@ -210,7 +214,10 @@
     if (confirmed && pending) {
       const point = pending.action === 'remove' ? undefined : pending.point
       locationChanged(point)
-      if (point) checkDisorient(point, entries.values())
+      if (point) {
+        checkDisorient(point, entries.values())
+        if (torille.visit(city.year, point)) message(celebration)
+      }
       if (!storeMapLocation(city.year, point)) {
         message('Couldn’t save this change on your device.')
       }
@@ -611,12 +618,15 @@
       {#each clusters as cluster (cluster.items[0].id)}
         {const first = $derived(cluster.items[0])}
         {const multi = $derived(cluster.items.length > 1)}
+        {const flag = $derived(!multi && torille.flagged(first))}
         {const Icon = $derived(
           first.kind === 'event' ? eventIcons[eventPin(first)] : kinds[first.kind].icon,
         )}
         <button
           class={['pin', first.kind, { hot: cluster.items.some((e) => e.id === hovered) }]}
-          aria-label={multi ? cluster.items.length + ' nearby results' : 'Map: ' + first.name}
+          aria-label={multi
+            ? cluster.items.length + ' nearby results'
+            : 'Map: ' + first.name + (flag ? ', Finland' : '')}
           style:left={cluster.x + 'px'}
           style:top={cluster.y + 'px'}
           title={cluster.items.map((e) => e.name).join(' · ')}
@@ -629,7 +639,7 @@
           }}
         >
           <span>
-            {#if multi}<b>{cluster.items.length}</b>{:else}<Icon
+            {#if multi}<b>{cluster.items.length}</b>{:else if flag}<b>🇫🇮</b>{:else}<Icon
                 size={small ? 15 : 19}
                 strokeWidth={2.25}
               />{/if}
@@ -679,7 +689,9 @@
       <span role="status">Press and hold where you are to sort by distance.</span>
       <button onclick={cancelDistance}>Cancel</button>
     </div>
-  {:else if hint}<div class="location-hint" role="status">{hint}</div>{/if}
+  {:else if hint}<div class="location-hint" role="status" lang={hint === celebration ? 'fi' : undefined}>
+      {hint}
+    </div>{/if}
   <div class="compass" aria-hidden="true">
     <span>N</span>
     <svg viewBox="0 0 44 44" width="100%">
@@ -753,7 +765,7 @@
             open(entry)
           }}
         >
-          {entry.name}{@render distance(entry)}
+          {torille.name(entry)}{@render distance(entry)}
         </button>{/each}
     </div>
   {/if}
@@ -880,7 +892,9 @@
     padding: 10px 15px;
     border-radius: 16px;
     background: #292821f5;
-    color: var(--paper);
+    color: #fffefa;
+    white-space: pre-line;
+    text-wrap: balance;
     font-size: 14px;
     text-align: center;
     line-height: 1.35;

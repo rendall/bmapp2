@@ -84,7 +84,7 @@ async function mark(page: Page, x: number, y: number, confirm = true) {
   )
   await page.mouse.move(point.x, point.y)
   await page.mouse.down()
-  await page.getByRole('dialog', { name: 'Set your location here?' }).waitFor()
+  await page.getByRole('dialog', { name: /(Set|Move) your location here\?/ }).waitFor()
   await page.mouse.up()
   await button(page, confirm ? 'Yes' : 'Cancel').tap()
 }
@@ -194,6 +194,62 @@ test('the mystery button silently resets both PORNJ modes for another visit offl
     await button(page, 'BMApp settings').tap()
     await expect(mode(page, 'Bioluminescence')).toBeChecked()
     await expect(choices).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('Torille rewards confirmed Finnish camp visits once across offline restarts', async ({
+  page,
+}, testInfo) => {
+  const site = await serve()
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const search = async (text: string) => {
+      await button(page, 'Search').tap()
+      await page.getByRole('searchbox').fill(text)
+      await button(page, 'Done searching').tap()
+    }
+    await button(page, 'Filters').tap()
+    await button(page, 'Camps').tap()
+    await button(page, 'Close filters').tap()
+    await search('Arctic Court')
+    const flags = page.locator('.result-info strong').filter({ hasText: '🇫🇮' })
+    const toast = page.locator('.location-hint[lang="fi"]')
+    await mark(page, -177, 4715, false)
+    await mark(page, 3039, 2132)
+    await expect(button(page, 'Your location')).toBeVisible()
+    await expect(flags).toHaveCount(0)
+    await expect(toast).toHaveCount(0)
+    await page.reload()
+    await page.locator('.status.ready').waitFor()
+    await search('Finland')
+    await expect(page.locator('.result-info strong')).toHaveCount(2)
+    await mark(page, -177, 4715)
+    await expect(toast).toHaveText('🇫🇮 Torille! Perkeleen voima on nyt sinun!')
+    await expect(root(page)).toHaveAttribute('data-mode', 'dark')
+    await expect(flags).toHaveCount(2)
+    await expect(page.locator('.pin.camp b')).toHaveText(['🇫🇮', '🇫🇮'])
+    await page.screenshot({ path: testInfo.outputPath('Torille.png') })
+    await flags.filter({ hasText: 'Arctic Court' }).tap()
+    await expect(page.locator('.details h1')).toHaveText('Arctic Court 🇫🇮')
+    await page.reload()
+    await expect(page.locator('.details h1')).toHaveText('Arctic Court 🇫🇮')
+    await button(page, 'Close details').tap()
+    await search('Finnish')
+    await expect(flags).toHaveCount(2)
+    await mark(page, 3039, 2132)
+    await expect(button(page, 'Your location')).toBeVisible()
+    await expect(toast).toHaveCount(0)
+    await button(page, 'BMApp settings').tap()
+    await button(page, 'About BMApp').tap()
+    await page.getByRole('switch', { name: 'Developer mode' }).tap()
+    await button(page, 'Does this button even do anything?').tap()
+    await expect(flags).toHaveCount(0)
+    await expect(page.locator('.pin.camp b').filter({ hasText: '🇫🇮' })).toHaveCount(0)
   } finally {
     await site.stop()
   }

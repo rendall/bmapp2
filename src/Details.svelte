@@ -24,6 +24,7 @@
   import { campTags, visibleAtVenue, type Audience } from './lib/experience.ts'
   import { relatedPlaces } from './lib/artCamps.ts'
   import { fetchContact } from './lib/contact.ts'
+  import type { Torille } from './lib/torille.svelte.ts'
   import { kinds } from './lib/kinds.ts'
   let {
     year,
@@ -34,6 +35,7 @@
     entry,
     connected,
     photoFor,
+    torille,
     entries,
     saved,
     open,
@@ -51,6 +53,7 @@
     entry?: Entry
     connected: boolean
     photoFor?: (entry: Entry) => Promise<Photo | undefined>
+    torille: Torille
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
     open: (e: Entry, t?: Slot) => void
@@ -123,13 +126,15 @@
         <Icon size={20} />{entry.category}{entry.activity ? ' · ' + entry.activity : ''}
       </div>
       <div class="detail-intro">
-        <h1>{entry.name}</h1>
+        <h1>{torille.name(entry)}</h1>
         {#if photoFor && photoSource}
           {#await photoFor(photoSource) then photo}
             {#if photo && venue}
               <figure>
                 <EntryPhoto {photo} name={venue.name} />
-                <figcaption>{venue.kind === 'art' ? 'Artwork' : 'Host camp'} · {venue.name}</figcaption>
+                <figcaption>
+                  {venue.kind === 'art' ? 'Artwork' : 'Host camp'} · {torille.name(venue)}
+                </figcaption>
               </figure>
             {:else if photo}
               <EntryPhoto {photo} name={entry.name} />
@@ -140,7 +145,7 @@
         {#if venue}
           <button class="link-row" onclick={() => open(venue!)}>
             <MapPin size={20} /><span>
-              <strong>{venue.name}</strong>{@render address(entry)}
+              <strong>{torille.name(venue)}</strong>{@render address(entry)}
             </span><ChevronRight size={18} />
           </button>
         {/if}
@@ -217,7 +222,7 @@
           <PlaceIcon size={20} />
           <span>
             <span class="eyebrow">{label}</span>
-            <strong>{place.name}</strong>
+            <strong>{torille.name(place)}</strong>
             {@render address(place)}
           </span>
           <ChevronRight size={18} />

@@ -29,6 +29,7 @@
   import TourDownload from './TourDownload.svelte'
   import ArtAudio from './ArtAudio.svelte'
   import Guide from './Guide.svelte'
+  import { forgetVisits } from './lib/torille.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
   import type { Catalog, Entry, Slot } from './lib/catalog.ts'
   import {
@@ -527,6 +528,7 @@
       album(year).removed()
       await tours[year]?.refresh()
       storeMapLocation(year)
+      forgetVisits(year)
       await syncInstalled()
       confirmDelete = undefined
       error = ''

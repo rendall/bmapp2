@@ -1,5 +1,10 @@
 import type { Point } from './catalog.ts'
 
+// Published camp coordinates are in feet. Some guides only specify an intersection.
+export function atCamp(point: Point, camp: Point) {
+  return Math.hypot(point.x - camp.x, point.y - camp.y) <= 100
+}
+
 // Map offsets are only meaningful in the city plan that produced them.
 const key = (year: number) => 'bmapp.mapLocation.' + year
 

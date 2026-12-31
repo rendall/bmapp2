@@ -1,4 +1,5 @@
 import type { Entry, Point } from './catalog.ts'
+import { atCamp } from './mapLocation.ts'
 
 // The small, synchronous first-paint script is shared by all three entry pages.
 declare function readAppearance(): Mode
@@ -47,11 +48,9 @@ export function resetDisorient() {
 
 export function checkDisorient(point: Point, entries: Iterable<Entry>) {
   if (appearance.unlocked) return
-  // Published locations are in feet. Older guides may only have an intersection.
   for (const { kind, name, point: camp } of entries) {
     if (kind !== 'camp' || name.trim().toLowerCase() !== 'disorient' || !camp) continue
-    const distance = Math.hypot(point.x - camp.x, point.y - camp.y)
-    if (!Number.isFinite(distance) || distance > 100) continue
+    if (!atCamp(point, camp)) continue
     appearance.unlocked = true
     try {
       localStorage.setItem(unlockKey, '1')

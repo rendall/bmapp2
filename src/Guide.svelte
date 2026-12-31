@@ -39,6 +39,7 @@
     windowGroups,
   } from './lib/timeline.ts'
   import { tours } from './lib/audio.svelte.ts'
+  import { Torille } from './lib/torille.svelte.ts'
   import { kinds } from './lib/kinds.ts'
   import {
     bookmarkId,
@@ -104,6 +105,7 @@
     explore: () => void
     close: () => void
   } = $props()
+  const torille = new Torille()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
   let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
   const photoFor = $derived(
@@ -290,6 +292,10 @@
     broken = false
     worker = new Worker(new URL('./lib/search.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
+      if ('finnishCamps' in data) {
+        torille.camps = data.finnishCamps.map((id) => entries.get(id)!)
+        return
+      }
       if ('ends' in data) {
         if (data.request === previewRequest) previewEnds = data.ends
         return
@@ -944,7 +950,7 @@
       <Headphones size={16} role="img" aria-label="Audio tour available" />
     </span>
   {:else}
-    <strong>{entry.name}</strong>
+    <strong>{torille.name(entry)}</strong>
   {/if}
 {/snippet}
 {#snippet resultRow(entry: Entry, start: number | null, position: number, count: number)}
@@ -1208,6 +1214,7 @@
     {/if}
     {#if id && visit}
       {#key visit}<Details
+          {torille}
           {visit}
           {address}
           year={catalog.year}
@@ -1229,6 +1236,7 @@
   </section>
   <section class="map" aria-label="Black Rock City map">
     <CityMap
+      {torille}
       city={catalog.city}
       {marked}
       {choosingDistance}
