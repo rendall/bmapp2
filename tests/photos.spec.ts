@@ -514,3 +514,40 @@ test('pause and resume skip saved photos, refresh replaces changed photos and gu
     await site.stop()
   }
 })
+
+test('a display-only photograph opens once the first service worker takes control', async ({
+  page,
+  context,
+}) => {
+  const site = await serve({ photos: true })
+  const url = photos(2025)[temple]
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('bmapp.showPhotos', 'true')
+      const register = navigator.serviceWorker.register.bind(navigator.serviceWorker)
+      const ready = new Promise<void>((resolve) =>
+        window.addEventListener('allow-install', () => resolve(), { once: true }),
+      )
+      navigator.serviceWorker.register = async (...args) => {
+        await ready
+        return register(...args)
+      }
+    })
+    await context.route(url, (route) =>
+      route.fulfill({
+        contentType: 'image/png',
+        body: image,
+        headers: { 'access-control-allow-origin': 'https://different.example' },
+      }),
+    )
+    const rejected = page.waitForEvent('requestfailed', (req) => req.url() === url)
+    await page.goto(site.origin + '/#/explore/2025/' + temple)
+    await rejected
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false)
+    await page.evaluate(() => window.dispatchEvent(new Event('allow-install')))
+    await expect(page.locator('.details img')).toBeVisible()
+    await expect(page.locator('.details img')).toHaveAttribute('src', url)
+  } finally {
+    await site.stop()
+  }
+})

@@ -18,14 +18,23 @@
       .catch((error) => {
         // Some archives permit display but block cross-origin reads. Keep those
         // photos online-only, using the worker's credential-free image request.
+        const workers = navigator.serviceWorker
         if (
-          error instanceof TypeError &&
-          !(source instanceof Blob) &&
-          !controller.signal.aborted &&
-          navigator.onLine &&
-          navigator.serviceWorker?.controller
+          !(error instanceof TypeError) ||
+          source instanceof Blob ||
+          controller.signal.aborted ||
+          !workers
         )
-          src = source.url
+          return
+        const display = () => {
+          if (navigator.onLine && workers.controller) src = source.url
+        }
+        if (workers.controller) display()
+        else
+          workers.addEventListener('controllerchange', display, {
+            once: true,
+            signal: controller.signal,
+          })
       })
     return () => {
       controller.abort()
