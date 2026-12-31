@@ -106,7 +106,7 @@ export class AppUpdates {
 
   activate() {
     const worker = this.registration?.waiting
-    if (worker && worker === this.waiting && this.majorReady) {
+    if (worker && worker === this.waiting && !this.restarting) {
       this.restarting = true
       worker.postMessage('activate-update')
     }

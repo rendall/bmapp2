@@ -2128,6 +2128,11 @@ dialog::backdrop {
   gap: 8px;
   margin-bottom: 18px;
 }
+.simulation p {
+  grid-column: 1 / -1;
+  color: var(--secondary);
+  line-height: 1.4;
+}
 .simulation h3 {
   grid-column: 1 / -1;
   font-size: 16px;

@@ -66,4 +66,4 @@ Keep the existing guide usable while checking and downloading. Verify the replac
 
 The app and each guide have independent release schedules. A guide revision alone should never require an app restart.
 
-Reserve a [major app version](deployment.md#app-versions) for a fix important enough to interrupt someone on the playa, such as a failure to open the map or access saved plans. Routine improvements download quietly and take effect after all BMApp windows and tabs close. People can check for updates in **Settings → About BMApp**.
+Reserve a [major app version](deployment.md#app-versions) for a fix important enough to interrupt someone on the playa, such as a failure to open the map or access saved plans. Routine improvements download quietly and take effect after all BMApp windows and tabs close. To apply a waiting update sooner, choose **Settings → About BMApp → Check for updates → Update and restart**.

@@ -460,12 +460,43 @@ async function stageMinor(page: Page, site: Awaited<ReturnType<typeof serve>>) {
   await page.getByRole('button', { name: 'BMApp settings' }).click()
   await page.getByRole('button', { name: 'About BMApp' }).click()
   await expect(page.getByText('BMApp ' + appVersion, { exact: true })).toBeVisible()
-  await expect(page.getByText(/An update is ready/)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Check for app updates' }).click()
-  await expect(page.getByText(/after you close all BMApp windows/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update and restart' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Check for updates' }).click()
+  await expect(page.getByRole('button', { name: 'Update and restart' })).toBeVisible()
   await page.getByRole('button', { name: 'Close About' }).click()
   await expect(page.locator('aside[aria-label="App update"]')).toHaveCount(0)
   await expect(page).not.toHaveTitle(/Release B/)
+}
+
+for (const [kind, version] of [
+  ['minor', nextMinor],
+  ['major', nextMajor],
+]) {
+  test('About can restart into a downloaded ' + kind + ' update offline', async ({ page, context }) => {
+    const site = await serve()
+    try {
+      await page.goto(site.origin)
+      await expect(ready(page)).toBeVisible()
+      const route = page.url()
+      await page.getByRole('button', { name: 'BMApp settings' }).click()
+      await page.getByRole('button', { name: 'About BMApp' }).click()
+      publishApp(site, version)
+      await page.getByRole('button', { name: 'Check for updates' }).click()
+      const restart = page.getByRole('button', { name: 'Update and restart' })
+      await expect(restart).toBeEnabled()
+      await context.setOffline(true)
+      await restart.click()
+      await expect(page).toHaveTitle(/Release B/)
+      await expect(ready(page)).toBeVisible()
+      await expect(page).toHaveURL(route)
+      await page.getByRole('button', { name: 'BMApp settings' }).click()
+      await page.getByRole('button', { name: 'About BMApp' }).click()
+      await expect(page.getByText('BMApp ' + version, { exact: true })).toBeVisible()
+      await expect(restart).toHaveCount(0)
+    } finally {
+      await site.stop()
+    }
+  })
 }
 
 test('minor updates stay quiet until all tabs close, then launch offline with the new version', async ({
@@ -654,7 +685,7 @@ test('an incomplete service worker update cannot evict the previous shell', asyn
     site.state.failure = 'shell'
     await page.getByRole('button', { name: 'BMApp settings' }).click()
     await page.getByRole('button', { name: 'About BMApp' }).click()
-    await page.getByRole('button', { name: 'Check for app updates' }).click()
+    await page.getByRole('button', { name: 'Check for updates' }).click()
     await expect(page.getByRole('button', { name: 'Retry app update' })).toBeVisible()
     await expect(page.getByText('Couldn’t update BMApp.', { exact: false })).toBeVisible()
     site.state.failure = ''
@@ -1058,17 +1089,16 @@ for (const phone of [false, true]) {
           if (phone) await button(name).tap()
           else await button(name).press('Enter')
         }
-        await expect(about).toContainText('Created by XO')
-        await expect(about).toContainText('open source')
-        await expect(about).toContainText('not affiliated')
-        await expect(about.getByRole('link', { name: /Explore the code/ })).toHaveAttribute('href', repo)
-        await expect(about.getByRole('link', { name: /Send feedback/ })).toHaveAttribute(
+        await expect(about).toContainText('created with love by XO')
+        await expect(about).toContainText('There is no tracking')
+        await expect(about).not.toContainText('not affiliated')
+        await expect(about.getByRole('link', { name: repo })).toHaveAttribute('href', repo)
+        await expect(about.getByRole('link', { name: /feedback\// })).toHaveAttribute(
           'href',
-          '/feedback',
+          '/feedback/',
         )
-        await expect(about).toContainText('Online only')
         await expect(about).toContainText('BMApp ' + appVersion)
-        await expect(about.getByLabel('Repository address', { exact: true })).toHaveValue(repo)
+        expect(await about.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
         await button('Copy repository address').click()
         await expect(about.getByRole('status')).toHaveText('Address copied')
         await expect(page.evaluate(() => navigator.clipboard.readText())).resolves.toBe(repo)
@@ -1155,12 +1185,21 @@ test('online feedback works before and after install, preserves a failed submiss
     await page.getByRole('button', { name: 'BMApp settings' }).tap()
     await page.getByRole('button', { name: 'About BMApp' }).tap()
     const opened = context.waitForEvent('page')
-    await page.getByRole('link', { name: /Send feedback/ }).tap()
+    await page.getByRole('link', { name: /feedback\// }).tap()
     const form = await opened
-    await expect(form).toHaveURL(feedback)
-    await expect(form.getByRole('heading', { name: 'Send feedback' })).toBeVisible()
+    await expect(form).toHaveURL(feedback + '/')
+    await expect(form.getByRole('heading', { name: 'BMApp Feedback form' })).toBeVisible()
     expect(await form.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
-    const submit = form.getByRole('button')
+    const topics = form.locator('details')
+    await expect(topics).toHaveCount(5)
+    await expect(form.locator('details[open]')).toHaveCount(0)
+    for (const topic of await topics.all()) {
+      await topic.locator('summary').tap()
+      await expect(topic.locator('p')).toBeVisible()
+      await topic.locator('summary').press('Enter')
+      await expect(topic.locator('p')).toBeHidden()
+    }
+    const submit = form.getByRole('button', { name: /Send feedback|Try again/ })
     await submit.tap()
     expect(
       await form.getByLabel('Message').evaluate((el: HTMLTextAreaElement) => el.validity.valueMissing),

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy, ExternalLink, X } from '@lucide/svelte'
+  import { Copy, X } from '@lucide/svelte'
   import { appVersion, type AppUpdates } from './lib/updates.svelte.ts'
 
   let {
@@ -7,18 +7,18 @@
     toggleDeveloper,
     updates,
     connected,
+    restartBlocked,
   }: {
     developer: boolean
     toggleDeveloper: () => void
     updates: AppUpdates
     connected: boolean
+    restartBlocked: boolean
   } = $props()
   let checked = $state(false)
-  const failed = $derived(!updates.quietReady && updates.failed)
 
   const repo = 'https://github.com/rendall/bmapp2'
   let dialog: HTMLDialogElement
-  let address: HTMLInputElement
   let message = $state('')
 
   export function show() {
@@ -32,9 +32,7 @@
       await navigator.clipboard.writeText(repo)
       message = 'Address copied'
     } catch {
-      address.focus()
-      address.select()
-      message = 'Address selected. Use Copy to save it.'
+      message = 'Use the GitHub link’s menu to copy its address.'
     }
   }
 </script>
@@ -46,47 +44,48 @@
   </div>
   <div class="dialog-content">
     <p>
-      BMApp is an offline guide to Black Rock City’s camps, art and events. <strong>
-        Created by XO.
-      </strong>
+      BMApp wants to help you make your Burn all that it should be. It is a gift to you and the
+      community, created with love by XO.
     </p>
-    <p>BMApp is open source. GitHub needs an internet connection. Copy the address to visit later.</p>
+    <p>
+      There is no tracking on this app, so the only feedback comes from you directly. Send love letters,
+      angry screeds, usability reports, bugs, dreams or visions via this online link.
+    </p>
+    <a href="/feedback/" target="_blank" rel="noopener noreferrer">
+      https://bmapp2.netlify.app/feedback/
+    </a>
+    <p>
+      Or, file an issue on GitHub, where the source code for this app is fully inspectable (also online).
+    </p>
     <div class="address">
-      <input
-        aria-label="Repository address"
-        readonly
-        value={repo}
-        bind:this={address}
-        onclick={() => address.select()}
-      />
+      <a href={repo} target="_blank" rel="noopener noreferrer">{repo}</a>
       <button
         class="icon"
         aria-label="Copy repository address"
-        title="Copy address"
+        title="Copy repository address"
         onclick={copyAddress}
       >
         <Copy size={18} />
       </button>
     </div>
     <div role="status">{message}</div>
-    <a href={repo} target="_blank" rel="noopener noreferrer">
-      Explore the code on GitHub <ExternalLink size={15} />
-    </a>
-    <a href="/feedback" target="_blank" rel="noopener noreferrer">
-      Send feedback <ExternalLink size={15} /> <span>Online only</span>
-    </a>
     {#if updates.build}
       <section>
-        {#if updates.majorReady}
-          <p>Update ready. Close About and choose Update BMApp to restart.</p>
-        {:else if checked && updates.quietReady}
+        {#if updates.majorReady || (checked && updates.quietReady)}
           <p role="status">
-            An update is ready. It will take effect after you close all BMApp windows and tabs.
+            A new version of BMApp is ready. Open tabs will restart after downloads finish.
           </p>
+          <button
+            class="primary"
+            disabled={restartBlocked || updates.restarting}
+            onclick={() => updates.activate()}
+          >
+            {updates.restarting ? 'Restarting…' : 'Update and restart'}
+          </button>
         {:else}
           {#if !connected && !updates.quietReady}<p>Connect to check for app updates.</p>
-          {:else if failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
-          {:else if checked && !updates.checking}<p>BMApp is up to date.</p>{/if}
+          {:else if updates.failed}<p>Couldn’t update BMApp. You can keep using this version.</p>
+          {:else if checked && !updates.checking}<p role="status">BMApp is up to date.</p>{/if}
           <button
             class="outline"
             disabled={(!connected && !updates.quietReady) || updates.checking}
@@ -95,7 +94,7 @@
               void updates.check()
             }}
           >
-            {updates.checking ? 'Checking…' : failed ? 'Retry app update' : 'Check for app updates'}
+            {updates.checking ? 'Checking…' : updates.failed ? 'Retry app update' : 'Check for updates'}
           </button>
         {/if}
       </section>
@@ -113,12 +112,8 @@
       >
         Developer mode <span aria-hidden="true"></span>
       </button>
-      <p>Simulate Now and preview updates for this session.</p>
     </section>
-    <small>
-      This app is not affiliated, endorsed, or verified by Burning Man Project.
-      {#if appVersion}<span class="version">BMApp {appVersion}</span>{/if}
-    </small>
+    {#if appVersion}<small>BMApp {appVersion}</small>{/if}
   </div>
 </dialog>
 
@@ -130,53 +125,29 @@
     align-items: center;
     gap: 8px;
   }
-  p strong {
-    white-space: nowrap;
-    color: var(--text);
-  }
-  .address {
-    background: var(--shade);
-    border-radius: 10px;
-    padding-left: 10px;
-    gap: 0;
-  }
-  input {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-    background: transparent;
-    border: 0;
-    padding: 6px 0;
+  .dialog-content p {
+    line-height: 1.5;
+    margin-bottom: 4px;
   }
   [role='status'],
   a {
     font-size: 14px;
     color: var(--success);
-    font-weight: 650;
-  }
-  [role='status']:not(:empty) {
-    padding-top: 6px;
   }
   a {
     min-height: 44px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
     text-underline-offset: 3px;
   }
-  a :global(svg) {
-    flex-shrink: 0;
-  }
-  a span {
-    color: var(--soft);
-    font-weight: 450;
-    font-size: 13px;
-  }
-  section,
-  small {
-    display: block;
+  section {
+    display: grid;
     margin-top: 10px;
-    padding-top: 14px;
+    padding-top: 10px;
     border-top: 1px solid var(--line);
+    gap: 6px;
   }
-  .version {
+  small {
     display: block;
     margin-top: 6px;
     color: var(--secondary);
@@ -185,10 +156,6 @@
   @media (max-width: 364px) {
     .dialog-content {
       padding-inline: 14px;
-    }
-    input {
-      font-size: 12px;
-      font-weight: 450;
     }
   }
 </style>
