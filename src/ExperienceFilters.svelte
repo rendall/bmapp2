@@ -71,10 +71,7 @@
             </button>
           {/each}
         </div>
-        {#if type === 'camp' && filters.at !== null}<p>Your time is saved for events.</p>
-        {:else if type === 'all'}<p>
-            Time applies to events. Audience and event types apply to events and camps.
-          </p>{/if}
+        {#if type === 'camp' && filters.at !== null}<p>Your time is saved for events.</p>{/if}
       </fieldset>
     {:else if type !== 'art'}
       <p>Filter events and camps by event type. Art stays visible.</p>
