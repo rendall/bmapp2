@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Entry } from '../src/lib/catalog.ts'
 import { finnishCampIds, visitFinland } from '../src/lib/finland.ts'
-import { SearchEngine } from '../src/lib/search.ts'
+import { initial, SearchEngine } from '../src/lib/search.ts'
 import { hometownPlaces } from '../scripts/hometowns.ts'
 
 const camp = (id: string, x: number): Entry => ({
@@ -15,17 +15,19 @@ const camp = (id: string, x: number): Entry => ({
   point: { x, y: 0 },
 })
 
-test('the Finnish set is the union of both camp searches, without hosted events or art', () => {
+test('only Finland camp results count toward Torille, even when Finnish matches more camps', () => {
   const helsinki = { ...camp('A', 0), places: hometownPlaces('Helsinki + Ibiza') }
   const engine = new SearchEngine([
     helsinki,
-    { ...camp('B', 200), description: 'Finnish sauna' },
+    { ...camp('B', 200), description: 'We serve Finnish rye bread' },
     { ...camp('C', 400), description: 'From Finland' },
     { ...camp('D', 600), places: hometownPlaces('Stockholm') },
     { ...camp('E', 0), kind: 'event', venue: helsinki.id },
-    { ...camp('F', 0), kind: 'art', name: 'Finnish art' },
+    { ...camp('F', 0), kind: 'art', name: 'Art from Finland' },
   ])
-  assert.deepEqual(finnishCampIds(engine).sort(), ['A', 'B', 'C'])
+  const search = (text: string) => engine.search({ ...initial, kind: 'camp', text }).sort()
+  assert.deepEqual(search('Finnish'), ['A', 'B'])
+  assert.deepEqual(finnishCampIds(engine).sort(), ['A', 'C'])
 })
 
 test('only mapped camps in the same year count, including shared locations and revised guides', () => {

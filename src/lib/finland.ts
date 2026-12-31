@@ -3,12 +3,9 @@ import { atCamp } from './mapLocation.ts'
 import type { SearchEngine } from './search.ts'
 import { initial } from './filters.ts'
 
-// Use the same two searches a visitor can run, independent of active filters.
+// Use the visitor's Finland search, independent of active filters.
 export function finnishCampIds(engine: SearchEngine) {
-  const ids = ['Finnish', 'Finland'].flatMap((text) =>
-    engine.search({ ...initial, kind: 'camp', sort: 'discover', text }),
-  )
-  return [...new Set(ids)]
+  return engine.search({ ...initial, kind: 'camp', sort: 'discover', text: 'Finland' })
 }
 
 // Only a confirmed visit can finish a set. Shared addresses count together.
