@@ -38,16 +38,23 @@
 
 <dialog bind:this={dialog} aria-labelledby="developer-title">
   <div class="dialog-head">
-    <h2 id="developer-title">Developer mode</h2>
+    <h2 id="developer-title">Developer Mode</h2>
     <button class="icon" aria-label="Close developer mode panel" onclick={() => dialog.close()}>
       <X />
     </button>
   </div>
   <div class="dialog-content" bind:this={content}>
+    <p>
+      Developer mode simulates the on-playa experience while off-playa. Feel free to poke around if
+      you’re curious. The simulations are temporary, but something could be confusing. You can reset them
+      by restarting the app or turning off developer mode below.
+    </p>
     {@render clockSettings?.()}
     <section>
       <h3><Download size={18} /> Simulate an update</h3>
-      <p>Try these offline. Simulated updates leave the app and saved guides untouched.</p>
+      <p>
+        What happens when you’re online and we release a new update to the app or a guide? Find out here!
+      </p>
       <div class="choices">
         {#if clockSettings}
           <button aria-pressed={preview === 'guide-major'} onclick={() => start('guide-major')}>
@@ -65,15 +72,18 @@
         <button class="reset" onclick={() => simulate()}>Reset update simulation</button>
       {/if}
     </section>
-    <button
-      class="outline mystery"
-      onclick={() => {
-        resetDisorient()
-        resetTorille()
-      }}
-    >
-      Does this button even do anything?
-    </button>
+    <section>
+      <h3>Reset that which is unexpected</h3>
+      <button
+        class="outline mystery"
+        onclick={() => {
+          resetDisorient()
+          resetTorille()
+        }}
+      >
+        Does this button even do anything?
+      </button>
+    </section>
     <button
       class="off"
       onclick={() => {
@@ -89,6 +99,7 @@
 <style>
   section,
   .off {
+    margin-top: 16px;
     border-top: 1px solid var(--line);
     padding-top: 16px;
   }
@@ -136,7 +147,6 @@
   }
   .mystery,
   .off {
-    margin-top: 16px;
     color: var(--secondary);
   }
   @media (max-width: 389px) {

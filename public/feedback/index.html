@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#fffefa" />
-    <title>Send feedback · BMApp</title>
+    <title>BMApp Feedback form</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <script src="/feedback/appearance.js"></script>
     <style>
@@ -61,11 +61,27 @@
         text-underline-offset: 3px;
       }
       h1 {
+        font-size: clamp(1.45rem, 7vw, 2rem);
+        line-height: 1.2;
         margin: 1em 0 0;
         letter-spacing: -0.04em;
       }
       p {
         margin: 0.5em 0 1em;
+      }
+      details {
+        border-top: 1px solid var(--border, #e7e5df);
+      }
+      details:last-of-type {
+        border-bottom: 1px solid var(--border, #e7e5df);
+      }
+      summary {
+        cursor: pointer;
+        padding: 12px 0;
+        font-weight: 650;
+      }
+      details p {
+        margin-top: 0;
       }
       label {
         display: block;
@@ -123,8 +139,54 @@
       <a href="/">← Back to BMApp</a>
     </header>
     <main>
-      <h1>Send feedback</h1>
-      <p>Suggestions, errors, bug reports, angry screeds, love letters… what’s on your mind?</p>
+      <h1>BMApp Feedback form</h1>
+      <p>
+        This form goes to XO / Rendall Koski, the builder and maintainer of BMApp. This is where you can
+        help make the BMApp project better. I am pleased to hear anything you want to tell me.
+      </p>
+      <p>
+        If you want some structure for your report, you can open the summaries below. Otherwise, just
+        fill in what you have to say and press the send button. If you want me to know who you are, fill
+        in your email or tell me in the message.
+      </p>
+      <p>
+        If you have negative feedback, please be as direct with your language as you are able! My hide
+        has been toughened by years of Nordic winters.
+      </p>
+      <details>
+        <summary>I have a bug to report</summary>
+        <p>
+          First, thank you! Write what happened as clearly as possible. In order to fix it, I will try to
+          reproduce it, or make the bug happen again on purpose, so whatever you can tell me about how to
+          do that will help me to fix it. Can you reproduce the bug yourself, and what are the steps you
+          take to get there?
+        </p>
+      </details>
+      <details>
+        <summary>I have an accessibility issue</summary>
+        <p>
+          I am pleased as punch you are here to help out with this ❤️. Please tell me everything you can!
+          What happened? Were you using accessibility aids? I am committed to making this app radically
+          accessible to as wide a range of people as possible, so please be as detailed as you have the
+          patience to be.
+        </p>
+      </details>
+      <details>
+        <summary>I have a field report! I actually used this on the playa!</summary>
+        <p>
+          Amazing! 🥹 Who are you? How did you use it? What worked well? What did not work so well? Did
+          anything piss you off? Did BMApp help you achieve all that you wanted for the Burn? If not,
+          what would do that? Tell me everything!!!
+        </p>
+      </details>
+      <details>
+        <summary>I have something important and specific to say, but it’s none of these things!</summary>
+        <p>I want to hear it! Don’t hold back!</p>
+      </details>
+      <details>
+        <summary>I have nothing important or specific to say.</summary>
+        <p>Ramble on to your heart’s content. My ears are open.</p>
+      </details>
       <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="city">
         <input type="hidden" name="form-name" value="feedback" />
         <div class="city">
@@ -137,10 +199,7 @@
         <label for="email">Email <span>(optional, for a reply)</span></label>
         <input type="email" name="email" id="email" autocomplete="email" />
         <p>
-          <small
-            >Your message goes privately to XO, BMApp’s creator, via Netlify Forms. You’ll need an
-            internet connection to send it.</small
-          >
+          <small>You’ll need an internet connection to send your message via Netlify Forms.</small>
         </p>
         <button type="submit">Send feedback</button>
         <p role="alert"></p>

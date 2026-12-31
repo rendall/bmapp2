@@ -956,8 +956,7 @@
       All times are local to Black Rock City. The 2026 guide uses the iBurn snapshot and 2017 uses the
       original BMApp snapshot. Other years use the Burning Man archive.
     </p>
-    <small>This app is not affiliated, endorsed, or verified by Burning Man Project.</small>
   </div>
 </dialog>
 
-<About bind:this={about} {developer} {toggleDeveloper} {updates} {connected} />
+<About bind:this={about} {developer} {toggleDeveloper} {updates} {connected} {restartBlocked} />

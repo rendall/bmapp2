@@ -20,7 +20,7 @@ A versioned service worker carries the original HTML from the build. It checks t
 
 **Minor updates** download quietly. Once the download finishes and all BMApp windows and tabs close, the new version is available on the next launch, even offline. Keeping a tab open can delay the switch. BMApp keeps checking for newer releases in the meantime.
 
-The bottom of **Settings → About BMApp** shows the running version. Choose **Check for app updates** to see whether a quiet update is waiting. Older builds can still show their original restart notice when they first receive this feature.
+The bottom of **Settings → About BMApp** shows the running version. Choose **Check for updates** and then **Update and restart** to use a downloaded update immediately, even offline. This restarts all open BMApp tabs as soon as each finishes saving or downloading. Older builds may still ask you to close all tabs once to receive this feature.
 
 ## Guide integrity and saved plans
 

@@ -1044,6 +1044,7 @@
     }}
   >
     <h3><Clock3 size={18} /> Simulate Now <small>Black Rock City · {catalog.year}</small></h3>
+    <p>The timeline behaves differently during Burn week. You can set app time here.</p>
     <select aria-label="Burn week day" name="day">
       {#each Array.from({ length: 1 + (catalog.lastDay - opening) / day }, (_, i) => opening + i * day) as date}
         <option value={date} selected={weekday(date) === 'Wed'}>
