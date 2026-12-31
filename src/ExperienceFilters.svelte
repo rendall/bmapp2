@@ -100,20 +100,10 @@
             </label>
           {/each}
         </div>
-        {#if audience === 'kids'}
-          <p>Kid-friendly camps may also host mature events. Check the camp details.</p>
-        {:else if audience === 'exclude'}
-          <p>Hide mature events and any camp with a listed mature event.</p>
-        {:else if audience === 'mature'}
-          <p>Show mature events and camps where mature events are a regular part of the program.</p>
-        {/if}
       </fieldset>
       <fieldset>
         <legend>Types of events</legend>
         <p>Choose any or leave blank for all.</p>
-        {#if choices.length && (audience === 'kids' || audience === 'mature')}
-          <p>Only camps can match both. Each event has just one category.</p>
-        {/if}
         <div class="activities">
           {#each activities as activity}
             <label>
@@ -266,9 +256,6 @@
     background: var(--wash-red);
     color: var(--alert);
     border-color: var(--red);
-  }
-  .audiences + p {
-    margin: 10px 0 0;
   }
   @media (max-width: 420px) {
     .dialog-content {
