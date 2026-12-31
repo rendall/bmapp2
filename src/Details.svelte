@@ -20,7 +20,7 @@
   import type { TimeDisplay } from './lib/time.ts'
   import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
-  import { categoryOf, type Audience } from './lib/experience.ts'
+  import { visibleAtVenue, type Audience } from './lib/experience.ts'
   import { relatedPlaces } from './lib/artCamps.ts'
   import { fetchContact } from './lib/contact.ts'
   import { kinds } from './lib/kinds.ts'
@@ -81,11 +81,7 @@
   const session = $derived(
     visit.initial.slot ?? (entry && at !== null ? sessionAt(entry, at) : undefined),
   )
-  const schedule = $derived(
-    audience === 'kids' || audience === 'exclude'
-      ? events.filter((e) => categoryOf(e.category) !== 'Mature')
-      : events,
-  )
+  const schedule = $derived(events.filter((e) => visibleAtVenue(e, audience)))
 </script>
 
 {#snippet description()}

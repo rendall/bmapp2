@@ -440,6 +440,7 @@ nav b {
 }
 .applied {
   display: flex;
+  overflow-x: auto;
   gap: 5px;
   margin-top: 10px;
 }

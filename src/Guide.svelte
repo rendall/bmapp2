@@ -20,7 +20,14 @@
     CalendarDays,
     SearchX,
   } from '@lucide/svelte'
-  import { initial, isPlace, readPreferences, savePreferences, type Filters } from './lib/filters.ts'
+  import {
+    featureLabels,
+    initial,
+    isPlace,
+    readPreferences,
+    savePreferences,
+    type Filters,
+  } from './lib/filters.ts'
   import type { PreviewQuery, Response } from './lib/search.ts'
   import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
@@ -126,7 +133,9 @@
     timeDisplay(now, timeMode === null ? duringBurn : timeMode === 'playa', clockFormat.use24),
   )
   const toggleMode = () => selectTimeMode(!time.playa)
-  const preferences = $state(readPreferences(activities))
+  const tour = untrack(() => tours[catalog.year])
+  const playable = $derived(new Set(tour?.tracks.filter((t) => t.available(connected)).map((t) => t.id)))
+  const preferences = $state(readPreferences(activities, !!tour))
   let showPast = $state(untrack(() => preferences.showPast))
   const leftEdge = $derived(showPast ? opening : now)
   function sortFor(kind: Filters['kind']) {
@@ -139,6 +148,7 @@
       return {
         ...initial,
         kind,
+        features: preferences.features,
         categories: preferences.categories,
         audience: readAudience(),
         sort: sortFor(kind),
@@ -166,8 +176,10 @@
   let request = 0
   let searchTimer: ReturnType<typeof setTimeout>
   let filterDialog: ExperienceFilters
-  let experience = $derived(filters.categories.length > 0)
-  let summary = $derived(filters.categories.join(' · '))
+  let experience = $derived(filters.categories.length > 0 || filters.features.length > 0)
+  const summary = $derived(
+    [...filters.features.map((f) => featureLabels[f]), ...filters.categories].join(' · '),
+  )
   let input = $state<HTMLInputElement>()
   let scroller: HTMLDivElement
   let scroll = $state(0),
@@ -306,16 +318,23 @@
     worker.postMessage({ entries: catalog.entries })
     query()
   }
+  // The set can change without a filter edit when connectivity or offline audio changes.
+  let queriedAudio: Set<string> | undefined
+  $effect(() => {
+    if (filters.features.includes('audio') && playable !== queriedAudio) untrack(() => query(true))
+  })
   let preserveScroll = false
   function query(keepPosition = false) {
     preserveScroll = keepPosition
     searching = true
     request++
     clearTimeout(searchTimer)
+    queriedAudio = filters.features.includes('audio') ? playable : undefined
     // Keep the time for the return to events. Places have no schedule.
     const run = () =>
       worker?.postMessage({
         ...$state.snapshot(filters),
+        audioIds: queriedAudio,
         origin: filters.sort === 'distance' ? marked : undefined,
         at: pausedTime ? null : filters.sort === 'time' ? selectedTime : filters.at,
         request,
@@ -488,15 +507,25 @@
   // Remember deliberate browsing choices only. Search text, the slider and
   // automatic changes to the live view belong to this session.
   function updateFilters(partial: Partial<Filters>, remember = true) {
+    if (partial.kind && partial.kind !== filters.kind) filters.features = []
     Object.assign(filters, partial)
     if (partial.audience) saveAudience(partial.audience)
     if (partial.kind) filters.sort = sortFor(partial.kind)
     if (!remember) return
     const kindChanged = partial.kind && preferences.kind !== partial.kind
-    if (kindChanged) preferences.kind = partial.kind
+    if (kindChanged || partial.features) {
+      preferences.kind = filters.kind
+      preferences.features = filters.features
+    }
     if (partial.sort) preferences.sorts[filters.kind] = partial.sort
     if (partial.categories) preferences.categories = partial.categories
-    if (kindChanged || partial.sort || partial.categories || preferences.showPast !== showPast) {
+    if (
+      kindChanged ||
+      partial.features ||
+      partial.sort ||
+      partial.categories ||
+      preferences.showPast !== showPast
+    ) {
       preferences.showPast = showPast
       savePreferences(preferences)
     }
@@ -543,6 +572,7 @@
     setPast(past)
     const keepPosition =
       previous === selectedTime &&
+      !partial.features &&
       (partial.kind ?? filters.kind) === filters.kind &&
       (partial.audience ?? filters.audience) === filters.audience &&
       (!partial.categories || (!partial.categories.length && !filters.categories.length))
@@ -587,6 +617,7 @@
       preview: true,
       request: ++previewRequest,
       kind: timelineKind,
+      features: timelineKind === filters.kind ? [...filters.features] : [],
       text: filters.text,
       categories: [...filters.categories],
       audience: filters.audience,
@@ -868,14 +899,25 @@
             {timePill}
             <X size={14} />
           </button>{/if}
-        {#if experience}
+        {#each filters.features as feature}
+          <button
+            aria-label={'Remove ' + featureLabels[feature]}
+            onclick={() => change({ features: filters.features.filter((f) => f !== feature) })}
+          >
+            {featureLabels[feature]}
+            <X size={14} />
+          </button>
+        {/each}
+        {#if filters.categories.length}
           <button
             class="clear-experience"
             aria-label="Clear experience filters"
             title={summary}
             onclick={() => change({ categories: [] })}
           >
-            <span>{filters.kind === 'art' ? 'Paused for art · ' : ''}{summary}</span>
+            <span>
+              {filters.kind === 'art' ? 'Paused for art · ' : ''}{filters.categories.join(' · ')}
+            </span>
             <X size={14} />
           </button>
         {/if}
@@ -901,7 +943,7 @@
   </span>
 {/snippet}
 {#snippet listingTitle(entry: Entry)}
-  {#if entry.kind === 'art' && tours[catalog.year]?.track(entry.id)?.available(connected)}
+  {#if entry.kind === 'art' && playable.has(entry.id)}
     <span class="audio-title">
       <strong>{entry.name}</strong>
       <Headphones size={16} role="img" aria-label="Audio tour available" />
@@ -1060,7 +1102,11 @@
           <div class="empty">
             <SearchX />
             <h2>No matches</h2>
-            <p>Try a different search or time.</p>
+            {#if filters.features.includes('audio') && !connected && !playable.size}
+              <p>No audio is saved offline for this guide.</p>
+            {:else}
+              <p>Try a different search or time.</p>
+            {/if}
             {#if filtered}<button
                 class="outline"
                 onclick={() => {
@@ -1238,6 +1284,7 @@
 
 <ExperienceFilters
   withKind={mobile}
+  hasTour={!!tour}
   bind:this={filterDialog}
   {filters}
   {activities}

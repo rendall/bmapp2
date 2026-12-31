@@ -399,3 +399,29 @@ test('camp and art contacts accept web links and single email addresses and stay
     assert.equal(listingContact(url, unsafe).email, undefined)
   }
 })
+
+test('artwork filters use explicit venue links and respect hidden mature listings', () => {
+  const { entries } = normalize(fixture(), 2024)
+  const [, art, , music] = entries
+  const restricted = { ...art, id: 'B' }
+  const mature = { ...music, id: 'R', venue: 'B', category: 'Adult-oriented' }
+  const unlinked = { ...music, id: 'X', venue: 'missing', address: art.name }
+  const engine = new SearchEngine([mature, unlinked, ...entries.slice().reverse(), restricted])
+  const artworks = { ...initial, kind: 'art' as const, sort: 'name' as const }
+  assert.deepEqual(engine.search({ ...artworks, features: ['events'], audience: 'exclude' }), ['A'])
+  assert.deepEqual(
+    engine.search({ ...artworks, features: ['events', 'audio'], audioIds: new Set(['B']) }),
+    ['B'],
+  )
+  assert.deepEqual(engine.search({ ...artworks, features: ['audio'], audioIds: new Set() }), [])
+  const events = {
+    ...initial,
+    kind: 'event' as const,
+    features: ['atArt' as const],
+    audience: 'exclude' as const,
+  }
+  assert.deepEqual(engine.search(events), ['M'])
+  assert.deepEqual([...engine.timelineEnds(events)], [music.times![0].end])
+  assert.deepEqual(engine.search({ ...events, at: music.times![0].end }), [])
+  assert.deepEqual(engine.search({ ...events, categories: ['Workshop'] }), [])
+})

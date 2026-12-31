@@ -202,3 +202,65 @@ test('only single-type place lists drop their category line', async ({ page }) =
     await site.stop()
   }
 })
+
+test('artwork filters combine, persist, and switch to artwork venues on the timeline', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-08-01T10:00:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await button(page, 'Filters').tap()
+    await button(page, 'Art').tap()
+    await page.getByLabel('With events', { exact: true }).check()
+    await expect(button(page, 'Show 42 artworks')).toBeVisible()
+    await page.getByLabel('With audio', { exact: true }).check()
+    await button(page, 'Show 19 artworks').tap()
+    await page.reload()
+    await expect(page.getByText('19 results', { exact: true })).toBeVisible()
+    await button(page, 'Remove With events').tap()
+    await expect(page.getByText('85 results', { exact: true })).toBeVisible()
+    await button(page, 'Filters').tap()
+    await button(page, 'Events').tap()
+    await expect(page.getByLabel('With audio', { exact: true })).toHaveCount(0)
+    await page.getByLabel('At artwork', { exact: true }).check()
+    await button(page, 'Show 131 sessions').tap()
+    await expect(button(page, 'Remove With audio')).toHaveCount(0)
+    await button(page, 'Explore by time').tap()
+    await page.getByRole('slider').fill('288')
+    await expect(page.getByRole('slider')).toHaveAccessibleDescription('84 sessions')
+    await button(page, 'Collapse time controls').tap()
+    await expect(page.getByText('84 sessions', { exact: true }).first()).toBeVisible()
+    await button(page, 'Remove At artwork').tap()
+    await expect(page.getByText('84 sessions', { exact: true })).toHaveCount(0)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('desktop art filters drop an unavailable audio choice in older guides', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(site.origin + '/#/explore/2026')
+    const ready = page.locator('.status.ready')
+    await ready.waitFor()
+    await button(page, 'Art').click()
+    await button(page, 'Experience Filters').click()
+    await page.getByLabel('With audio', { exact: true }).check()
+    await button(page, 'Show 85 artworks').click()
+    await ready.click()
+    await button(page, 'Download 2017').click()
+    await expect(page.getByText('306 results', { exact: true })).toBeVisible()
+    await expect(button(page, 'Remove With audio')).toHaveCount(0)
+    await button(page, 'Experience Filters').click()
+    await expect(page.getByLabel('With audio', { exact: true })).toHaveCount(0)
+    await page.getByLabel('With events', { exact: true }).check()
+    await button(page, 'Close filters').click()
+    await button(page, 'Remove With events').click()
+    await expect(page.getByText('306 results', { exact: true })).toBeVisible()
+  } finally {
+    await site.stop()
+  }
+})

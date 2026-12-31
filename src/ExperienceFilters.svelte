@@ -1,8 +1,10 @@
 <script lang="ts">
   import { kinds } from './lib/kinds.ts'
-  import { X } from '@lucide/svelte'
+  import { CalendarDays, Headphones, Shapes, X } from '@lucide/svelte'
   import { audiences, type Audience } from './lib/experience.ts'
-  import type { Filters } from './lib/search.ts'
+  import { featureOptions, featureLabels, type Filters } from './lib/filters.ts'
+
+  const icons = { audio: Headphones, events: CalendarDays, atArt: Shapes }
 
   let {
     filters,
@@ -11,6 +13,7 @@
     activities,
     change,
     count,
+    hasTour,
     hasProfiles,
   }: {
     filters: Filters
@@ -19,6 +22,7 @@
     activities: string[]
     change: (next: Partial<Filters>, past?: boolean) => void
     count: string
+    hasTour: boolean
     hasProfiles: boolean
   } = $props()
   let dialog: HTMLDialogElement
@@ -67,27 +71,45 @@
             </button>
           {/each}
         </div>
-        {#if type === 'art'}<p>Time, audience and activities pause while you browse art.</p>
-        {:else if type === 'camp' && filters.at !== null}<p>Your time is saved for events.</p>
+        {#if type === 'camp' && filters.at !== null}<p>Your time is saved for events.</p>
         {:else if type === 'all'}<p>
             Time applies to events. Audience and activities apply to events and camps.
           </p>{/if}
       </fieldset>
-    {:else}
+    {:else if type !== 'art'}
       <p>Filter events and camps by their listed activities. Art stays visible.</p>
     {/if}
-    <label class="show-past">
-      <input
-        type="checkbox"
-        checked={showPast}
-        onchange={(e) => change({}, e.currentTarget.checked)}
-      />Show past events
-    </label>
-    {#if showPast}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
-    {#if !hasProfiles}
-      <p class="failure">Update this year in Offline guides to include camp matches.</p>
-    {/if}
-    {#if !withKind || type !== 'art'}
+    {#each featureOptions(type, hasTour) as feature (feature)}
+      {const Icon = $derived(icons[feature])}
+      <label class="feature">
+        <input
+          type="checkbox"
+          checked={filters.features.includes(feature)}
+          onchange={(e) =>
+            change({
+              features: e.currentTarget.checked
+                ? [...filters.features, feature]
+                : filters.features.filter((f) => f !== feature),
+            })}
+        />
+        <Icon size={17} />{featureLabels[feature]}
+      </label>
+    {/each}
+    {#if type === 'art'}
+      <p>Time and activities pause while you browse art.</p>
+    {:else}
+      <label class="show-past">
+        <input
+          type="checkbox"
+          checked={showPast}
+          onchange={(e) => change({}, e.currentTarget.checked)}
+        />Show past events
+      </label>
+      {#if showPast}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
+      {#if !hasProfiles}
+        <p class="failure">Update this year in Offline guides to include camp matches.</p>
+      {/if}
+
       <fieldset>
         <legend>Audience</legend>
         <div class="audiences">
@@ -135,7 +157,9 @@
     {/if}
   </div>
   <div class="dialog-foot">
-    <button onclick={() => change({ kind: withKind ? 'all' : type, categories: [] }, false)}>
+    <button
+      onclick={() => change({ kind: withKind ? 'all' : type, features: [], categories: [] }, false)}
+    >
       Clear filters
     </button>
     <button class="primary" onclick={() => dialog.close()} aria-live="polite">
@@ -154,8 +178,11 @@
       padding-inline: 8px;
     }
   }
+  .feature,
   .show-past {
     font-weight: 650;
+  }
+  .show-past {
     margin-bottom: 10px;
   }
   .past-hint {

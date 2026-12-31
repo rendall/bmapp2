@@ -44,6 +44,11 @@ export function categoryOf(label: string) {
   }
 }
 
+// A venue shows its full program except for hidden mature listings.
+export function visibleAtVenue(event: Entry, audience: Audience) {
+  return (audience !== 'kids' && audience !== 'exclude') || categoryOf(event.category) !== 'Mature'
+}
+
 export function matchesExperience(e: Entry, audience: Audience, activities: string[]) {
   if (e.kind === 'art') return true
   const published = categoryOf(e.category)
