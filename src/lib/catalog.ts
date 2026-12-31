@@ -7,6 +7,7 @@ export interface Entry {
   name: string
   description: string
   category: string
+  activity?: string // Reviewed supplement when the published category is an audience.
   address: string
   point?: Point
   venue?: string
@@ -87,6 +88,8 @@ export function validate(data: Catalog, year: number) {
         ['event', 'art', 'camp'].includes(entry.kind),
     )
     ids.add(entry.id)
+    if (entry.activity !== undefined)
+      check(entry.kind === 'event' && typeof entry.activity === 'string' && entry.activity.trim())
     if (entry.places !== undefined)
       check(
         entry.kind === 'camp' &&

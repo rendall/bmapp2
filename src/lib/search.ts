@@ -71,7 +71,9 @@ export class SearchEngine {
       hometown: fold(entry.hometown ?? ''),
       name: fold(entry.name),
       artist: fold(entry.artist ?? ''),
-      body: fold([entry.description, entry.category, entry.address, entry.kind].join('\n')),
+      body: fold(
+        [entry.description, entry.category, entry.activity ?? '', entry.address, entry.kind].join('\n'),
+      ),
     }))
     // Avoid typo expansion in long descriptions. It creates many unrelated hits.
     this.fuse = new Fuse(this.rows, { keys: ['name', 'artist'], threshold: 0.21, ignoreLocation: true })

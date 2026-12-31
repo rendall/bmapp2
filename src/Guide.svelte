@@ -56,7 +56,7 @@
   import CityMap from './CityMap.svelte'
   import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
-  import { readAudience, saveAudience, categoryOf } from './lib/experience.ts'
+  import { readAudience, saveAudience, activityOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photoLibrary.svelte.ts'
   import Details from './Details.svelte'
   import TimeBar from './TimeBar.svelte'
@@ -111,14 +111,7 @@
   )
   const hasProfiles = untrack(() => catalog.entries.some((e) => e.program))
   const activities = untrack(() =>
-    [
-      ...new Set(
-        catalog.entries
-          .filter((e) => e.kind === 'event')
-          .map((e) => categoryOf(e.category))
-          .filter((c) => c !== 'Kid-friendly' && c !== 'Mature'),
-      ),
-    ].sort(),
+    [...new Set(catalog.entries.filter((e) => e.kind === 'event').map(activityOf))].sort(),
   )
   let results = $state.raw<SearchSection[]>([])
   let resultTime = $state<number | null>(null)

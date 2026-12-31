@@ -1,5 +1,5 @@
 import type { Entry } from '../src/lib/catalog.ts'
-import { categoryOf } from '../src/lib/experience.ts'
+import { categoryOf, programTags } from '../src/lib/experience.ts'
 
 // Called once per year, after resolving hosts and deduplicating by event ID.
 // Normalization has already removed invalid and duplicate time slots.
@@ -28,14 +28,6 @@ export function classifyCamps(entries: Entry[]) {
   for (const { program } of camps.values()) {
     if (!program) continue
     const { counts, total } = program
-    const largest = Math.max(...Object.values(counts))
-    // Retain tied leaders and substantial secondary categories. Never assign
-    // an identity on the strength of a single session or a catch-all label.
-    program.tags = Object.keys(counts)
-      .filter(
-        (tag) =>
-          tag !== 'Other' && counts[tag] >= 2 && (counts[tag] === largest || counts[tag] * 4 >= total),
-      )
-      .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, 'en'))
+    program.tags = programTags(counts, total)
   }
 }

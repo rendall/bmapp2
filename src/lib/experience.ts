@@ -44,6 +44,49 @@ export function categoryOf(label: string) {
   }
 }
 
+export function activityOf(event: Entry) {
+  const category = categoryOf(event.category)
+  return category === 'Kid-friendly' || category === 'Mature' ? (event.activity ?? 'Other') : category
+}
+
+export function programTags(counts: Record<string, number>, total: number) {
+  const largest = Math.max(...Object.values(counts))
+  // Retain tied leaders and substantial secondary categories. Never assign
+  // an identity on the strength of a single session or a catch-all label.
+  return Object.keys(counts)
+    .filter(
+      (tag) =>
+        tag !== 'Other' && counts[tag] >= 2 && (counts[tag] === largest || counts[tag] * 4 >= total),
+    )
+    .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, 'en'))
+}
+
+// Keep the organizer's audience evidence and published totals intact. Rank
+// activities independently for programs with reviewed listings, so a hidden
+// mature session can't supply the only matching activity at a mixed camp.
+export function campTags(camp: Entry, hosted: Entry[], audience: Audience) {
+  if (!hosted.some((e) => e.activity)) return camp.program?.tags ?? []
+  const counts: Record<string, number> = Object.create(null)
+  let total = 0
+  for (const event of hosted) {
+    const sessions = event.times?.length ?? 0
+    if (!sessions || !matchesAudience(event, audience)) continue
+    const activity = activityOf(event)
+    counts[activity] = (counts[activity] ?? 0) + sessions
+    total += sessions
+  }
+  const audienceTags =
+    camp.program?.tags.filter((tag) => tag === 'Mature' || tag === 'Kid-friendly') ?? []
+  return [...audienceTags, ...programTags(counts, total)]
+}
+
+function matchesAudience(event: Entry, audience: Audience) {
+  const category = categoryOf(event.category)
+  if (audience === 'kids') return category === 'Kid-friendly'
+  if (audience === 'mature') return category === 'Mature'
+  return audience === 'all' || category !== 'Mature'
+}
+
 // A venue shows its full program except for hidden mature listings.
 export function visibleAtVenue(event: Entry, audience: Audience) {
   return (audience !== 'kids' && audience !== 'exclude') || categoryOf(event.category) !== 'Mature'
@@ -56,14 +99,17 @@ export function matchesExperience(
   hosted: Entry[] | undefined,
 ) {
   if (e.kind === 'art') return true
-  const published = categoryOf(e.category)
-  const has = (tag: string) => (e.kind === 'event' ? published === tag : e.program?.tags.includes(tag))
-  if (audience === 'kids' && !has('Kid-friendly')) return false
-  if (audience === 'mature' && !has('Mature')) return false
-  if (audience === 'exclude') {
-    if (e.kind === 'event' && published === 'Mature') return false
-    if (e.kind === 'camp' && hosted?.length && !hosted.some((event) => visibleAtVenue(event, audience)))
-      return false
-  }
-  return !activities.length || activities.some(has)
+  if (e.kind === 'event')
+    return matchesAudience(e, audience) && (!activities.length || activities.includes(activityOf(e)))
+  if (audience === 'kids' && !e.program?.tags.includes('Kid-friendly')) return false
+  if (audience === 'mature' && !e.program?.tags.includes('Mature')) return false
+  if (
+    audience === 'exclude' &&
+    hosted?.length &&
+    !hosted.some((event) => visibleAtVenue(event, audience))
+  )
+    return false
+  return (
+    !activities.length || campTags(e, hosted ?? [], audience).some((tag) => activities.includes(tag))
+  )
 }

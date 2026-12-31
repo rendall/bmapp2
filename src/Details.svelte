@@ -21,7 +21,7 @@
   import type { TimeDisplay } from './lib/time.ts'
   import { sessionAt } from './lib/schedule.ts'
   import type { Favorite } from './lib/storage.ts'
-  import { visibleAtVenue, type Audience } from './lib/experience.ts'
+  import { campTags, visibleAtVenue, type Audience } from './lib/experience.ts'
   import { relatedPlaces } from './lib/artCamps.ts'
   import { fetchContact } from './lib/contact.ts'
   import { kinds } from './lib/kinds.ts'
@@ -79,6 +79,7 @@
       .sort((a, b) => (a.times?.[0]?.start ?? Infinity) - (b.times?.[0]?.start ?? Infinity)),
   )
   const program = $derived(entry?.program)
+  const tags = $derived(entry && program ? campTags(entry, events, audience) : [])
   const session = $derived(
     visit.initial.slot ?? (entry && at !== null ? sessionAt(entry, at) : undefined),
   )
@@ -118,7 +119,9 @@
   {#if entry}
     {const Icon = $derived(kinds[entry.kind].icon)}
     <div class="detail-body">
-      <div class="detail-kind {entry.kind}"><Icon size={20} />{entry.category}</div>
+      <div class="detail-kind {entry.kind}">
+        <Icon size={20} />{entry.category}{entry.activity ? ' · ' + entry.activity : ''}
+      </div>
       <div class="detail-intro">
         <h1>{entry.name}</h1>
         {#if photoFor && photoSource}
@@ -144,8 +147,8 @@
       </div>
       {#if program}
         <div class="program">
-          {#if program.tags.length}
-            <strong>{program.tags.join(' · ')}</strong>
+          {#if tags.length}
+            <strong>{tags.join(' · ')}</strong>
           {/if}
           <p>
             Based on {program.total} listed {program.unit ?? 'event'}{program.total === 1 ? '' : 's'} · {Object.entries(

@@ -382,3 +382,49 @@ test('filters apply while open and every dismissal keeps the selection', async (
     await site.stop()
   }
 })
+
+test('the filter panel stays put and all six activities keep both audiences offline', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await page.reload()
+    await page.getByRole('button', { name: 'Filters', exact: true }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Filters' })
+    const events = dialog.getByRole('button', { name: 'Events', exact: true })
+    await events.tap()
+    await page.evaluate(() => document.fonts.ready)
+    const panel = await dialog.boundingBox()
+    const show = await events.boundingBox()
+    const kids = dialog.getByLabel('Kid-friendly', { exact: true })
+    expect((await kids.boundingBox())!.y).toBeLessThan(show!.y)
+    await kids.check()
+    for (const name of ['Camps', 'Art', 'All', 'Events']) {
+      await dialog.getByRole('button', { name, exact: true }).tap()
+      expect(await dialog.boundingBox()).toEqual(panel)
+      expect(await events.boundingBox()).toEqual(show)
+      await expect(kids).toBeChecked()
+      expect(await kids.isDisabled()).toBe(name === 'Art')
+    }
+    const count = dialog.locator('.primary')
+    await expect(count).toHaveText('Show 105 sessions')
+    await dialog.getByLabel('Arts & Crafts').check()
+    await expect(count).toHaveText('Show 28 sessions')
+    const options = dialog.getByRole('group', { name: 'Types of events' }).getByRole('checkbox')
+    await expect(options).toHaveCount(6)
+    for (const box of await options.all()) await box.check()
+    await expect(count).toHaveText('Show 105 sessions')
+    await dialog.getByLabel('Mature', { exact: true }).check()
+    await expect(count).toHaveText('Show 242 sessions')
+    for (const box of await options.all()) await box.uncheck()
+    await expect(count).toHaveText('Show 242 sessions')
+    await dialog.getByLabel('Beverages').check()
+    await expect(count).toHaveText('Show 13 sessions')
+  } finally {
+    await site.stop()
+  }
+})
