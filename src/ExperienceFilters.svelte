@@ -55,6 +55,23 @@
     <button class="icon" aria-label="Close filters" onclick={() => dialog.close()}><X /></button>
   </div>
   <div class="dialog-content">
+    <fieldset disabled={type === 'art'}>
+      <legend>Audience</legend>
+      <div class="audiences">
+        {#each Object.entries(audiences) as [key, label]}
+          <label>
+            <input
+              type="radio"
+              name="audience"
+              value={key}
+              checked={audience === key}
+              onchange={() => change({ audience: key as Audience })}
+            />
+            {label}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
     {#if withKind}
       <fieldset class="listing-options">
         <legend>Show</legend>
@@ -81,23 +98,6 @@
         <p class="failure">Update this year in Offline guides to include camp matches.</p>
       {/if}
 
-      <fieldset>
-        <legend>Audience</legend>
-        <div class="audiences">
-          {#each Object.entries(audiences) as [key, label]}
-            <label>
-              <input
-                type="radio"
-                name="audience"
-                value={key}
-                checked={audience === key}
-                onchange={() => change({ audience: key as Audience })}
-              />
-              {label}
-            </label>
-          {/each}
-        </div>
-      </fieldset>
       <fieldset>
         <legend>Types of events</legend>
         <p>Choose any or leave blank for all.</p>
@@ -159,6 +159,19 @@
 </dialog>
 
 <style>
+  /* Size for the Events view. Shorter views keep Show under the same thumb. */
+  dialog {
+    height: 44rem;
+  }
+  .dialog-content {
+    flex: 1;
+  }
+  fieldset:disabled {
+    opacity: 0.6;
+  }
+  fieldset:disabled label {
+    cursor: default;
+  }
   @media (max-width: 370px) {
     .dialog-foot {
       padding-inline: 12px;
@@ -268,6 +281,7 @@
   }
   @media (max-height: 830px) {
     dialog {
+      height: 40rem;
       max-height: 96dvh;
     }
     .dialog-head,
