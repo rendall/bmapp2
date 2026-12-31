@@ -1,6 +1,6 @@
 <script lang="ts">
   import { kinds } from './lib/kinds.ts'
-  import { CalendarDays, Headphones, Shapes, X } from '@lucide/svelte'
+  import { CalendarDays, Clock3, Headphones, Shapes, X } from '@lucide/svelte'
   import { audiences, type Audience } from './lib/experience.ts'
   import { featureOptions, featureLabels, type Filters } from './lib/filters.ts'
 
@@ -73,37 +73,13 @@
         </div>
         {#if type === 'camp' && filters.at !== null}<p>Your time is saved for events.</p>
         {:else if type === 'all'}<p>
-            Time applies to events. Audience and activities apply to events and camps.
+            Time applies to events. Audience and event types apply to events and camps.
           </p>{/if}
       </fieldset>
     {:else if type !== 'art'}
-      <p>Filter events and camps by their listed activities. Art stays visible.</p>
+      <p>Filter events and camps by event type. Art stays visible.</p>
     {/if}
-    {#each featureOptions(type, hasTour) as feature (feature)}
-      {const Icon = $derived(icons[feature])}
-      <label class="feature">
-        <input
-          type="checkbox"
-          checked={filters.features.includes(feature)}
-          onchange={(e) =>
-            change({
-              features: e.currentTarget.checked
-                ? [...filters.features, feature]
-                : filters.features.filter((f) => f !== feature),
-            })}
-        />
-        <Icon size={17} />{featureLabels[feature]}
-      </label>
-    {/each}
     {#if type !== 'art'}
-      <label class="show-past">
-        <input
-          type="checkbox"
-          checked={showPast}
-          onchange={(e) => change({}, e.currentTarget.checked)}
-        />Show past events
-      </label>
-      {#if showPast}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
       {#if !hasProfiles}
         <p class="failure">Update this year in Offline guides to include camp matches.</p>
       {/if}
@@ -133,8 +109,8 @@
         {/if}
       </fieldset>
       <fieldset>
-        <legend>Activities</legend>
-        <p>Choose any that interest you. Leave blank for all.</p>
+        <legend>Types of events</legend>
+        <p>Choose any or leave blank for all.</p>
         {#if choices.length && (audience === 'kids' || audience === 'mature')}
           <p>Only camps can match both. Each event has just one category.</p>
         {/if}
@@ -153,6 +129,35 @@
         </div>
       </fieldset>
     {/if}
+    <div class={{ 'event-options': type !== 'art' }}>
+      {#each featureOptions(type, hasTour) as feature (feature)}
+        {const Icon = $derived(icons[feature])}
+        <label class="feature">
+          <input
+            type="checkbox"
+            checked={filters.features.includes(feature)}
+            onchange={(e) =>
+              change({
+                features: e.currentTarget.checked
+                  ? [...filters.features, feature]
+                  : filters.features.filter((f) => f !== feature),
+              })}
+          />
+          <Icon size={17} />{feature === 'atArt' ? 'Only at artwork' : featureLabels[feature]}
+        </label>
+      {/each}
+      {#if type !== 'art'}
+        <label class="show-past">
+          <input
+            type="checkbox"
+            checked={showPast}
+            onchange={(e) => change({}, e.currentTarget.checked)}
+          />
+          <Clock3 size={17} />Show past events
+        </label>
+        {#if showPast}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
+      {/if}
+    </div>
   </div>
   <div class="dialog-foot">
     <button
@@ -180,11 +185,13 @@
   .show-past {
     font-weight: 650;
   }
-  .show-past {
-    margin-bottom: 10px;
+  .event-options {
+    border-top: 1px solid var(--line);
+    margin-top: 8px;
+    padding-top: 6px;
   }
   .past-hint {
-    margin: -8px 0 16px 25px;
+    margin: 0 0 0 25px;
     color: var(--soft);
     font-size: 13px;
   }
@@ -273,6 +280,24 @@
     }
     .audiences label {
       padding-inline: 6px;
+    }
+  }
+  @media (max-height: 830px) {
+    dialog {
+      max-height: 96dvh;
+    }
+    .dialog-head,
+    .dialog-foot {
+      padding-block: 6px;
+    }
+    .dialog-content {
+      padding-block: 8px;
+    }
+    fieldset + fieldset {
+      margin-top: 12px;
+    }
+    .activities {
+      row-gap: 2px;
     }
   }
 </style>
