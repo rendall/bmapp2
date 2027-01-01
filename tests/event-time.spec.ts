@@ -10,7 +10,7 @@ test.use({
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const slider = (page: Page) => page.getByRole('slider', { name: 'Timeline' })
-const pin = (page: Page, name: string) => page.locator('.pin[title*="' + name + '"]')
+const pin = (page: Page, name: string) => page.locator('.pin.inView[title*="' + name + '"]')
 const results = (page: Page) => page.locator('.results[aria-busy=false]')
 
 async function open(page: Page, origin: string, year = 2026) {
@@ -62,7 +62,7 @@ test('land at the next start, scroll up to the soonest ending session and down i
     await expect(page.getByText('3,553 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe('Cameltopia Hump Day Party')
     await expect(pin(page, 'Cameltopia')).toHaveCount(1)
-    await expect(page.getByText(/Starting soon|Already underway/)).toHaveCount(0)
+    await expect(results(page).getByText(/Starting soon|Already underway/)).toHaveCount(0)
     const list = results(page)
     await list.evaluate((el) => {
       el.scrollTop -= el.querySelector('.result')!.clientHeight
@@ -446,7 +446,7 @@ test('the chosen occurrence drives the pin, hint, details and saved plan offline
     await expect(matched).toContainText('2:30 PM')
     await expect(page.locator('.slot .booked')).toHaveCount(1)
     await expect(matched.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
-    await button(page, 'Back').tap()
+    await button(page, 'Close details').tap()
     await expect(thu).toBeInViewport()
     await button(page, 'Explore by time').tap()
     await button(page, 'Collapse time controls').tap()
@@ -774,6 +774,46 @@ test('a live start stays in place, updating until it ends or the reader refreshe
     await results(page).waitFor()
     await expect(soonest).toHaveCount(0)
     expect(errors).toEqual([])
+  } finally {
+    await site.stop()
+  }
+})
+
+test('opening Sunday coffee pins preview Wednesday during a drag and reset on cancel', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-08-30T00:00:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button(page, 'Search').tap()
+    await page.getByRole('searchbox').fill('coffee')
+    await results(page).waitFor()
+    await expect(page.locator('.pin.timed').first()).toBeVisible()
+    // The number of stacks varies with screen size. All 87 mapped matches must survive.
+    const pins = page.locator('.pin.timed')
+    const listings = await pins.evaluateAll((nodes) =>
+      nodes.reduce((sum, pin) => {
+        const label = pin.getAttribute('aria-label') ?? ''
+        return sum + (label.startsWith('Map: ') ? 1 : Number.parseInt(label, 10))
+      }, 0),
+    )
+    expect(listings).toBe(87)
+    await expect(pins.locator('b')).toHaveCount(0)
+    await expect(pins.locator('.back.far').first()).toBeVisible()
+    await expect(page.locator('.pin.underway')).toHaveCount(0)
+    await button(page, 'Done searching').tap()
+    await button(page, 'Explore by time').tap()
+    const bounds = (await slider(page).boundingBox())!
+    const drag = await touchTrack(page, bounds)
+    await drag('touchStart', 10, 16)
+    await drag('touchMove', 10 + ((bounds.width - 20) * 330) / 767, 16)
+    await expect(page.locator('.pin.underway').first()).toBeVisible()
+    await drag('touchCancel')
+    await expect(page.locator('.pin.underway')).toHaveCount(0)
+    await expect(slider(page)).toHaveValue('0')
   } finally {
     await site.stop()
   }

@@ -5,6 +5,7 @@
   let {
     filters,
     timePill,
+    ongoingLabel,
     showPast,
     removePast,
     change,
@@ -12,6 +13,7 @@
   }: {
     filters: Filters
     timePill: string
+    ongoingLabel: string
     showPast: boolean
     removePast: () => void
     change: (partial: Partial<Filters>) => void
@@ -53,6 +55,13 @@
       'phrase',
       'search for ' + filters.text,
       Search,
+    )}{/if}
+  {#if filters.ongoing && !pausedTime}{@render tag(
+      ongoingLabel,
+      () => change({ ongoing: false }),
+      'event',
+      ongoingLabel,
+      Clock3,
     )}{/if}
   {#if timePill}
     {@render tag(

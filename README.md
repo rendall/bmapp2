@@ -26,6 +26,14 @@ BMApp remembers your listing type, activities, audience and **Show past events**
 
 Time applies to events. Camps and art keep your selected time paused until you return to events. Removing the Events pill keeps the time and includes matching camps and art after the schedule when sorted by start time.
 
+Choose **Happening now** in Filters or on the timeline to see only events in progress. Move the slider and it becomes **Happening at selected time**. This temporarily overrides **Show past events**. Remove the pill to return to the broader schedule.
+
+Explore maps every match with a known location. Open **Map layers** in either map size and select **Results visible in list** to show just the pins for the rows on screen. The expanded map keeps the last visible rows. Choose **All matching results** to see the rest. Scroll the list to see the corresponding pins grow and light up. One pin means one opportunity, a double stack means two, and a triple stack means three or more. Each place counts once. Each ongoing or upcoming session counts separately. Nearby listings share a pin at the average of their distinct locations. Zoom in to separate them, or tap a stack to choose a listing or see a recurring event’s schedule.
+
+Event pins fill in as the next session approaches and turn solid when it’s underway at the time you’re browsing. A stack favors a visible result, then an event underway or starting soonest. Past sessions only count toward the stack if everything there has ended. With **Show past events** on, a gray pin with a dashed outline means the final session has ended as of Now. A coffee bar serving again tomorrow keeps its color.
+
+Swipe left for **Next** or right for **Previous** within the list you opened. The footer buttons and left and right arrow keys do the same thing. Dates appear separately on the timeline and in Saved. A camp’s schedule has one card per event. Moving between cards keeps your map view steady and highlights the current row when you return.
+
 When you open an event from a camp or artwork, use **Back** to pick up where you left off in its schedule. Each visit remembers its own scroll position, map view and divider in browser history. Opening the same place through a link starts at the top. **×** takes you straight back to results or Saved.
 
 ## Marking your location

@@ -375,7 +375,11 @@
       '/' +
       current +
       (entry ? '/' + encodeURIComponent(entry.id) : '')
-    const state = { depth: entry ? (history.state?.depth ?? 0) + 1 : 0, year: current, card }
+    const state = {
+      depth: entry ? (history.state?.depth ?? 0) + (replace ? 0 : 1) : 0,
+      year: current,
+      card,
+    }
     if (replace) history.replaceState(state, '', path)
     else history.pushState(state, '', path)
     readRoute()
@@ -734,7 +738,7 @@
       {visit}
       {back}
       close={closeDetails}
-      open={(entry, card) => navigate(itinerary, { entry, card })}
+      open={(entry, card, replace) => navigate(itinerary, { entry, card, replace })}
       explore={() => navigate(false)}
     />
   {/key}

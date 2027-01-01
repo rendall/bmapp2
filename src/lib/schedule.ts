@@ -33,12 +33,12 @@ export function recurrence(entry: Entry, slot: Slot, sameDay = clock) {
 
 // Read upward from the next start to find the soonest ending sessions.
 // For equal ends put the shorter session closer to the landing point.
-export function byTime(matches: Entry[], at: number): SearchSection[] {
+export function byTime(matches: Entry[], at: number, ongoing = false): SearchSection[] {
   const running: { id: string; start: number; end: number }[] = []
   const starts = new Map<number, { id: string; end: number }[]>()
   for (const { id, times } of matches) {
     for (const { start, end } of times ?? []) {
-      if (end <= at) continue
+      if (end <= at || (ongoing && start > at)) continue
       if (start < at) {
         running.push({ id, start, end })
         continue

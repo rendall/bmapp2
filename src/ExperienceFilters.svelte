@@ -10,6 +10,7 @@
     filters,
     withKind = false,
     showPast,
+    ongoingLabel,
     activities,
     change,
     count,
@@ -19,6 +20,7 @@
     filters: Filters
     withKind?: boolean
     showPast: boolean
+    ongoingLabel: string
     activities: string[]
     change: (next: Partial<Filters>, past?: boolean) => void
     count: string
@@ -134,9 +136,19 @@
         </label>
       {/each}
       {#if type !== 'art'}
+        {#if type !== 'camp'}
+          <label class="feature">
+            <input
+              type="checkbox"
+              checked={filters.ongoing}
+              onchange={(e) => change({ ongoing: e.currentTarget.checked })}
+            /><Clock3 size={17} />{ongoingLabel}
+          </label>
+        {/if}
         <label class="show-past">
           <input
             type="checkbox"
+            disabled={type !== 'camp' && filters.ongoing}
             checked={showPast}
             onchange={(e) => change({}, e.currentTarget.checked)}
           />
@@ -148,7 +160,8 @@
   </div>
   <div class="dialog-foot">
     <button
-      onclick={() => change({ kind: withKind ? 'all' : type, features: [], categories: [] }, false)}
+      onclick={() =>
+        change({ kind: withKind ? 'all' : type, features: [], categories: [], ongoing: false }, false)}
     >
       Clear filters
     </button>
@@ -161,7 +174,7 @@
 <style>
   /* Size for the Events view. Shorter views keep Show under the same thumb. */
   dialog {
-    height: 44rem;
+    height: 47rem;
   }
   .dialog-content {
     flex: 1;
@@ -184,6 +197,10 @@
   .feature,
   .show-past {
     font-weight: 650;
+  }
+  .show-past:has(:disabled) {
+    opacity: 0.6;
+    cursor: default;
   }
   .event-options {
     border-top: 1px solid var(--line);
@@ -281,7 +298,7 @@
   }
   @media (max-height: 830px) {
     dialog {
-      height: 40rem;
+      height: 43rem;
       max-height: 96dvh;
     }
     .dialog-head,

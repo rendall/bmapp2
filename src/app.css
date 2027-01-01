@@ -558,6 +558,11 @@ nav b {
   height: 1px;
   background: var(--line);
 }
+.plan-row.current,
+.result.current {
+  box-shadow: inset 3px 0 var(--red);
+  background: var(--shade);
+}
 .result:hover,
 .result.highlight {
   background: var(--shade);
@@ -1767,6 +1772,7 @@ dialog::backdrop {
     border-right: 1px solid var(--line);
   }
   .maptools .layers {
+    right: 0;
     bottom: 42px;
   }
   .mapOnly .maptools {
@@ -1788,12 +1794,13 @@ dialog::backdrop {
     width: 36px;
     height: 37px;
   }
-  .maptools > .map-button:first-child,
   .scale {
     display: none;
   }
-  .mapOnly .maptools > .map-button:first-child {
-    display: flex;
+  .mapOnly .maptools .layers {
+    right: 46px;
+    bottom: auto;
+    top: 0;
   }
   .mapOnly .maptools {
     bottom: 80px;

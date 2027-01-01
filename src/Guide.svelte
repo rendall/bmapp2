@@ -60,6 +60,7 @@
   import { readAudience, saveAudience, activityOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photoLibrary.svelte.ts'
   import Details from './Details.svelte'
+  import { mapPins } from './lib/mapPins.ts'
   import TimeBar from './TimeBar.svelte'
   import TimeSwitch from './TimeSwitch.svelte'
   import { timeDisplay } from './lib/time.ts'
@@ -101,12 +102,13 @@
     id?: string
     visit?: CardVisit
     back: () => void
-    open: (entry: Entry, card: CardPosition) => void
+    open: (entry: Entry, card: CardPosition, replace?: boolean) => void
     explore: () => void
     close: () => void
   } = $props()
   const torille = new Torille()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
+  let cityMap: CityMap
   let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
   const photoFor = $derived(
     showPhotos ? photoLookup(catalog.year, connected, getAbortSignal()) : undefined,
@@ -116,6 +118,8 @@
     [...new Set(catalog.entries.filter((e) => e.kind === 'event').map(activityOf))].sort(),
   )
   let results = $state.raw<SearchSection[]>([])
+  let mapped = $state.raw<Entry[]>([])
+  let previewTime = $state<number>()
   let resultTime = $state<number | null>(null)
   const grouped = $derived(results[0]?.start != null)
   const resultCount = $derived(results.reduce((n, group) => n + group.ids.length, 0))
@@ -134,7 +138,6 @@
   const playable = $derived(new Set(tour?.tracks.filter((t) => t.available(connected)).map((t) => t.id)))
   const preferences = $state(readPreferences(activities, !!tour))
   let showPast = $state(untrack(() => preferences.showPast))
-  const leftEdge = $derived(showPast ? opening : now)
   function sortFor(kind: Filters['kind']) {
     const sort = preferences.sorts[kind]
     return sort === 'distance' && !marked ? 'discover' : sort
@@ -145,6 +148,7 @@
       return {
         ...initial,
         kind,
+        ongoing: preferences.ongoing,
         features: preferences.features,
         categories: preferences.categories,
         audience: readAudience(),
@@ -163,9 +167,16 @@
           : 'result'
     return count.toLocaleString('en-US') + ' ' + unit + (count === 1 ? '' : 's')
   }
+  const pausedTime = $derived(isPlace(filters.kind))
+  const ongoing = $derived(filters.ongoing && !pausedTime)
+  const pastEnabled = $derived(showPast && !ongoing)
+  const leftEdge = $derived(pastEnabled ? opening : now)
   const live = $derived(filters.at === now)
   const timePill = $derived(filters.at !== null && !live ? time.compact(filters.at) : '')
-  const selectedTime = $derived(filters.at ?? leftEdge)
+  const selectedTime = $derived(filters.at ?? (ongoing ? now : leftEdge))
+  const ongoingLabel = $derived(selectedTime === now ? 'Happening now' : 'Happening at selected time')
+  const mapTime = $derived(previewTime ?? selectedTime)
+  const mappedResults = $derived(mapPins(mapped, now, mapTime, pastEnabled, ongoing))
   const projected = $derived(time.playa && selectedTime > now)
   let worker = $state.raw<Worker>()
   let searching = $state(true)
@@ -196,7 +207,6 @@
   const minimal = $derived(controlsHidden && compact && layout === 'split')
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
   const mobile = $derived(landscape.current || portrait.current)
-  const pausedTime = $derived(isPlace(filters.kind))
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
@@ -227,9 +237,7 @@
   })
   function slotFor(entry: Entry, start: number | null) {
     if (start !== null) return entry.times?.find((s) => s.start === start)
-    return resultTime === null
-      ? (sessionAt(entry, now) ?? entry.times?.[0])
-      : sessionAt(entry, resultTime)
+    return sessionAt(entry, resultTime ?? now) ?? entry.times?.at(-1)
   }
   function positionList(y: number) {
     scroll = Math.max(0, Math.min(y, extent - listSize))
@@ -265,10 +273,10 @@
         : []
       : itinerary
         ? Array.from(new Map(plans.map((f) => [f.entry.id, f.entry])).values())
-        : [...visible.keys()],
+        : mappedResults.pins,
   )
   const hasPills = $derived(
-    filters.text !== '' || experience || filters.kind !== 'all' || !!timePill || showPast,
+    filters.text !== '' || experience || filters.kind !== 'all' || !!timePill || showPast || ongoing,
   )
   const filtered = $derived(hasPills || live)
 
@@ -297,7 +305,10 @@
         return
       }
       if ('ends' in data) {
-        if (data.request === previewRequest) previewEnds = data.ends
+        if (data.request === previewRequest) {
+          previewEnds = data.ends
+          previewStarts = data.starts
+        }
         return
       }
       if (data.request !== request) return
@@ -306,6 +317,7 @@
           ? readingPosition(sections, scroll, rowHeight)
           : undefined
       results = data.sections
+      mapped = data.mapIds.map((id) => entries.get(id)!)
       resultTime = data.at
       searching = false
       const resume = data.request === 1 && !duringBurn ? resumeList : undefined
@@ -336,8 +348,9 @@
       worker?.postMessage({
         ...$state.snapshot(filters),
         audioIds: queriedAudio,
+        pastThrough: pastEnabled ? now : undefined,
         origin: filters.sort === 'distance' ? marked : undefined,
-        at: pausedTime ? null : filters.sort === 'time' ? selectedTime : filters.at,
+        at: pausedTime ? null : ongoing || filters.sort === 'time' ? selectedTime : filters.at,
         request,
       })
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
@@ -386,7 +399,7 @@
     } else if (duringBurn) {
       if (wasLive || (filters.at !== null && filters.at < leftEdge)) filters.at = minute
       if (previous !== selectedTime && !pausedTime) {
-        if (filters.sort === 'time') advanceTimeline()
+        if (!ongoing && filters.sort === 'time') advanceTimeline()
         else query(true)
       }
     }
@@ -510,6 +523,7 @@
   function updateFilters(partial: Partial<Filters>, remember = true) {
     if (partial.kind && partial.kind !== filters.kind) filters.features = []
     Object.assign(filters, partial)
+    if (ongoing && selectedTime < now) filters.at = now
     if (partial.audience) saveAudience(partial.audience)
     if (partial.kind) filters.sort = sortFor(partial.kind)
     if (!remember) return
@@ -525,13 +539,16 @@
       partial.features ||
       partial.sort ||
       partial.categories ||
+      preferences.ongoing !== filters.ongoing ||
       preferences.showPast !== showPast
     ) {
+      preferences.ongoing = filters.ongoing
       preferences.showPast = showPast
       savePreferences(preferences)
     }
   }
   function change(partial: Partial<Filters>, remember = true) {
+    currentRow = ''
     updateFilters(partial, remember)
     query()
   }
@@ -570,9 +587,11 @@
   }
   function applyFilters(partial: Partial<Filters>, past = showPast) {
     const previous = selectedTime
+    currentRow = ''
     setPast(past)
     const keepPosition =
       previous === selectedTime &&
+      partial.ongoing === undefined &&
       !partial.features &&
       (partial.kind ?? filters.kind) === filters.kind &&
       (partial.audience ?? filters.audience) === filters.audience &&
@@ -593,16 +612,115 @@
   function rowId(id: string, start: number | null) {
     return id + (start === null ? '' : '-' + start)
   }
-  function openEntry(e: Entry, slot?: Slot) {
+  // Keep the original order in memory, never copy thousands of rows into
+  // history.state on every scroll. Back/Forward can revisit the same sequence.
+  type Item = { entry: Entry; slot?: Slot; row?: string }
+  const sequences = new Map<string, Item[]>()
+  const childRows = new Map<string, string>()
+  const sequence = $derived.by(() => {
+    const cursor = visit?.initial.sequence
+    const items = cursor && sequences.get(cursor.key)
+    if (cursor && items && items[cursor.index]?.entry.id === id) return { ...cursor, items }
+  })
+  let currentRow = $state('')
+  function listItems(): Item[] {
+    if (itinerary)
+      return plans.map((plan) => ({
+        entry: entries.get(plan.entry.id) ?? plan.entry,
+        slot: plan.slot,
+        row: rowId(plan.entry.id, plan.slot?.start ?? null),
+      }))
+    return results.flatMap((section) =>
+      section.ids.map((key, i) => {
+        const start = rowStart(section, i)
+        const entry = entries.get(key)!
+        return { entry, slot: slotFor(entry, start), row: rowId(key, start) }
+      }),
+    )
+  }
+  function openEntry(e: Entry, slot?: Slot, siblings?: Entry[]) {
     const match = slot ?? (!id && !itinerary ? visible.get(e) : undefined)
+    const items: Item[] = siblings
+      ? siblings.map((entry) => ({
+          entry,
+          slot: id
+            ? undefined
+            : itinerary
+              ? plans.find((plan) => plan.entry.id === entry.id)?.slot
+              : (visible.get(entry) ?? slotFor(entry, null)),
+        }))
+      : id
+        ? []
+        : listItems()
+    let index = items.findIndex(
+      (item) => item.entry.id === e.id && (!match || item.slot?.start === match.start),
+    )
+    if (index < 0) index = items.findIndex((item) => item.entry.id === e.id)
+    const cursor =
+      index >= 0 && items.length > 1
+        ? { key: crypto.getRandomValues(new Uint32Array(2)).join('-'), index }
+        : undefined
+    if (cursor) {
+      if (match) items[index].slot = match
+      if (sequences.size >= 16) sequences.delete(sequences.keys().next().value!)
+      sequences.set(cursor.key, items)
+    }
     if (!id) {
-      focus = rowId(e.id, grouped ? (match?.start ?? null) : null)
+      focus = items[index]?.row ?? rowId(e.id, grouped ? (match?.start ?? null) : null)
+      currentRow = ''
+    } else {
+      // Give a direct link a stable visit key before diving into its children.
+      if (visit) childRows.delete(visit.key)
+      visit?.update({})
     }
     open(e, {
+      parent: id ? visit?.key : undefined,
+      sequence: cursor,
       layout: layout === 'map' ? 'split' : layout,
       split,
       slot: match && { start: match.start, end: match.end },
     })
+  }
+  function followRow(item: Item) {
+    focus = item.row ?? rowId(item.entry.id, grouped ? (item.slot?.start ?? null) : null)
+    currentRow = focus
+    if (itinerary) {
+      document.getElementById('row-' + focus)?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    for (const group of sections) {
+      const i = group.ids.findIndex(
+        (key, i) => key === item.entry.id && rowId(key, rowStart(group, i)) === focus,
+      )
+      if (i < 0) continue
+      const top = group.top + headingHeight + i * rowHeight
+      if (top < scroll + headingHeight || top + rowHeight > scroll + listSize)
+        positionList(top - headingHeight - Math.max(0, (listSize - headingHeight - rowHeight) / 2))
+      return
+    }
+  }
+  function stepCard(delta: number) {
+    if (!sequence || !visit) return
+    const index = sequence.index + delta,
+      item = sequence.items[index]
+    if (!item) return
+    const parent = visit.initial.parent
+    if (parent) {
+      if (childRows.size >= 16) childRows.delete(childRows.keys().next().value!)
+      childRows.set(parent, item.entry.id)
+    } else followRow(item)
+    open(
+      item.entry,
+      {
+        parent,
+        sequence: { key: sequence.key, index },
+        slot: item.slot && { start: item.slot.start, end: item.slot.end },
+        layout,
+        split,
+        map: cityMap.currentView(),
+      },
+      true,
+    )
   }
   function category(kind: Filters['kind']) {
     change({ kind })
@@ -611,12 +729,15 @@
   // removes the Events pill, keep All while they adjust the time.
   const timelineKind = $derived(filters.kind === 'all' && filters.at !== null ? 'all' : 'event')
   let previewRequest = 0
+  let previewStarts = $state.raw<Float64Array>()
   let previewEnds = $state.raw<Float64Array>()
   $effect(() => {
     if (!worker || !(picking || (minimal && filters.at !== null))) return
     previewEnds = undefined
     worker.postMessage({
       preview: true,
+      ongoing: filters.ongoing,
+      pastThrough: pastEnabled ? now : undefined,
       request: ++previewRequest,
       kind: timelineKind,
       features: timelineKind === filters.kind ? [...filters.features] : [],
@@ -629,8 +750,12 @@
   function previewCount(at: number) {
     if (!previewEnds) return '…'
     let count = 0
-    for (const end of previewEnds) if (end > at) count++
+    for (let i = 0; i < previewEnds.length; i++)
+      if (previewEnds[i] > at && (!previewStarts || previewStarts[i] <= at)) count++
     return countLabel(count, timelineKind, false, sortFor(timelineKind))
+  }
+  function setOngoing(value: boolean) {
+    change({ ongoing: value, ...(value && pausedTime ? { kind: timelineKind, at: now } : {}) })
   }
   function setTime(at: number) {
     change({ at, kind: timelineKind })
@@ -823,7 +948,15 @@
       <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
     </form>
   {:else if hasPills}
-    <ActiveFilters {filters} {timePill} {change} {pausedTime} {showPast} {removePast} />
+    <ActiveFilters
+      {filters}
+      {timePill}
+      {change}
+      {pausedTime}
+      {ongoingLabel}
+      showPast={pastEnabled}
+      {removePast}
+    />
   {/if}
 {/snippet}
 {#snippet portraitTools()}
@@ -837,8 +970,11 @@
         {toggleMode}
         {duringBurn}
         {previewCount}
+        {ongoing}
+        {setOngoing}
         change={setTime}
         refresh={query}
+        onpreview={(at) => (previewTime = at)}
         show={picking}
         {setPicker}
         controls={toolButtons}
@@ -893,9 +1029,12 @@
         </button>
       {/each}
     </div>
-    {#if timePill || experience || showPast}
+    {#if timePill || experience || pastEnabled || ongoing}
       <div class="applied">
-        {#if showPast}<button onclick={removePast} aria-label="Remove Show past events">
+        {#if ongoing}<button onclick={() => setOngoing(false)} aria-label={'Remove ' + ongoingLabel}>
+            {ongoingLabel}<X size={14} />
+          </button>{/if}
+        {#if pastEnabled}<button onclick={removePast} aria-label="Remove Show past events">
             Show past events <X size={14} />
           </button>{/if}
         {#if timePill}<button onclick={() => change({ at: null })}>
@@ -972,7 +1111,8 @@
       'result',
       entry.kind,
       {
-        highlight: hovered === entry.id,
+        highlight: hovered === entry.id || currentRow === rowId(entry.id, start),
+        current: currentRow === rowId(entry.id, start),
         past: slot && time.ended(slot),
         underway: slot && resultTime !== null && active(slot, selectedTime),
       },
@@ -1115,7 +1255,14 @@
                 class="outline"
                 onclick={() => {
                   showPast = false
-                  change({ kind: 'all', categories: [], text: '', at: null })
+                  change({
+                    kind: 'all',
+                    categories: [],
+                    features: [],
+                    text: '',
+                    at: null,
+                    ongoing: false,
+                  })
                 }}
               >
                 Clear all filters
@@ -1185,12 +1332,15 @@
           {#if i === 0 || heading !== (previous ? time.day(previous.start) : 'Places & unscheduled')}<h3>
               <CalendarDays size={17} />{heading}
             </h3>{/if}
-          <div class={['plan-row', e.kind, { past: plan.slot && time.ended(plan.slot) }]}>
-            <button
-              class="link-row"
-              id={'row-' + e.id + '-' + i}
-              onclick={() => openEntry(e, plan.slot)}
-            >
+          {const savedRow = $derived(rowId(e.id, plan.slot?.start ?? null))}
+          <div
+            class={[
+              'plan-row',
+              e.kind,
+              { current: currentRow === savedRow, past: plan.slot && time.ended(plan.slot) },
+            ]}
+          >
+            <button class="link-row" id={'row-' + savedRow} onclick={() => openEntry(e, plan.slot)}>
               {const Icon = $derived(listingIcon(e))}
               <Icon size={20} aria-hidden="true" />
               <span>
@@ -1232,6 +1382,9 @@
           {entries}
           {saved}
           open={openEntry}
+          cursor={sequence && { index: sequence.index, count: sequence.items.length }}
+          step={stepCard}
+          childRow={childRows.get(visit.key)}
           {back}
           {close}
           {save}
@@ -1241,6 +1394,7 @@
   </section>
   <section class="map" aria-label="Black Rock City map">
     <CityMap
+      bind:this={cityMap}
       {torille}
       city={catalog.city}
       {marked}
@@ -1251,12 +1405,19 @@
       {distance}
       timeSlider={compact && minimal && filters.at !== null}
       pins={choosingDistance ? [] : pins}
+      fills={id || itinerary ? undefined : mappedResults.fills}
+      visible={id || itinerary ? undefined : visible}
+      listShown={layout !== 'map' && !!height}
+      {mapTime}
+      showPast={pastEnabled}
+      {ongoing}
+      {time}
       {selected}
       {hovered}
       {visit}
       {id}
       {entries}
-      open={(e) => openEntry(e)}
+      open={openEntry}
       highlight={(v) => (hovered = v)}
     />
     <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
@@ -1271,8 +1432,11 @@
         {duringBurn}
         quick={compact && minimal}
         {previewCount}
+        {ongoing}
+        {setOngoing}
         change={setTime}
         refresh={query}
+        onpreview={(at) => (previewTime = at)}
       />{/if}
   </section>
   <button
@@ -1297,7 +1461,8 @@
   {filters}
   {activities}
   {hasProfiles}
-  {showPast}
+  {ongoingLabel}
+  showPast={pastEnabled}
   change={applyFilters}
   count={searching || broken ? '' : countLabel(resultCount, filters.kind, true)}
 />

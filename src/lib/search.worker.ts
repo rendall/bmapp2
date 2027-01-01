@@ -8,11 +8,14 @@ self.onmessage = ({ data }: MessageEvent<{ entries: Entry[] } | Query | PreviewQ
     engine = new SearchEngine(data.entries)
     self.postMessage({ finnishCamps: finnishCampIds(engine) } satisfies Response)
   } else if ('preview' in data)
-    self.postMessage({ request: data.request, ends: engine.timelineEnds(data) } satisfies Response)
+    self.postMessage({
+      request: data.request,
+      ...(data.ongoing ? engine.ongoingIntervals(data) : { ends: engine.timelineEnds(data) }),
+    } satisfies Response)
   else
     self.postMessage({
       request: data.request,
       at: data.at,
-      sections: engine.sections(data, data.origin),
+      ...engine.results(data, data.origin),
     } satisfies Response)
 }

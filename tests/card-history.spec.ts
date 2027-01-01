@@ -167,7 +167,7 @@ test('interacting with a card replaces its history entry and Close returns strai
     await result.tap()
     await expect.poll(() => offset(page)).toBe(0)
     expect(await length(page)).toBe(original)
-    await button(page, 'Back').tap()
+    await page.goBack()
     await expect(result).toBeVisible()
   } finally {
     await site.stop()

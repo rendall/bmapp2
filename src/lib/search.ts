@@ -2,12 +2,13 @@ import { regions, searchPlaces } from './geography.ts'
 import { matchesExperience, visibleAtVenue } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
-import type { Entry, Point } from './catalog.ts'
+import { active, type Entry, type Point } from './catalog.ts'
 import { isPlace, type Filters } from './filters.ts'
 export { initial, type Filters } from './filters.ts'
 
 interface SearchFilters extends Filters {
   audioIds?: Set<string>
+  pastThrough?: number
 }
 export interface Query extends SearchFilters {
   request: number
@@ -16,8 +17,8 @@ export interface Query extends SearchFilters {
 export type PreviewQuery = Omit<Query, 'at'> & { preview: true }
 export type Response =
   | { finnishCamps: string[] }
-  | { request: number; at: number | null; sections: SearchSection[] }
-  | { request: number; ends: Float64Array }
+  | { request: number; at: number | null; sections: SearchSection[]; mapIds: string[] }
+  | { request: number; ends: Float64Array; starts?: Float64Array }
 const fold = (s: string) =>
   s
     .normalize('NFD')
@@ -82,7 +83,7 @@ export class SearchEngine {
   search(filters: SearchFilters, origin?: Point) {
     return this.sections(filters, origin).flatMap((section) => section.ids)
   }
-  private matches({ text, kind, categories, audience, at, sort, features, audioIds }: SearchFilters) {
+  private matches({ text, kind, categories, audience, features, audioIds }: SearchFilters) {
     const withAudio = features.includes('audio')
     const withEvents = features.includes('events')
     const atArt = features.includes('atArt')
@@ -97,8 +98,7 @@ export class SearchEngine {
         audience,
         categories,
         e.kind === 'camp' ? this.eventsByVenue.get(e.id) : undefined,
-      ) &&
-      (at === null || e.kind !== 'event' || sort === 'time' || e.times?.some((t) => t.end > at))
+      )
     const matches: Entry[] = []
     if (q) {
       const places = searchPlaces(q)
@@ -137,26 +137,67 @@ export class SearchEngine {
     return matches
   }
 
+  // Timeline rows count sessions. Directory rows count an event once even
+  // if two of its sessions overlap. The guide stores slots in start order.
+  ongoingIntervals(filters: Omit<SearchFilters, 'at'>) {
+    const starts: number[] = [],
+      ends: number[] = []
+    for (const entry of this.matches({ ...filters, at: null })) {
+      if (entry.kind !== 'event') continue
+      const first = ends.length
+      for (const slot of entry.times ?? []) {
+        const last = ends.length - 1
+        if (
+          filters.sort !== 'time' &&
+          last >= first &&
+          starts[last] <= slot.start &&
+          slot.start <= ends[last]
+        ) {
+          ends[last] = Math.max(ends[last], slot.end)
+        } else {
+          starts.push(slot.start)
+          ends.push(slot.end)
+        }
+      }
+    }
+    return { starts: new Float64Array(starts), ends: new Float64Array(ends) }
+  }
+
   // One expiry per possible result. Moving the slider then only needs to
   // count unexpired rows, without re-running fuzzy search or sorting.
-  timelineEnds(filters: Omit<Filters, 'at'>) {
+  timelineEnds(filters: Omit<SearchFilters, 'at'>) {
     const ends: number[] = []
     for (const entry of this.matches({ ...filters, at: null })) {
       if (entry.kind !== 'event') ends.push(Infinity)
       else if (entry.times?.length) {
         if (filters.sort === 'time') {
           for (const slot of entry.times) ends.push(slot.end)
-        } else ends.push(Math.max(...entry.times.map((slot) => slot.end)))
+        } else {
+          const last = Math.max(...entry.times.map((slot) => slot.end))
+          ends.push(last <= (filters.pastThrough ?? -Infinity) ? Infinity : last)
+        }
       } else if (filters.kind === 'all' && filters.sort === 'time') ends.push(Infinity)
     }
     return new Float64Array(ends)
   }
 
-  sections(filters: SearchFilters, origin?: Point): SearchSection[] {
-    const { at, sort, kind } = filters
+  // Take one snapshot before expanding a timeline or sorting the list.
+  // This keeps map anchors independent of the order and number of sessions.
+  results(filters: SearchFilters, origin?: Point) {
     const matches = this.matches(filters)
+    const sessionsOnly = filters.kind === 'event' && filters.sort === 'time'
+    const mapIds = matches.filter((e) => e.point && (!sessionsOnly || e.times?.length)).map((e) => e.id)
+    return { mapIds, sections: this.sections(filters, origin, matches) }
+  }
+  sections(filters: SearchFilters, origin?: Point, matches = this.matches(filters)): SearchSection[] {
+    const { at, sort, kind, pastThrough } = filters
+    const ongoing = filters.ongoing && !isPlace(kind)
+    if (ongoing)
+      matches = matches.filter(
+        (e) => e.kind === 'event' && at !== null && e.times?.some((t) => active(t, at)),
+      )
     if (sort === 'time') {
-      const timeline = byTime(matches, at ?? -Infinity)
+      const timeline = byTime(matches, at ?? -Infinity, ongoing)
       // A schedule can only count sessions. Keep unscheduled listings
       // discoverable in All, alongside places, and in the directory sorts.
       if (kind !== 'event') {
@@ -165,6 +206,13 @@ export class SearchEngine {
       }
       return timeline
     }
+    if (at !== null)
+      matches = matches.filter(
+        (e) =>
+          e.kind !== 'event' ||
+          e.times?.some((t) => t.end > at) ||
+          (pastThrough !== undefined && e.times?.length && e.times.every((t) => t.end <= pastThrough)),
+      )
     const byName = (a: Entry, b: Entry) => this.alphabetical.compare(a.name, b.name)
     if (sort === 'name') matches.sort(byName)
     if (sort === 'distance' && origin && isPlace(kind)) {

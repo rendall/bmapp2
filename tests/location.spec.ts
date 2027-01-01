@@ -122,7 +122,7 @@ test('drag, pinch and touch cancellation interrupt a hold and holding a result d
     await button(page, 'Cancel').tap()
     await expect(page).toHaveURL(/#\/explore\/2026$/)
     await pin.tap()
-    await expect(button(page, 'Back')).toBeVisible()
+    await expect(button(page, 'Close details')).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -193,9 +193,10 @@ test('zooming out progressively returns a displaced city to its original center'
     await page.locator('.status.ready').waitFor()
     await page.context().setOffline(true)
     const map = page.locator('.frame')
-    const offset = () => page.locator('.streets>g').evaluate((g) =>
-      (g as SVGGElement).transform.baseVal.getItem(0).matrix.e,
-    )
+    const offset = () =>
+      page
+        .locator('.streets>g')
+        .evaluate((g) => (g as SVGGElement).transform.baseVal.getItem(0).matrix.e)
     const home = await offset()
     await map.press('ArrowLeft')
     await map.press('ArrowLeft')
@@ -219,6 +220,65 @@ test('zooming out progressively returns a displaced city to its original center'
     await touch('touchMove', [190, 190])
     await touch('touchEnd')
     await expect.poll(offset).toBeGreaterThan(home)
+  } finally {
+    await site.stop()
+  }
+})
+
+test('coffee stacks retrace a pinch and respect reduced motion offline', async ({ page }) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T10:00:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button(page, 'Search').tap()
+    await page.getByRole('searchbox').fill('coffee')
+    await button(page, 'Done searching').tap()
+    await page.getByLabel('Sort results').selectOption('discover')
+    await expect(page.getByText('77 results', { exact: true })).toBeVisible()
+    await button(page, 'Filters').tap()
+    await page.getByLabel('Show past events').check()
+    await button(page, 'Close filters').tap()
+    await expect(page.getByText('92 results', { exact: true })).toBeVisible()
+    const touch = await touches(page)
+    const snapshot = () =>
+      page.locator('button.pin').evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { style, title } = node as HTMLElement
+          return [
+            title,
+            Math.round(parseFloat(style.left)),
+            Math.round(parseFloat(style.top)),
+            Math.round(100 * Number(style.opacity || 1)),
+          ]
+        }),
+      )
+    const spacing = () =>
+      page
+        .locator('.frame')
+        .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--offset')))
+    const home = await snapshot()
+    const start = () => touch('touchStart', [140, 240], [250, 240])
+    const spread = () => touch('touchMove', [110, 240], [280, 240])
+    await start()
+    await spread()
+    await expect.poll(spacing).toBeGreaterThan(2)
+    const midway = await snapshot()
+    expect(midway.some((pin) => Number(pin[3]) < 100)).toBe(true)
+    await touch('touchMove', [70, 240], [320, 240])
+    await expect.poll(spacing).toBeGreaterThan(2.5)
+    await spread()
+    await expect.poll(snapshot).toEqual(midway)
+    await touch('touchMove', [140, 240], [250, 240])
+    await touch('touchEnd')
+    await expect.poll(snapshot).toEqual(home)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await start()
+    await spread()
+    await expect.poll(spacing).toBeGreaterThan(2)
+    expect((await snapshot()).every((pin) => pin[3] === 100)).toBe(true)
+    await touch('touchEnd')
   } finally {
     await site.stop()
   }

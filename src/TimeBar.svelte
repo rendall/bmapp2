@@ -12,6 +12,9 @@
     toggleMode,
     duringBurn,
     previewCount,
+    ongoing,
+    setOngoing,
+    onpreview,
     change,
     refresh,
     quick = false,
@@ -29,13 +32,21 @@
     setPicker: (open: boolean) => void
     controls?: Snippet
     quick?: boolean
+    onpreview: (at?: number) => void
     previewCount: (at: number) => string
+    ongoing: boolean
+    setOngoing: (value: boolean) => void
     change: (n: number) => void
     refresh: () => void
   } = $props()
   const clock = $derived(time.clock)
   const last = $derived(lastDay + day - quarter)
   let preview = $state<number>()
+  $effect(() => {
+    if (preview === undefined) return
+    onpreview(preview)
+    return () => onpreview()
+  })
   const value = $derived(Math.max(start, preview ?? at ?? start))
   const count = $derived(previewCount(value))
   const following = $derived(value === time.now)
@@ -191,9 +202,33 @@
       />
     </span>
   {/if}
+  {#if show}
+    <label class="ongoing">
+      <input
+        type="checkbox"
+        checked={ongoing}
+        onchange={(e) => setOngoing(e.currentTarget.checked)}
+      />{following ? 'Happening now' : 'Happening at selected time'}
+    </label>
+  {/if}
 </div>
 
 <style>
+  .ongoing {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    width: fit-content;
+  }
+  .ongoing input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+  }
   .time-count {
     color: var(--success);
     font-size: 13px;
