@@ -27,7 +27,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     ]) {
       await page.setViewportSize({ width, height })
       await expect(button('Expand map')).toBeVisible()
-      await expect(button('Map layers')).toBeVisible()
+      await expect(button('Map layers')).toHaveCount(0)
       await expect(button('Search')).toBeVisible()
       const tools = page.getByRole('group', { name: 'Explore tools' })
       await expect(tools.getByRole('button')).toHaveCount(3)
@@ -92,9 +92,6 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
           { message: 'Check controls at ' + width },
         )
         .toBe(true)
-      await button('Map layers').tap()
-      await expect(button('Result pins')).toBeInViewport({ ratio: 1 })
-      await button('Map layers').tap()
     }
     await button('Expand list').tap()
     await expect(toggle).toBeHidden()

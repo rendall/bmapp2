@@ -140,6 +140,7 @@
   const tour = untrack(() => tours[catalog.year])
   const playable = $derived(new Set(tour?.tracks.filter((t) => t.available(connected)).map((t) => t.id)))
   const preferences = $state(readPreferences(activities, !!tour))
+  let listOnly = $state(false)
   let showPast = $state(untrack(() => preferences.showPast))
   function sortFor(kind: Filters['kind']) {
     const sort = preferences.sorts[kind]
@@ -1431,6 +1432,7 @@
       pins={choosingDistance ? [] : pins}
       fills={id || itinerary ? undefined : mappedResults.fills}
       visible={id || itinerary ? undefined : visible}
+      {listOnly}
       listShown={layout !== 'map' && !!height}
       {mapTime}
       showPast={pastEnabled}
@@ -1482,6 +1484,7 @@
   withKind={mobile}
   hasTour={!!tour}
   bind:this={filterDialog}
+  bind:listOnly
   {filters}
   {activities}
   {hasProfiles}

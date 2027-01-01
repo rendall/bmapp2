@@ -7,6 +7,7 @@
   const icons = { audio: Headphones, events: CalendarDays, atArt: Shapes }
 
   let {
+    listOnly = $bindable(false),
     filters,
     withKind = false,
     showPast,
@@ -17,6 +18,7 @@
     hasTour,
     hasProfiles,
   }: {
+    listOnly: boolean
     filters: Filters
     withKind?: boolean
     showPast: boolean
@@ -156,12 +158,17 @@
         </label>
         {#if showPast}<p class="past-hint">Drag the time slider left to see earlier sessions.</p>{/if}
       {/if}
+      <label class="feature">
+        <input type="checkbox" bind:checked={listOnly} />Only show pins for results visible in the list
+      </label>
     </div>
   </div>
   <div class="dialog-foot">
     <button
-      onclick={() =>
-        change({ kind: withKind ? 'all' : type, features: [], categories: [], ongoing: false }, false)}
+      onclick={() => {
+        listOnly = false
+        change({ kind: withKind ? 'all' : type, features: [], categories: [], ongoing: false }, false)
+      }}
     >
       Clear filters
     </button>

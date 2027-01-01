@@ -41,6 +41,10 @@ export function resetTorille() {
 export class Torille {
   camps = $state.raw<Entry[]>([])
 
+  celebrating = $state(false)
+
+  get unlocked() { return progress === true }
+
   flagged(entry: Entry) {
     return progress === true && entry.kind === 'camp' && this.camps.some((camp) => camp.id === entry.id)
   }

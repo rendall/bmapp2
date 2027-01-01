@@ -1354,7 +1354,6 @@ dialog::backdrop {
 .map-button,
 .zooms,
 .timebar,
-.layers,
 .cluster {
   box-shadow: var(--shadow);
   background: var(--panel);
@@ -1379,21 +1378,13 @@ dialog::backdrop {
 .zooms .map-button:first-child {
   border-bottom: 1px solid var(--line);
 }
-.layers,
 .cluster {
   position: absolute;
   width: 160px;
   padding: 8px;
   right: 54px;
 }
-.layers button {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-  width: 100%;
-  height: 38px;
-  padding: 0 10px;
-}
+
 .cluster {
   width: min(90%, 310px);
   max-height: 70%;
@@ -1784,10 +1775,7 @@ dialog::backdrop {
     border-bottom: 0;
     border-right: 1px solid var(--line);
   }
-  .maptools .layers {
-    right: 0;
-    bottom: 42px;
-  }
+
   .mapOnly .maptools {
     display: grid;
   }
@@ -1810,11 +1798,7 @@ dialog::backdrop {
   .scale {
     display: none;
   }
-  .mapOnly .maptools .layers {
-    right: 46px;
-    bottom: auto;
-    top: 0;
-  }
+
   .mapOnly .maptools {
     bottom: 80px;
   }
