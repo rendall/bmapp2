@@ -1,3 +1,5 @@
+import { illustrations2026 } from './illustrations2026.ts'
+import { listingSymbol } from '../src/lib/eventPin.ts'
 import { activities2026 } from './activities2026.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -105,6 +107,19 @@ function verify2026() {
   const byId = new Map(guide.entries.map((e) => [e.id, e]))
   assert.deepEqual([camps.length, art!.length, events.length], [1184, 332, 3412])
   assert.equal(guide.entries.length, 4928)
+  const illustrated = guide.entries.filter((e) => e.illustration)
+  assert.equal(illustrated.length, 47)
+  assert.equal(illustrated.length, illustrations2026.size)
+  assert.equal(illustrated.reduce((n, e) => n + e.times!.length, 0), 105)
+  for (const e of illustrated) {
+    assert.equal(e.kind, 'event')
+    assert.equal(listingSymbol(e), illustrations2026.get(e.id))
+  }
+  // Same title, different invitation. Only the beverage event serves tea.
+  assert.equal(listingSymbol(byId.get('SnFFvVgBXfvGBMv6VDLH')!), 'tea')
+  assert.equal(listingSymbol(byId.get('Bcs93F98sQP9tyWqc5Uu')!), 'workshop')
+  assert.equal(listingSymbol(byId.get('A2zr6p6UCLy5gL2ASEqN')!), 'food')
+  assert.equal(listingSymbol(byId.get('RiCjTUcUKZtJcd6txbnf')!), 'music')
   const crepes = byId.get('a1XVI00000FCGRl2AP')
   assert.equal(crepes?.program?.counts.Food, 6)
   assert.deepEqual(crepes?.program?.tags, ['Food'])

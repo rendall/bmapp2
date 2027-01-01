@@ -1,5 +1,6 @@
 import { hometownPlaces } from './hometowns.ts'
 import { photoURL } from '../src/lib/photos.ts'
+import { illustrations2026 } from './illustrations2026.ts'
 import { activities2026 } from './activities2026.ts'
 import { categoryOf } from '../src/lib/experience.ts'
 import { classifyCamps } from './programs.ts'
@@ -101,6 +102,7 @@ export function normalize(raw: Raw, year: number) {
       }
       entries.push(e)
       if (kind === 'event') {
+        if (year === 2026 && illustrations2026.has(id)) e.illustration = illustrations2026.get(id)
         const label = categoryOf(e.category)
         if (year === 2026 && (label === 'Mature' || label === 'Kid-friendly'))
           e.activity = activities2026.get(id)

@@ -69,6 +69,7 @@ export function listingSymbol(entry: Entry) {
       return 'snowflake'
     return 'camp'
   }
+  if (entry.illustration) return entry.illustration
   const category = activityOf(entry)
   const specific = eventPin({ name: entry.name, description: entry.description, category })
   if (specific !== 'calendar') return specific

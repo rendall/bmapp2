@@ -8,6 +8,19 @@ export interface Entry {
   description: string
   category: string
   activity?: string // Reviewed supplement when the published category is an audience.
+  illustration?:
+    | 'coffee'
+    | 'cocktail'
+    | 'iceCream'
+    | 'film'
+    | 'bike'
+    | 'palette'
+    | 'music'
+    | 'food'
+    | 'tea'
+    | 'tasting'
+    | 'karaoke'
+    | 'yoga'
   address: string
   point?: Point
   venue?: string

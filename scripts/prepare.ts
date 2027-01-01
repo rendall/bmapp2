@@ -19,7 +19,7 @@ const releases: Record<number, { version: string; majorNote?: string }> = {
   2023: { version: '1.1' },
   2024: { version: '1.1' },
   2025: { version: '1.1' },
-  2026: { version: '1.2' },
+  2026: { version: '1.3' },
 }
 const selected = process.env.BMAPP_LEGACY_ONLY === '1' ? [2017] : years
 if (selected.length > 1)
