@@ -24,10 +24,13 @@
     featureLabels,
     initial,
     isPlace,
+    isTrip,
+    needsOrigin,
     readPreferences,
     savePreferences,
     type Filters,
   } from './lib/filters.ts'
+  import { travelLabel } from './lib/reach.ts'
   import type { PreviewQuery, Response } from './lib/search.ts'
   import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
@@ -140,7 +143,7 @@
   let showPast = $state(untrack(() => preferences.showPast))
   function sortFor(kind: Filters['kind']) {
     const sort = preferences.sorts[kind]
-    return sort === 'distance' && !marked ? 'discover' : sort
+    return needsOrigin(sort) && !marked ? (kind === 'event' ? 'time' : 'discover') : sort
   }
   let filters = $state<Filters>(
     untrack(() => {
@@ -200,7 +203,9 @@
   const landscape = new MediaQuery(
     '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
   )
-  let choosingDistance = $state(false)
+  let pendingSort = $state<Filters['sort']>()
+  const choosingDistance = $derived(!!pendingSort)
+  const pace = $derived(isTrip(filters.sort) ? filters.sort : undefined)
   const compact = $derived(
     !choosingDistance && landscape.current && !id && !itinerary && layout !== 'map',
   )
@@ -213,7 +218,7 @@
   $effect(() => {
     if (!mobile || minimal || id || itinerary || layout === 'map') editing = false
     if (id || itinerary || minimal) picking = false
-    if (id || itinerary) choosingDistance = false
+    if (id || itinerary) pendingSort = undefined
   })
   let hovered = $state('')
   let listSize = $state(0)
@@ -349,8 +354,8 @@
         ...$state.snapshot(filters),
         audioIds: queriedAudio,
         pastThrough: pastEnabled ? now : undefined,
-        origin: filters.sort === 'distance' ? marked : undefined,
-        at: pausedTime ? null : ongoing || filters.sort === 'time' ? selectedTime : filters.at,
+        origin: needsOrigin(filters.sort) ? marked : undefined,
+        at: pausedTime ? null : ongoing || pace || filters.sort === 'time' ? selectedTime : filters.at,
         request,
       })
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
@@ -554,24 +559,25 @@
   }
   function selectSort(select: HTMLSelectElement) {
     const sort = select.value as Filters['sort']
-    if (sort === 'distance' && !marked) {
+    if (needsOrigin(sort) && !marked) {
       select.value = filters.sort
       picking = editing = false
-      choosingDistance = true
+      pendingSort = sort
     } else change({ sort })
   }
   function finishDistance() {
-    choosingDistance = false
+    pendingSort = undefined
     void tick().then(() =>
       document.querySelector<HTMLSelectElement>('.sorting select')?.focus({ preventScroll: true }),
     )
   }
   function locationChanged(point?: Point) {
     marked = point
-    if (choosingDistance) {
+    if (pendingSort) {
+      const sort = pendingSort
       finishDistance()
-      if (point) change({ sort: 'distance' })
-    } else if (preferences.sorts[filters.kind] === 'distance') {
+      if (point) change({ sort })
+    } else if (needsOrigin(preferences.sorts[filters.kind])) {
       filters.sort = sortFor(filters.kind)
       query()
     }
@@ -666,7 +672,7 @@
       sequences.set(cursor.key, items)
     }
     if (!id) {
-      focus = items[index]?.row ?? rowId(e.id, grouped ? (match?.start ?? null) : null)
+      focus = items[index]?.row ?? rowId(e.id, grouped || pace ? (match?.start ?? null) : null)
       currentRow = ''
     } else {
       // Give a direct link a stable visit key before diving into its children.
@@ -682,7 +688,7 @@
     })
   }
   function followRow(item: Item) {
-    focus = item.row ?? rowId(item.entry.id, grouped ? (item.slot?.start ?? null) : null)
+    focus = item.row ?? rowId(item.entry.id, grouped || pace ? (item.slot?.start ?? null) : null)
     currentRow = focus
     if (itinerary) {
       document.getElementById('row-' + focus)?.scrollIntoView({ block: 'nearest' })
@@ -849,7 +855,9 @@
           ? 'Name'
           : filters.sort === 'distance'
             ? 'Distance'
-            : 'Start time'}
+            : pace
+              ? 'Next · ' + pace
+              : 'Start time'}
     </span><ChevronDown size={14} />
     <select aria-label="Sort results" value={filters.sort} onchange={(e) => selectSort(e.currentTarget)}>
       <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option value="name">
@@ -859,6 +867,10 @@
         <option value="distance">Distance</option>
       {:else}
         <option value="time">Start time</option>
+        {#if filters.kind === 'event'}
+          <option value="walk">What’s next? · Walk</option>
+          <option value="bike">What’s next? · Bike</option>
+        {/if}
       {/if}
     </select>
   </label>
@@ -1151,6 +1163,14 @@
                 </span>{/if}
             </span><i></i>{/if}
           {@render address(entry, true)}
+          {#if pace && marked && resultTime !== null}
+            <span
+              class="trip"
+              title="Straight-line estimate from your marked location at the selected time"
+            >
+              {travelLabel(marked, entry, slot, resultTime, pace)}
+            </span>
+          {/if}
         </span>
       </span>
     </button>
@@ -1228,7 +1248,10 @@
     <div class="explorer" hidden={itinerary} inert={!!id}>
       {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{/if}
       <div
-        class={['results', { sticky, places: isPlace(filters.kind), distances: marked && !pausedTime }]}
+        class={[
+          'results',
+          { sticky, places: isPlace(filters.kind), trips: !!pace, distances: marked && !pausedTime },
+        ]}
         role={grouped ? 'region' : 'list'}
         style:--heading-height={headingHeight + 'px'}
         aria-label="Results"
@@ -1399,6 +1422,7 @@
       city={catalog.city}
       {marked}
       {choosingDistance}
+      choosingTrip={pendingSort && isTrip(pendingSort)}
       {locationChanged}
       cancelDistance={finishDistance}
       {units}

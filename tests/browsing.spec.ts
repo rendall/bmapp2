@@ -21,7 +21,13 @@ test('reopen offline at Now with active filters and independent sort choices', a
     await page.locator('.status.ready').waitFor()
     const sort = page.getByLabel('Sort results')
     const options = sort.locator('option')
-    await expect(options).toHaveText(['Discover', 'Name', 'Start time'])
+    await expect(options).toHaveText([
+      'Discover',
+      'Name',
+      'Start time',
+      'What’s next? · Walk',
+      'What’s next? · Bike',
+    ])
     await sort.selectOption('name')
     await choose(page, 'All')
     await expect(sort).toHaveValue('time')

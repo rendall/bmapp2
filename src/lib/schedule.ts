@@ -1,13 +1,13 @@
 import { clock, day, shortDate, weekday, type Entry, type Slot } from './catalog.ts'
 
 // A null start is an ungrouped directory or the untimed rows after a timeline.
-// Only Underway mixes start times. Retain the exact occurrence for each
-// row, including when two sessions of the same event overlap.
+// Underway and trip rankings retain the exact occurrence for each row.
 export type SearchSection =
-  { start: number | null; ids: string[] } | { start: 'underway'; ids: string[]; starts: number[] }
+  | { start: number | null; ids: string[]; starts?: (number | null)[] }
+  | { start: 'underway'; ids: string[]; starts: number[] }
 
 export function rowStart(group: SearchSection, index: number) {
-  return group.start === 'underway' ? group.starts[index] : group.start
+  return typeof group.start === 'number' ? group.start : (group.starts?.[index] ?? null)
 }
 
 export function sessionAt(entry: Entry, at: number) {

@@ -20,6 +20,7 @@
     city,
     marked,
     choosingDistance,
+    choosingTrip,
     locationChanged,
     cancelDistance,
     units,
@@ -45,6 +46,7 @@
     city: City
     marked?: Point
     choosingDistance: boolean
+    choosingTrip?: boolean
     locationChanged: (point?: Point) => void
     cancelDistance: () => void
     units: Units
@@ -807,7 +809,9 @@
   {/if}
   {#if choosingDistance && !pending}
     <div class="distance-prompt">
-      <span role="status">Press and hold where you are to sort by distance.</span>
+      <span role="status">
+        Press and hold where you are to {choosingTrip ? 'estimate travel time' : 'sort by distance'}.
+      </span>
       <button onclick={cancelDistance}>Cancel</button>
     </div>
   {:else if hint}<div class="location-hint" role="status" lang={hint === celebration ? 'fi' : undefined}>

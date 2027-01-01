@@ -59,6 +59,10 @@ export function restorePosition(
     const index = running.ids.findIndex((id, i) => id === position.id && running.starts[i] === start)
     if (index >= 0) return (index + position.fraction) * row
   }
+  if (running?.start === null && running.starts) {
+    const index = running.ids.indexOf(position.id)
+    if (index >= 0) return (index + position.fraction) * row
+  }
   const group = groups.find((g) =>
     start === null ? g.start === null : typeof g.start === 'number' && g.start >= start,
   )

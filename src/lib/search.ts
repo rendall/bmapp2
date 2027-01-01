@@ -3,7 +3,8 @@ import { matchesExperience, visibleAtVenue } from './experience.ts'
 import Fuse from 'fuse.js'
 import { byTime, type SearchSection } from './schedule.ts'
 import { active, type Entry, type Point } from './catalog.ts'
-import { isPlace, type Filters } from './filters.ts'
+import { bestVisit } from './reach.ts'
+import { isPlace, isTrip, type Filters } from './filters.ts'
 export { initial, type Filters } from './filters.ts'
 
 interface SearchFilters extends Filters {
@@ -176,7 +177,8 @@ export class SearchEngine {
           const last = Math.max(...entry.times.map((slot) => slot.end))
           ends.push(last <= (filters.pastThrough ?? -Infinity) ? Infinity : last)
         }
-      } else if (filters.kind === 'all' && filters.sort === 'time') ends.push(Infinity)
+      } else if ((filters.kind === 'all' && filters.sort === 'time') || isTrip(filters.sort))
+        ends.push(Infinity)
     }
     return new Float64Array(ends)
   }
@@ -210,9 +212,15 @@ export class SearchEngine {
       matches = matches.filter(
         (e) =>
           e.kind !== 'event' ||
+          (isTrip(sort) && !e.times?.length) ||
           e.times?.some((t) => t.end > at) ||
           (pastThrough !== undefined && e.times?.length && e.times.every((t) => t.end <= pastThrough)),
       )
+    if (isTrip(sort) && kind === 'event' && origin && at !== null && matches.length) {
+      const visits = matches.map((e) => bestVisit(e, origin, at, sort, ongoing))
+      visits.sort((a, b) => a.cost - b.cost)
+      return [{ start: null, ids: visits.map((v) => v.id), starts: visits.map((v) => v.start) }]
+    }
     const byName = (a: Entry, b: Entry) => this.alphabetical.compare(a.name, b.name)
     if (sort === 'name') matches.sort(byName)
     if (sort === 'distance' && origin && isPlace(kind)) {

@@ -674,12 +674,25 @@ nav b {
   font-weight: 530;
   letter-spacing: -0.005em;
 }
+.results.trips :is(.measure, .result) {
+  height: calc(var(--row) + 18px);
+}
+.trips .trip {
+  line-height: 1.15;
+}
+@media (max-width: 370px) {
+  .results.trips :is(.measure, .result) {
+    height: calc(var(--row) + 32px);
+  }
+}
+.trips .metadata,
 .metadata:has(.distance) {
   flex-direction: column;
   align-items: stretch;
   line-height: 1.2;
   gap: 1px;
 }
+.trips .metadata i,
 .metadata:has(.distance) i {
   display: none;
 }
