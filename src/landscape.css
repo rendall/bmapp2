@@ -463,7 +463,7 @@
     visibility: visible;
   }
   .guide:not(.mapOnly) .map .timebar.expanded {
-    bottom: 10px;
+    bottom: 5px;
   }
 
   .minimal :is(.grip, .layout, .maptools, .compass) {
