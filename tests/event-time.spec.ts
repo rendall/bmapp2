@@ -223,7 +223,12 @@ test('the compact time picker combines the date and time, and spans both landsca
     ]) {
       await page.setViewportSize({ width, height })
       await expect(picker).toBeInViewport({ ratio: 1 })
-      expect((await picker.boundingBox())!.height).toBeLessThan(100)
+      const option = picker.getByRole('checkbox', { name: /Only show events underway/ })
+      await expect(option).toBeInViewport({ ratio: 1 })
+      // Keep the original controls compact, allowing one touch row for Underway.
+      expect(
+        (await picker.boundingBox())!.height - (await picker.locator('.ongoing').boundingBox())!.height,
+      ).toBeLessThan(100)
       expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect(button(page, 'Collapse time controls')).toBeInViewport({ ratio: 1 })
       const track = (await slider(page).boundingBox())!
@@ -524,9 +529,9 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await page.getByRole('searchbox').fill('Giant Ladder Ball')
     await button(page, 'Done searching').tap()
     await button(page, 'Expand list').tap()
-    await expect(page.getByText('4 sessions')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '4 sessions', exact: true })).toBeVisible()
     await expect(page.locator('.result.past')).toHaveCount(0)
-    await expect(page.locator('.underway')).toContainText('Ends tonight at 9 PM')
+    await expect(page.locator('.result.underway')).toContainText('Ends tonight at 9 PM')
     await page.locator('.result-info').first().tap()
     const slots = page.locator('.slot')
     await expect(slots).toHaveCount(6)
