@@ -53,7 +53,7 @@ test('ongoing filters, timeline and visible map pins stay in sync offline', asyn
     const slider = page.getByRole('slider', { name: 'Timeline' })
     await slider.fill('4')
     await expect(
-      page.getByRole('checkbox', { name: 'Only show events underway in 1 hour', exact: true }),
+      page.getByRole('checkbox', { name: 'Only show events underway in an hour', exact: true }),
     ).toBeChecked()
     await expect(page.locator('.results')).toHaveAttribute('aria-busy', 'false')
     await expect(page.locator('#timeline-count')).toHaveText(/\d+ results?/)
@@ -61,7 +61,7 @@ test('ongoing filters, timeline and visible map pins stay in sync offline', asyn
     await page.screenshot({ path: info.outputPath('time.png') })
     await tap('Collapse time controls')
     await expect(page.locator('.portrait-main h2')).toHaveText(count!)
-    await tap('Remove Underway in 1 hour')
+    await tap('Remove Underway in an hour')
     await expect(button(page, 'Remove Show past events')).toBeVisible()
   } finally {
     await site.stop()
