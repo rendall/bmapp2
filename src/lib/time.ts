@@ -52,11 +52,15 @@ function namedClock(value: string) {
   return value
 }
 
+function playaClock(value: string) {
+  return namedClock(value).replace(':00 ', ' ')
+}
+
 export function relativeTime(t: number, now: number, clock = clock12) {
   const minutes = (t - now) / 60000
   if (Math.abs(minutes) <= 360) return elapsed(minutes)
   const delta = calendarDay(t) - calendarDay(now)
-  const time = namedClock(clock(t)).replace(':00 ', ' ')
+  const time = playaClock(clock(t))
   if (delta === 1 && time === 'midnight') return 'Tonight at midnight'
   if (delta === 0 && Number(hour(t)) >= 18) return 'Tonight at ' + time
   if (delta === 0 && time === 'midnight') return 'Midnight this morning'
@@ -85,24 +89,32 @@ function phrase(verb: string, label: string) {
 export function timeDisplay(now: number, playa: boolean, use24 = false, inSeason = true) {
   const clock = use24 ? clock24 : clock12
   const span = (slot: Slot) => range(slot, clock)
-  const when = (t: number) =>
-    inSeason ? relativeTime(t, now, clock) : fullDay(t) + ' at ' + namedClock(clock(t))
+  // Outside Burn week the clock is parked at the start of the guide.
+  // Use weekdays in Playa Time without calling that day "today".
+  const when = (t: number) => {
+    if (inSeason) return relativeTime(t, now, clock)
+    return playa
+      ? dayName(t) + ' at ' + playaClock(clock(t))
+      : fullDay(t) + ' at ' + namedClock(clock(t))
+  }
   const day = (t: number) => {
-    if (!playa || !inSeason) return fullDay(t)
+    if (!playa) return fullDay(t)
+    if (!inSeason) return dayName(t)
     const delta = calendarDay(t) - calendarDay(now)
     return delta === 0 ? 'Today' : delta === 1 ? 'Tomorrow' : delta === -1 ? 'Yesterday' : dayName(t)
   }
   const compact = (t: number) => (playa ? when(t) : weekday(t) + ' ' + clock(t))
   const stamp = (t: number) => (playa ? when(t) : weekday(t) + ', ' + shortDate(t) + ' · ' + clock(t))
   const full = (t: number) => {
-    if (!playa || !inSeason) return fullDay(t) + ' ' + clock(t)
+    if (!playa) return fullDay(t) + ' ' + clock(t)
     return phrase(t < now ? 'Started' : 'Starts', when(t))
   }
+  const happening = (s: Slot) => inSeason && active(s, now)
   const ended = (s: Slot) => s.end <= now
-  const state = (s: Slot) => (ended(s) ? 'Ended' : active(s, now) ? 'Happening now' : '')
-  const start = (s: Slot) => (active(s, now) ? 'Happening now' : full(s.start))
+  const state = (s: Slot) => (ended(s) ? 'Ended' : happening(s) ? 'Happening now' : '')
+  const start = (s: Slot) => (happening(s) ? 'Happening now' : full(s.start))
   const end = (s: Slot) => {
-    if (s.end === now) return 'Ended just now'
+    if (inSeason && s.end === now) return 'Ended just now'
     return phrase(ended(s) ? 'Ended' : 'Ends', when(s.end))
   }
   const summary = (s: Slot) => {
@@ -114,7 +126,7 @@ export function timeDisplay(now: number, playa: boolean, use24 = false, inSeason
     // Only the remaining time at a future stop uses the slider as its origin.
     // Whether the session has ended always comes from the guide clock.
     if (grouped && at > now && active(s, at)) return phrase('Ends', relativeTime(s.end, at, clock))
-    if (active(s, now) || ended(s)) return end(s)
+    if (happening(s) || ended(s)) return end(s)
     return grouped ? duration(s) : full(s.start)
   }
   return {
@@ -130,9 +142,9 @@ export function timeDisplay(now: number, playa: boolean, use24 = false, inSeason
               .replace(/^Today/, 'today')
               .replace(/^Tonight/, 'tonight')
               .replace(/^Tomorrow/, 'tomorrow')
-          : (live ? dayName(at) : shortDate(at)) +
+          : (playa || live ? dayName(at) : shortDate(at)) +
             ' at ' +
-            (playa ? namedClock(clock(at)).replace(':00 ', ' ') : clock(at)),
+            (playa ? playaClock(clock(at)) : clock(at)),
     headingClock: (t: number) => (playa ? namedClock(clock(t)) : clock(t)),
     span,
     when,

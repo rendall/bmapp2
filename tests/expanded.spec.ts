@@ -196,3 +196,38 @@ test('list arrows restore the split and reading position offline', async ({ page
     await site.stop()
   }
 })
+
+test('Tibetan Sound Bath shows weekdays in Playa Time and dates in Default Time outside Burn week', async ({
+  page,
+}, info) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-01T10:00:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026/AnqyBdmyVkeoJa42tQ3z')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const first = page.locator('.slot').first()
+    await expect(first.locator('strong')).toHaveText('Monday, Aug 31')
+    await button('Switch to Playa Time').tap()
+    await expect(first.locator('strong')).toHaveText('Starts Monday at 1 PM')
+    await expect(first).toContainText('Ends Monday at 3 PM')
+    await expect(page.locator('.slot').nth(1).locator('strong')).toHaveText('Starts Tuesday at 1 PM')
+    await expect(page.locator('.slot').filter({ hasText: /Aug|Sep/ })).toHaveCount(0)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await first.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('playa-bath.png') })
+    await button('Switch to Default Time').tap()
+    await expect(first.locator('strong')).toHaveText('Monday, Aug 31')
+    await expect(first).toContainText('1:00 PM – 3:00 PM')
+    await button('Switch to Playa Time').tap()
+    await button('Close details').tap()
+    await expect(page.locator('.fixed-time')).not.toContainText('Aug')
+    await expect(page.getByRole('slider', { name: 'Timeline' })).toHaveAttribute(
+      'aria-valuetext',
+      'Sunday at midnight',
+    )
+  } finally {
+    await site.stop()
+  }
+})

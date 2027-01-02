@@ -132,7 +132,10 @@
       {#if duringBurn && following && preview === undefined}
         <button aria-label="Refresh at Now" onclick={() => refresh()}>Now</button>
       {/if}
-      <strong>{weekday(value)}{duringBurn ? '' : ', ' + shortDate(value)} {clock(value)}</strong>
+      <strong>
+        {weekday(value)}{duringBurn || time.playa ? '' : ', ' + shortDate(value)}
+        {clock(value)}
+      </strong>
       {#if preview !== undefined}
         {#if countInList}{@render dragHint()}{:else}<span class="time-count">{count}</span>{/if}
       {:else}
