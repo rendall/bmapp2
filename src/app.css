@@ -1630,7 +1630,7 @@ dialog::backdrop {
     user-select: none;
     cursor: ns-resize;
     width: 120px;
-    height: 28px;
+    height: var(--grip-height, 28px);
     pointer-events: auto;
   }
   .grip span {
@@ -1732,7 +1732,7 @@ dialog::backdrop {
   }
   .itinerary,
   .details {
-    top: 23px;
+    top: var(--grip-height, 23px);
   }
   .detail-controls {
     padding-block: 1px;
@@ -1819,6 +1819,7 @@ dialog::backdrop {
     border-width: 2px;
   }
   .layout,
+  .list-toggle,
   .show-results {
     display: inline-flex;
     position: absolute;
@@ -1827,6 +1828,12 @@ dialog::backdrop {
   }
   .layout {
     top: 10px;
+  }
+  .list-toggle {
+    top: calc((var(--grip-height) - 36px) / 2);
+  }
+  .layout,
+  .list-toggle {
     left: 12px;
     width: 36px;
     height: 36px;
@@ -1977,7 +1984,13 @@ dialog::backdrop {
 }
 /* Keep short portrait panes usable without moving the divider. */
 @media (orientation: portrait) and (max-width: 900px) {
+  /* Reserve the handle inside the pane so the sheet itself can still
+     follow a drag all the way down to the bottom of the screen. */
+  .explorer {
+    padding-top: var(--grip-height);
+  }
   .sidebar {
+    padding-top: 0;
     container: sheet / size;
     /* Focus must never scroll the grip out of the sheet. The results, details
        and Saved panes each handle their own scrolling. */
@@ -2006,7 +2019,7 @@ dialog::backdrop {
       display: none;
     }
   }
-  @container sheet (height < 400px) {
+  @container sheet (height < 444px) {
     .results:not(.distances) {
       --row: 88px;
     }

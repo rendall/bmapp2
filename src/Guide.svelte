@@ -549,8 +549,9 @@
   // split before the details pane measures its scroll range.
   // Reserve the grip, controls (including a row of pills), a time heading and
   // one full result. Keep the floor stable as pills appear and disappear.
+  const gripHeight = 44
   const minimumSheet = $derived(
-    23 + 86 + 36 + 96 + (expanded && !id && !itinerary ? 48 + (inlineTime ? 78 : 0) : 0),
+    gripHeight + 86 + 36 + 96 + (expanded && !id && !itinerary ? 48 + (inlineTime ? 78 : 0) : 0),
   )
   let guide: HTMLElement
   let sidebar: HTMLElement
@@ -612,10 +613,13 @@
     preview = undefined
     drag = undefined
   }
-  function expandList(e: MouseEvent) {
+  function toggleList() {
+    setLayout(layout === 'list' ? 'split' : 'list')
+  }
+  function tapGrip(e: MouseEvent) {
     // Pointer capture can deliver a click after a drag. Always allow keyboard activation.
     if (dragged && e.detail > 0 && !landscape.current) return
-    setLayout(layout === 'list' ? 'split' : 'list')
+    toggleList()
   }
   function gripKey(e: KeyboardEvent) {
     if (landscape.current || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -978,7 +982,7 @@
       onpointercancel={cancelGrip}
       onlostpointercapture={cancelGrip}
       onkeydown={gripKey}
-      onclick={expandList}
+      onclick={tapGrip}
     >
       <span></span>
       {#if layout === 'list'}<Minimize2 size={17} />{:else}<PanelRightClose size={18} />{/if}
@@ -1435,9 +1439,16 @@
     style:min-height={portrait.current && layout === 'split' && preview === undefined
       ? `min(100%, ${minimumSheet}px)`
       : undefined}
+    style:--grip-height={portrait.current ? gripHeight + 'px' : undefined}
     style:--split={fraction === undefined ? undefined : fraction * 100 + '%'}
     aria-label={itinerary ? 'Saved items' : 'Explore'}
   >
+    {#if portrait.current && layout !== 'map'}
+      {const action = $derived(layout === 'list' ? 'Restore split view' : 'Maximize list')}
+      <button class="list-toggle" aria-label={action} title={action} onclick={toggleList}>
+        {#if layout === 'list'}<Minimize2 size={17} />{:else}<Maximize2 size={17} />{/if}
+      </button>
+    {/if}
     {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
       {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{:else if inlineTime}<div

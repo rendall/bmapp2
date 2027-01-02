@@ -124,3 +124,32 @@ test('scrubbing previews the matching count, then Now restores live time', async
     await site.stop()
   }
 })
+
+test('list arrows restore the split and reading position offline', async ({ page }, info) => {
+  const site = await serve()
+  try {
+    await open(page, site.origin)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const list = page.locator('.results[aria-busy=false]')
+    const height = () => page.locator('.sidebar').evaluate((el) => el.clientHeight)
+    const split = await height()
+    await list.evaluate((el) => (el.scrollTop = 850))
+    const offset = () => list.evaluate((el) => el.scrollTop)
+    await expect.poll(offset).toBe(850)
+    await page.screenshot({ path: info.outputPath('split.png') })
+    await button('Maximize list').tap()
+    await expect(button('Expand map')).toBeHidden()
+    await expect(button('Restore split view')).toBeInViewport({ ratio: 1 })
+    await expect.poll(height).toBe(await page.locator('.guide').evaluate((el) => el.clientHeight))
+    await page.screenshot({ path: info.outputPath('max.png') })
+    await button('Restore split view').tap()
+    await expect.poll(height).toBe(split)
+    await expect.poll(offset).toBeCloseTo(850, 0)
+    await button('Expand map').tap()
+    await expect(button('Maximize list')).toBeHidden()
+    await button('Show results').tap()
+    await expect(button('Maximize list')).toBeInViewport({ ratio: 1 })
+  } finally {
+    await site.stop()
+  }
+})
