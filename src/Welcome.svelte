@@ -23,7 +23,8 @@
     coffee: () => void
     welcome: () => void
   } = $props()
-  const sources = $derived(guides.find((g) => g.year === year)?.photoOrigins ?? [])
+  const edition = $derived(guides.find((g) => g.year === year))
+  const sources = $derived(edition?.photoOrigins ?? [])
   const tour = $derived(tours[year])
   let links = $state.raw<Promise<Map<string, string>>>()
   let failed = $state(false)
@@ -34,16 +35,16 @@
   {#if farewell}
     <h1 id="greeting-title">Until Next Time</h1>
     <p>
-      The {year} Burn has ended. Hope teardown goes smoothly and you have a safe Exodus. The city is still
-      here to explore.
+      The {year} Burn has ended. {edition?.farewell ??
+        'Hope teardown goes smoothly and you have a safe Exodus. The city is still here to explore.'}
     </p>
     <button class="primary" onclick={browse}>Explore the week <ArrowRight size={17} /></button>
     <button class="outline" onclick={welcome}>Welcome Home</button>
   {:else}
     <h1 id="greeting-title">Welcome Home</h1>
     <p>
-      Find a cup of coffee, a piece of art, or a camp you’ve always meant to visit. Save a few ideas and
-      leave room for surprises.
+      {edition?.welcome ??
+        'Find a cup of coffee, a piece of art, or a camp you’ve always meant to visit. Save a few ideas and leave room for surprises.'}
     </p>
     <button class="primary" onclick={browse}>Explore the city <ArrowRight size={17} /></button>
     <details>

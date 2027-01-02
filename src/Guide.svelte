@@ -143,6 +143,7 @@
   const opening = $derived(
     weekday(catalog.firstDay) === 'Mon' ? catalog.firstDay - day : catalog.firstDay,
   )
+  let simulatedOffset = $state<number>()
   let minute = $state(Math.floor(Date.now() / 60000) * 60000)
   const duringBurn = $derived(inWeek(minute, opening, catalog.lastDay))
   // Outside the Burn the timeline browses from its left edge. Relative labels
@@ -357,7 +358,7 @@
           !pausedTime &&
           filters.sort === 'time' &&
           (filters.at === null || live) &&
-          (!visit?.initial.defaultList || simulatedOffset!==undefined))),
+          (!visit?.initial.defaultList || simulatedOffset !== undefined))),
   )
   const goodbye = $derived(phase === 'farewell' && !openingStop)
   function leaveGreeting() {
@@ -478,7 +479,6 @@
 
   // This offset lives only as long as this guide. A change to Now jumps the
   // timeline to it, but a normal tick must leave a future selection alone.
-  let simulatedOffset = $state<number>()
   function simulate(at?: number) {
     skipped = at === undefined ? lastGreeting() : undefined
     openingStop = false
