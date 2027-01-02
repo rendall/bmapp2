@@ -31,7 +31,7 @@
   import Guide from './Guide.svelte'
   import { forgetVisits } from './lib/torille.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
-  import type { Catalog, Entry, Slot } from './lib/catalog.ts'
+  import { bookmarkId, type Catalog, type Entry, type Slot } from './lib/catalog.ts'
   import {
     openLibrary,
     handledYear,
@@ -554,7 +554,29 @@
       saving--
     }
   }
+  async function updatePlan(plan: Favorite, remove = false) {
+    if (plan.year !== current) return false
+    saving++
+    try {
+      const key: [number, string] = [plan.year, plan.key]
+      if (remove) await db.delete('saved', key)
+      else await db.put('saved', plan, key)
+      const updated = await savedFor(db, plan.year)
+      if (plan.year === current) saved = updated
+      return true
+    } catch (err) {
+      flash('Could not update your itinerary. ' + problem(err))
+      return false
+    } finally {
+      saving--
+    }
+  }
   async function save(entry: Entry, slot?: Slot) {
+    if (
+      saved.get(bookmarkId(entry.id, slot?.start))?.note &&
+      !confirm('Remove this bookmark and its private note?')
+    )
+      return
     const year = current
     saving++
     try {
@@ -733,6 +755,7 @@
       bind:controlsHidden
       {saved}
       {save}
+      {updatePlan}
       {itinerary}
       {id}
       {visit}

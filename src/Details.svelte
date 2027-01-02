@@ -313,10 +313,14 @@
             </span>
             {@render favorite(entry, t)}
           </div>
+          {const note = $derived(saved.get(bookmarkId(entry.id, t.start))?.note)}
+          {#if note}<p class="private-note">My note · {note}</p>{/if}
         {/each}
       {:else}
         {#if entry.kind === 'event'}<p>Schedule unavailable</p>{/if}
         {@render favorite(entry)}
+        {const note = $derived(saved.get(bookmarkId(entry.id))?.note)}
+        {#if note}<p class="private-note">My note · {note}</p>{/if}
       {/if}
       {#each related as { place, label } (place.id)}
         {const PlaceIcon = $derived(listingIcon(place))}

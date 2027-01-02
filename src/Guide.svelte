@@ -82,6 +82,7 @@
     header,
     controlsHidden = $bindable(),
     saved,
+    updatePlan,
     save,
     itinerary,
     id,
@@ -101,6 +102,7 @@
     header: Snippet<[toolbar: Snippet | undefined, playa: boolean, clockSettings?: Snippet]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
+    updatePlan: (plan: Favorite, remove?: boolean) => Promise<boolean>
     save: (entry: Entry, slot?: Slot) => void
     itinerary: boolean
     id?: string
@@ -268,6 +270,8 @@
       })
     }
   })
+  let noting = $state.raw<Favorite>()
+  let draftNote = $state('')
   let plans = $derived(
     [...saved.values()].sort((a, b) => (a.slot?.start ?? Infinity) - (b.slot?.start ?? Infinity)),
   )
@@ -1390,6 +1394,43 @@
             <button class="primary" onclick={explore}>Explore the playa</button>
           </div>
         {/if}
+        {#if noting}
+          <dialog
+            aria-label="Private note"
+            {@attach (node) => {
+              node.showModal()
+            }}
+            onclose={() => (noting = undefined)}
+          >
+            <form
+              class="plan-form"
+              onsubmit={async (event) => {
+                event.preventDefault()
+                if (noting && (await updatePlan({ ...noting, note: draftNote.trim() || undefined })))
+                  noting = undefined
+              }}
+            >
+              <h2>{noting.entry.name}</h2>
+              {#if noting.slot}<small>{time.stamp(noting.slot.start)}</small>{/if}
+              <label>
+                Private note on this device<textarea rows="4" bind:value={draftNote}></textarea>
+              </label>
+              <div>
+                <button type="button" onclick={() => (noting = undefined)}>Cancel</button>
+                {#if noting.note}<button
+                    type="button"
+                    onclick={async () => {
+                      if (noting && (await updatePlan({ ...noting, note: undefined })))
+                        noting = undefined
+                    }}
+                  >
+                    Delete note
+                  </button>{/if}
+                <button class="primary">Save note</button>
+              </div>
+            </form>
+          </dialog>
+        {/if}
         {#each plans as plan, i (plan.key)}
           {const e = $derived(entries.get(plan.entry.id) ?? plan.entry)}
           {const heading = $derived(plan.slot ? time.day(plan.slot.start) : 'Places & unscheduled')}
@@ -1427,6 +1468,17 @@
               onclick={() => save(plan.entry, plan.slot)}
             >
               <Bookmark size={20} fill="currentColor" />
+            </button>
+          </div>
+          <div class="plan-actions">
+            {#if plan.note}<p class="private-note">{plan.note}</p>{/if}
+            <button
+              onclick={() => {
+                noting = plan
+                draftNote = plan.note ?? ''
+              }}
+            >
+              {plan.note ? 'Edit note' : 'Add note'}
             </button>
           </div>
         {/each}

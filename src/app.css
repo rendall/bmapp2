@@ -2224,3 +2224,59 @@ dialog::backdrop {
   font-weight: 650;
   margin-bottom: 4px;
 }
+.plan-form {
+  padding: 20px;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+}
+.plan-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+  min-width: 0;
+}
+.plan-form :is(textarea, input, select) {
+  border: 1px solid var(--line);
+  font: inherit;
+  font-weight: 400;
+  background: var(--paper);
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+}
+.plan-actions,
+.plan-form > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plan-actions {
+  font-size: 14px;
+  padding-left: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-row:has(+ .plan-actions) {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.plan-actions button,
+.plan-form button {
+  font-weight: 650;
+  min-height: 44px;
+  color: var(--action);
+}
+.plan-form button.primary {
+  margin-left: auto;
+  color: var(--paper);
+}
+.private-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex-basis: 100%;
+  margin: 4px 0;
+  color: var(--secondary);
+}
