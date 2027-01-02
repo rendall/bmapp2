@@ -106,8 +106,17 @@ test('swiping through search results replaces the card and tracks the selected r
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect.poll(() => page.locator('.details').evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
     await expect(title).toHaveText(names[0])
-    await page.locator('.details').evaluate((el) => (el.scrollTop = 0))
-    await expect.poll(() => page.locator('.details').evaluate((el) => el.scrollTop)).toBe(0)
+    // A native vertical fling can still be coasting after touchend.
+    await expect(async () => {
+      await page.locator('.details').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }))
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      expect(await page.locator('.details').evaluate((el) => el.scrollTop)).toBe(0)
+    }).toPass({ timeout: 6000 })
     await swipe(300, 90)
     await expect(title).toHaveText(names[1])
     await swipe(90, 300)

@@ -133,7 +133,11 @@ test('drag cancellation, mouse, keys, rotation and the map shortcut respect the 
     await page.getByRole('button', { name: 'Explore by time' }).tap()
     const picker = page.locator('.timebar.expanded')
     await expect(picker).toBeInViewport({ ratio: 1 })
-    expect((await picker.boundingBox())!.height).toBeLessThan(100)
+    const underway = picker.locator('.ongoing')
+    await expect(underway).toBeInViewport({ ratio: 1 })
+    expect((await picker.boundingBox())!.height - (await underway.boundingBox())!.height).toBeLessThan(
+      100,
+    )
     await page.locator('.time-track').tap()
     await expect(page.getByRole('slider', { name: 'Timeline' })).not.toHaveValue('0')
     await page.getByRole('button', { name: 'Collapse time controls' }).tap()
@@ -261,7 +265,8 @@ test('portrait tools keep the query, time and filter pills independent offline',
     const editing = await top()
     await button('Explore by time').tap()
     await page.getByRole('slider').fill('519')
-    expect(await top()).toBe(editing)
+    const extraRow = await page.locator('.timebar .ongoing').boundingBox()
+    expect(await top()).toBe(editing + extraRow!.height)
     await button('Search').tap()
     await expect(page.getByRole('searchbox')).toHaveValue('Yoga')
     await button('Done searching').tap()
