@@ -71,7 +71,23 @@
     at: number | null
   } = $props()
   let pane: HTMLElement
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  let body = $state<HTMLElement>()
+  function moveCard(from: number) {
+    if (!body || reduce()) return
+    body.getAnimations().forEach((a) => a.cancel())
+    body.style.transform = ''
+    body.animate([{ transform: 'translateX(' + from + 'px)' }, { transform: 'none' }], {
+      duration: 165,
+      easing: 'ease-out',
+    })
+  }
+  function cancelSwipe() {
+    swipe = undefined
+    if (body?.style.transform) moveCard(new DOMMatrixReadOnly(getComputedStyle(body).transform).m41)
+  }
   onMount(() => {
+    if (visit.initial.direction && body) moveCard(visit.initial.direction * body.clientWidth)
     pane.scrollTop = visit.initial.scrollTop ?? 0
     pane.focus({ preventScroll: true })
     const child = pane.querySelector<HTMLElement>('.current-child')
@@ -86,14 +102,14 @@
   // edge navigation, audio scrubbing and multi-touch to the browser.
   let swipe: { id: number; x: number; y: number } | undefined
   function begin(e: TouchEvent) {
-    swipe = undefined
+    cancelSwipe()
     const finger = e.touches[0]
     if (
       !cursor ||
       e.touches.length !== 1 ||
       finger.clientX < 22 ||
       finger.clientX > innerWidth - 22 ||
-      (e.target as Element).closest('input, audio, dialog, .tour-player, .detail-controls')
+      (e.target as Element).closest('input, audio, dialog, img, .tour-player, .detail-controls')
     )
       return
     swipe = { id: finger.identifier, x: finger.clientX, y: finger.clientY }
@@ -106,8 +122,14 @@
       const finger = e.touches[0]
       const dx = Math.abs(finger.clientX - swipe.x),
         dy = Math.abs(finger.clientY - swipe.y)
-      if (dy > 10 && dy >= dx) swipe = undefined
-      else if (dx > 6 && dx > dy * 1.6 && e.cancelable) e.preventDefault()
+      if (dy > 10 && dy >= dx) cancelSwipe()
+      else if (dx > 6 && dx > dy * 1.6 && e.cancelable) {
+        e.preventDefault()
+        if (body && !reduce()) {
+          body.getAnimations().forEach((a) => a.cancel())
+          body.style.transform = 'translateX(' + (finger.clientX - swipe.x) + 'px)'
+        }
+      }
     }
     node.addEventListener('touchmove', move, { passive: false })
     return () => node.removeEventListener('touchmove', move)
@@ -120,8 +142,10 @@
     swipe = undefined
     if (Math.abs(dx) >= 54 && Math.abs(dx) > Math.abs(dy) * 1.6) {
       if (e.cancelable) e.preventDefault()
-      step(dx < 0 ? 1 : -1)
+      const delta = dx < 0 ? 1 : -1
+      if (cursor && cursor.index + delta >= 0 && cursor.index + delta < cursor.count) return step(delta)
     }
+    cancelSwipe()
   }
   function key(e: KeyboardEvent) {
     if (!(e.target instanceof Element) || !e.target.closest('.details,.card-navigation')) return
@@ -183,7 +207,7 @@
   class={['details', { browsing: !!cursor }]}
   {@attach watchSwipe}
   ontouchstart={begin}
-  ontouchcancel={() => (swipe = undefined)}
+  ontouchcancel={cancelSwipe}
   ontouchend={finish}
   aria-label="Details"
   bind:this={pane}
@@ -199,7 +223,7 @@
   </div>
   {#if entry}
     {const Icon = $derived(listingIcon(entry))}
-    <div class="detail-body">
+    <div class="detail-body" bind:this={body}>
       <div class="detail-kind {entry.kind}">
         <Icon size={20} />{entry.category}{entry.activity ? ' · ' + entry.activity : ''}
       </div>

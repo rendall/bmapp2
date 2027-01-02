@@ -208,7 +208,7 @@
         type="checkbox"
         checked={ongoing}
         onchange={(e) => setOngoing(e.currentTarget.checked)}
-      />{following ? 'Happening now' : 'Happening at selected time'}
+      />Only show events underway {time.underway(value, duringBurn)}
     </label>
   {/if}
 </div>

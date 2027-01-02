@@ -120,6 +120,18 @@ export function timeDisplay(now: number, playa: boolean, use24 = false) {
     now,
     playa,
     clock,
+    underway: (at: number, live: boolean) =>
+      live && at === now
+        ? 'now'
+        : playa && live && at > now
+          ? when(at)
+              .replace(/^In /, 'in ')
+              .replace(/^Today/, 'today')
+              .replace(/^Tonight/, 'tonight')
+              .replace(/^Tomorrow/, 'tomorrow')
+          : (live ? dayName(at) : shortDate(at)) +
+            ' at ' +
+            (playa ? namedClock(clock(at)).replace(':00 ', ' ') : clock(at)),
     headingClock: (t: number) => (playa ? namedClock(clock(t)) : clock(t)),
     span,
     when,

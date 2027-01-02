@@ -3,6 +3,7 @@ import type { Point, Slot } from './catalog.ts'
 export type Layout = 'split' | 'list' | 'map'
 export type MapView = Point & { zoom: number }
 export type CardPosition = {
+  direction?: number
   parent?: string
   sequence?: { key: string; index: number }
   layout?: Layout

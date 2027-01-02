@@ -144,7 +144,7 @@
               type="checkbox"
               checked={filters.ongoing}
               onchange={(e) => change({ ongoing: e.currentTarget.checked })}
-            /><Clock3 size={17} />{ongoingLabel}
+            /><Clock3 size={17} />Only show events {ongoingLabel.replace(/^Underway/, 'underway')}
           </label>
         {/if}
         <label class="show-past">

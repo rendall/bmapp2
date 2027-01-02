@@ -43,7 +43,9 @@ export class Torille {
 
   celebrating = $state(false)
 
-  get unlocked() { return progress === true }
+  get unlocked() {
+    return progress === true
+  }
 
   flagged(entry: Entry) {
     return progress === true && entry.kind === 'camp' && this.camps.some((camp) => camp.id === entry.id)

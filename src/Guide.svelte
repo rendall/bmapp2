@@ -19,6 +19,7 @@
     ChevronDown,
     CalendarDays,
     SearchX,
+    Moon,
   } from '@lucide/svelte'
   import {
     featureLabels,
@@ -120,6 +121,7 @@
   const activities = untrack(() =>
     [...new Set(catalog.entries.filter((e) => e.kind === 'event').map(activityOf))].sort(),
   )
+  let nextMatch = $state<{ name: string; start: number }>()
   let results = $state.raw<SearchSection[]>([])
   let mapped = $state.raw<Entry[]>([])
   let previewTime = $state<number>()
@@ -176,9 +178,9 @@
   const pastEnabled = $derived(showPast && !ongoing)
   const leftEdge = $derived(pastEnabled ? opening : now)
   const live = $derived(filters.at === now)
-  const timePill = $derived(filters.at !== null && !live ? time.compact(filters.at) : '')
+  const timePill = $derived(!ongoing && filters.at !== null && !live ? time.compact(filters.at) : '')
   const selectedTime = $derived(filters.at ?? (ongoing ? now : leftEdge))
-  const ongoingLabel = $derived(selectedTime === now ? 'Happening now' : 'Happening at selected time')
+  const ongoingLabel = $derived('Underway ' + time.underway(selectedTime, duringBurn))
   const mapTime = $derived(previewTime ?? selectedTime)
   const mappedResults = $derived(mapPins(mapped, now, mapTime, pastEnabled, ongoing))
   const projected = $derived(time.playa && selectedTime > now)
@@ -323,6 +325,7 @@
           ? readingPosition(sections, scroll, rowHeight)
           : undefined
       results = data.sections
+      nextMatch = data.next
       mapped = data.mapIds.map((id) => entries.get(id)!)
       resultTime = data.at
       searching = false
@@ -401,7 +404,7 @@
       // Reset the automatic live view, keeping a deliberate selection of places.
       change({ at: null, kind: wasLive && !preferences.kind ? 'all' : filters.kind }, false)
     } else if (jump) {
-      change({ at: now })
+      change({ at: now }, false)
     } else if (duringBurn) {
       if (wasLive || (filters.at !== null && filters.at < leftEdge)) filters.at = minute
       if (previous !== selectedTime && !pausedTime) {
@@ -411,8 +414,24 @@
     }
     minuteTimer = setTimeout(refreshClock, 60000 - (timestamp % 60000))
   }
+  const timeKey = untrack(() => 'bmapp.timeline.' + catalog.year)
+  function rememberTime(at: number | null) {
+    try {
+      if (at === null || at === now) localStorage.removeItem(timeKey)
+      else localStorage.setItem(timeKey, String(at))
+    } catch {
+      /* The current session still works without storage. */
+    }
+  }
   onMount(() => {
     if (duringBurn) filters.at = minute
+    try {
+      const chosen = Number(localStorage.getItem(timeKey))
+      if (chosen && chosen >= leftEdge && chosen < catalog.lastDay + day) filters.at = chosen
+      else rememberTime(null)
+    } catch {
+      /* Use the normal opening view. */
+    }
     init()
     refreshClock()
     return () => {
@@ -533,6 +552,7 @@
     if (partial.audience) saveAudience(partial.audience)
     if (partial.kind) filters.sort = sortFor(partial.kind)
     if (!remember) return
+    if (partial.at !== undefined && simulatedOffset === undefined) rememberTime(filters.at)
     const kindChanged = partial.kind && preferences.kind !== partial.kind
     if (kindChanged || partial.features) {
       preferences.kind = filters.kind
@@ -724,6 +744,7 @@
         slot: item.slot && { start: item.slot.start, end: item.slot.end },
         layout,
         split,
+        direction: delta,
         map: cityMap.currentView(),
       },
       true,
@@ -1265,6 +1286,26 @@
         {#if broken}
           <div class="empty">
             Search could not start.<button class="outline" onclick={init}>Retry search</button>
+          </div>
+        {:else if !searching && !results.length && ongoing}
+          <div class="empty gap" role="status">
+            <Moon aria-hidden="true" />
+            <h2>{nextMatch ? 'Nothing underway just yet' : 'Nothing underway'}</h2>
+            <p>
+              No {filters.text.trim() ? '“' + filters.text.trim() + '” ' : ''}events match {time.underway(
+                selectedTime,
+                duringBurn,
+              )}.
+            </p>
+            {#if nextMatch}
+              <p>Up next · <strong>{nextMatch.name}</strong> · {time.compact(nextMatch.start)}</p>
+              <button class="primary" onclick={() => change({ at: nextMatch!.start })}>
+                Jump to next event
+              </button>
+            {:else}
+              <p>No later matches this week. Try another time or explore the full schedule.</p>
+            {/if}
+            <button class="outline" onclick={() => setOngoing(false)}>Turn off Underway</button>
           </div>
         {:else if !searching && !results.length}
           <div class="empty">

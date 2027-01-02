@@ -235,11 +235,29 @@
       message('Press and hold anywhere on the map to set your location.')
       return
     }
-    const from = { ...view }
-    const target = {
+    interrupt()
+    panTo({
       x: marked.x + (origin.x - width / 2) / scale,
       y: marked.y + (origin.y - height / 2) / scale,
-    }
+    })
+  }
+  let pendingPan: ReturnType<typeof setTimeout>
+  $effect(() => {
+    const point = selected?.point
+    if (!point || !visit?.initial.direction) return
+    pendingPan = setTimeout(() => {
+      if (!width || !height || pointers.size) return
+      const spot = screenPoint(point)
+      const shift = (v: number, size: number) =>
+        v < 0 ? v - size / 3 : v > size ? v - (2 * size) / 3 : 0
+      const dx = shift(spot.x, width),
+        dy = shift(spot.y, height)
+      if (dx || dy) panTo({ x: view.x + dx / scale, y: view.y + dy / scale })
+    }, 130)
+    return () => clearTimeout(pendingPan)
+  })
+  function panTo(target: Point) {
+    const from = { ...view }
     const start = performance.now()
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     function step(t: number) {
@@ -256,6 +274,7 @@
     step(start)
   }
   function interrupt() {
+    clearTimeout(pendingPan)
     cancelAnimationFrame(animation)
     stopPress()
   }

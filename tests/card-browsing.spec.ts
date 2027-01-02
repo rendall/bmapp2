@@ -20,7 +20,7 @@ test('ongoing filters, timeline and visible map pins stay in sync offline', asyn
   try {
     await start(page, site.origin)
     const tap = (name: string) => button(page, name).tap()
-    await expect(button(page,'Map layers')).toHaveCount(0)
+    await expect(button(page, 'Map layers')).toHaveCount(0)
     await tap('Filters')
     await page.getByLabel('Only show pins for results visible in the list').check()
     await tap('Close filters')
@@ -40,12 +40,12 @@ test('ongoing filters, timeline and visible map pins stay in sync offline', asyn
     await expect(page.locator('.pin:not(.inView)').first()).toBeVisible()
     await tap('Filters')
     await page.getByLabel('Show past events', { exact: true }).check()
-    const active = page.getByRole('checkbox', { name: 'Happening now', exact: true })
+    const active = page.getByRole('checkbox', { name: 'Only show events underway now', exact: true })
     await active.check()
     await expect(page.getByLabel('Show past events', { exact: true })).toBeDisabled()
     await page.screenshot({ path: info.outputPath('filters.png') })
     await tap('Close filters')
-    await expect(button(page, 'Remove Happening now')).toBeVisible()
+    await expect(button(page, 'Remove Underway now')).toBeVisible()
     await expect(page.locator('.pin.underway').first()).toBeVisible()
     await expect(page.locator('.pin:not(.underway)')).toHaveCount(0)
     await tap('Explore by time')
@@ -53,7 +53,7 @@ test('ongoing filters, timeline and visible map pins stay in sync offline', asyn
     const slider = page.getByRole('slider', { name: 'Timeline' })
     await slider.fill('4')
     await expect(
-      page.getByRole('checkbox', { name: 'Happening at selected time', exact: true }),
+      page.getByRole('checkbox', { name: 'Only show events underway in 1 hour', exact: true }),
     ).toBeChecked()
     await expect(page.locator('.results')).toHaveAttribute('aria-busy', 'false')
     await expect(page.locator('#timeline-count')).toHaveText(/\d+ results?/)
@@ -61,7 +61,7 @@ test('ongoing filters, timeline and visible map pins stay in sync offline', asyn
     await page.screenshot({ path: info.outputPath('time.png') })
     await tap('Collapse time controls')
     await expect(page.locator('.portrait-main h2')).toHaveText(count!)
-    await tap('Remove Happening at selected time')
+    await tap('Remove Underway in 1 hour')
     await expect(button(page, 'Remove Show past events')).toBeVisible()
   } finally {
     await site.stop()
@@ -120,7 +120,20 @@ test('swiping through search results replaces the card and tracks the selected r
     await expect(page.locator('.card-navigation')).toContainText('6 of 77')
     await page.screenshot({ path: info.outputPath('card.png') })
     expect(await length()).toBe(before)
-    expect(await map()).toBe(view)
+    const scale = (value: string | null) => value?.match(/scale\([^)]+\)/)?.[0]
+    await expect
+      .poll(() =>
+        page
+          .locator('.pin')
+          .first()
+          .evaluate((e) => {
+            const a = e.getBoundingClientRect(),
+              b = e.closest('.frame')!.getBoundingClientRect()
+            return a.right >= b.left && a.left <= b.right && a.bottom >= b.top && a.top <= b.bottom
+          }),
+      )
+      .toBe(true)
+    expect(scale(await map())).toBe(scale(view))
     await page.keyboard.press('ArrowLeft')
     await expect(title).toHaveText(names[4])
     await page.goBack()

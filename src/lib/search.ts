@@ -18,7 +18,13 @@ export interface Query extends SearchFilters {
 export type PreviewQuery = Omit<Query, 'at'> & { preview: true }
 export type Response =
   | { finnishCamps: string[] }
-  | { request: number; at: number | null; sections: SearchSection[]; mapIds: string[] }
+  | {
+      request: number
+      at: number | null
+      sections: SearchSection[]
+      mapIds: string[]
+      next?: { name: string; start: number }
+    }
   | { request: number; ends: Float64Array; starts?: Float64Array }
 const fold = (s: string) =>
   s
@@ -189,7 +195,15 @@ export class SearchEngine {
     const matches = this.matches(filters)
     const sessionsOnly = filters.kind === 'event' && filters.sort === 'time'
     const mapIds = matches.filter((e) => e.point && (!sessionsOnly || e.times?.length)).map((e) => e.id)
-    return { mapIds, sections: this.sections(filters, origin, matches) }
+    const sections = this.sections(filters, origin, matches)
+    let next: { name: string; start: number } | undefined
+    if (filters.ongoing && filters.at !== null && !sections.length) {
+      for (const e of matches) {
+        const slot = e.times?.find((s) => s.start > filters.at!)
+        if (slot && (!next || slot.start < next.start)) next = { name: e.name, start: slot.start }
+      }
+    }
+    return { mapIds, sections, next }
   }
   sections(filters: SearchFilters, origin?: Point, matches = this.matches(filters)): SearchSection[] {
     const { at, sort, kind, pastThrough } = filters
