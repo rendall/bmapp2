@@ -209,9 +209,7 @@ test('Torille rewards confirmed Finnish camp visits once across offline restarts
     await page.locator('.status.ready').waitFor()
     await page.context().setOffline(true)
     const search = async (text: string) => {
-      await button(page, 'Search').tap()
       await page.getByRole('searchbox').fill(text)
-      await button(page, 'Done searching').tap()
     }
     await button(page, 'Filters').tap()
     await button(page, 'Camps').tap()

@@ -53,7 +53,9 @@
       <summary><ChevronRight size={18} /> A quick way to get started</summary>
       <p>Try a search across the week. Tap a pin to see what’s there. A stack means you have choices.</p>
       <button class="outline" onclick={coffee}><Search size={16} /> Find coffee</button>
-      <p>Use the clock to pick a time. Choose Underway to see just the events in progress then.</p>
+      <p>
+        Pick a time on the timeline. In Filters, choose Underway to see only events in progress then.
+      </p>
       <p>
         Hold your finger on the map to set your location and see distances. Tap a bookmark to make a plan
         in Saved.

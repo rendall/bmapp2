@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Check, RefreshCw, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
-  import { day, quarter, shortDate } from './lib/catalog.ts'
+  import { Undo2, Check, RefreshCw, Clock3, CalendarDays, ChevronDown, X } from '@lucide/svelte'
+  import { day, quarter, shortDate, weekday } from './lib/catalog.ts'
   import type { TimeDisplay } from './lib/time.ts'
   import TimeSwitch from './TimeSwitch.svelte'
   let {
@@ -18,6 +18,8 @@
     change,
     refresh,
     quick = false,
+    permanent = false,
+    countInList = false,
     show,
     setPicker,
     controls,
@@ -32,6 +34,8 @@
     setPicker: (open: boolean) => void
     controls?: Snippet
     quick?: boolean
+    permanent?: boolean
+    countInList?: boolean
     onpreview: (at?: number) => void
     previewCount: (at: number) => string
     ongoing: boolean
@@ -121,8 +125,26 @@
   <small class="time-hint">{fine ? '15-minute steps' : 'Slide up to fine-tune'}</small>
 {/snippet}
 
-<div class={['timebar', { expanded: show, scrubbing, timed: at !== null }]}>
-  {#if show}
+<div class={['timebar', { expanded: show, permanent, scrubbing, timed: at !== null }]}>
+  {#if permanent}
+    <div class="fixed-time">
+      <Clock3 size={19} />
+      {#if duringBurn && following && preview === undefined}
+        <button aria-label="Refresh at Now" onclick={() => refresh()}>Now</button>
+      {/if}
+      <strong>{weekday(value)}{duringBurn ? '' : ', ' + shortDate(value)} {clock(value)}</strong>
+      {#if preview !== undefined}
+        {#if countInList}{@render dragHint()}{:else}<span class="time-count">{count}</span>{/if}
+      {:else}
+        {#if duringBurn && !following}
+          <button class="back-now" aria-label="Return to Now" onclick={() => change(time.now)}>
+            <Undo2 size={15} /> Now
+          </button>
+        {/if}
+        <TimeSwitch playa={time.playa} toggle={toggleMode} />
+      {/if}
+    </div>
+  {:else if show}
     <div class="time-options">
       {#if preview !== undefined}
         <span class="time-count">{count}</span>
@@ -175,7 +197,7 @@
     </button>
   {/if}
   {#if show || scrubbing}
-    <span id="timeline-count" hidden>{count}</span>
+    {#if !countInList}<span id="timeline-count" hidden>{count}</span>{/if}
     <!-- Handle pointer gestures on the track so the native thumb doesn't jump
              to the raw touch position while fine-tuning. The range keeps keyboard and screen reader support. -->
     <span
@@ -195,14 +217,16 @@
         step="1"
         value={step}
         aria-label="Timeline"
-        aria-describedby="timeline-count"
+        aria-describedby={permanent && !countInList && preview === undefined
+          ? undefined
+          : 'timeline-count'}
         aria-valuetext={time.playa ? spoken : time.day(value) + ', ' + clock(value)}
         disabled={steps === 0}
         oninput={(e) => change(timeAt(e.currentTarget.valueAsNumber))}
       />
     </span>
   {/if}
-  {#if show}
+  {#if show && !permanent}
     <label class="ongoing">
       <input
         type="checkbox"
@@ -214,6 +238,48 @@
 </div>
 
 <style>
+  .fixed-time {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .fixed-time > :global(svg) {
+    color: var(--red);
+    flex: none;
+  }
+  .fixed-time strong {
+    margin-right: auto;
+    font-weight: 550;
+    color: var(--soft);
+    line-height: 1.15;
+  }
+  .fixed-time button {
+    min-height: 38px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 750;
+  }
+  .fixed-time .back-now {
+    color: var(--red);
+    gap: 3px;
+    font-size: 13px;
+    margin-right: auto;
+  }
+  .fixed-time .time-hint {
+    text-align: right;
+  }
+  @media (max-width: 360px), (orientation: landscape) and (max-height: 520px) {
+    .fixed-time {
+      gap: 4px;
+      font-size: 12px;
+    }
+    .fixed-time button {
+      font-size: 14px;
+    }
+  }
+
   .ongoing {
     display: flex;
     align-items: center;

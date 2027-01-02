@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { ChevronRight, Clock3, Image, Info, Palette, Ruler, X } from '@lucide/svelte'
+  import { ChevronRight, Clock3, PanelsTopLeft, Image, Info, Palette, Ruler, X } from '@lucide/svelte'
   import { appearance, modes, selectMode, type Mode } from './lib/appearance.svelte.ts'
+  import { browsing, selectInterface } from './lib/interface.svelte.ts'
   import { clockFormat, selectClock } from './lib/clockFormat.svelte.ts'
   import type { Units } from './lib/distance.ts'
   import type { PhotoPreference } from './lib/photoPreference.svelte.ts'
@@ -64,6 +65,23 @@
               <span class={mode}></span>{modes[mode]}
             </label>
           {/if}
+        {/each}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend><PanelsTopLeft size={18} /> Interface</legend>
+      <div class="options">
+        {#each [true, false] as expanded}
+          <label>
+            <input
+              type="radio"
+              name="interface"
+              checked={browsing.expanded === expanded}
+              onchange={() => selectInterface(expanded)}
+            />
+            {expanded ? 'Expanded' : 'Compact'}
+            <small>{expanded ? 'Timeline always visible' : 'Tap the clock for time'}</small>
+          </label>
         {/each}
       </div>
     </fieldset>

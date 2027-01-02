@@ -60,6 +60,7 @@
   import type { Favorite } from './lib/storage.ts'
   import { clockFormat } from './lib/clockFormat.svelte.ts'
   import CityMap from './CityMap.svelte'
+  import { browsing } from './lib/interface.svelte.ts'
   import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { readAudience, saveAudience, activityOf } from './lib/experience.ts'
@@ -244,12 +245,15 @@
   const minimal = $derived(controlsHidden && compact && layout === 'split')
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
   const mobile = $derived(landscape.current || portrait.current)
+  const expanded = $derived(browsing.expanded)
+  const inlineTime = $derived(expanded && !pausedTime && layout !== 'map' && !minimal)
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
   $effect(() => {
-    if (!mobile || minimal || id || itinerary || layout === 'map') editing = false
-    if (id || itinerary || minimal) picking = false
+    if (!mobile || (expanded && portrait.current) || minimal || id || itinerary || layout === 'map')
+      editing = false
+    if (expanded || id || itinerary || minimal) picking = false
     if (id || itinerary) pendingSort = undefined
   })
   let hovered = $state('')
@@ -328,9 +332,8 @@
         ? Array.from(new Map(shownPlans.map((f) => [f.entry.id, f.entry])).values())
         : mappedResults.pins,
   )
-  const hasPills = $derived(
-    filters.text !== '' || experience || filters.kind !== 'all' || !!timePill || showPast || ongoing,
-  )
+  const hasTags = $derived(experience || filters.kind !== 'all' || !!timePill || pastEnabled || ongoing)
+  const hasPills = $derived(filters.text !== '' || hasTags)
   const filtered = $derived(hasPills || live)
   const greetingKey = untrack(() => 'bmapp.greeting.' + catalog.year)
   function lastGreeting() {
@@ -544,9 +547,11 @@
   })
   // New cards inherit the divider. Back and Forward restore each visit's
   // split before the details pane measures its scroll range.
-  // Reserve the grip, both toolbar rows, a time heading and one full result
-  // (including distance). Keep this floor stable when pills appear or disappear.
-  const minimumSheet = 23 + 86 + 36 + 96
+  // Reserve the grip, controls (including a row of pills), a time heading and
+  // one full result. Keep the floor stable as pills appear and disappear.
+  const minimumSheet = $derived(
+    23 + 86 + 36 + 96 + (expanded && !id && !itinerary ? 48 + (inlineTime ? 78 : 0) : 0),
+  )
   let guide: HTMLElement
   let sidebar: HTMLElement
   let split = $state<number | undefined>(untrack(() => visit?.initial.split))
@@ -733,8 +738,7 @@
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
-    if (start === 'underway')
-      return projected ? 'Underway at ' + time.headingClock(selectedTime) : 'Underway'
+    if (start === 'underway') return ongoingLabel
     if (projected && start === selectedTime) return 'Starts at ' + time.headingClock(start)
     return time.full(start)
   }
@@ -869,8 +873,11 @@
   let previewRequest = 0
   let previewStarts = $state.raw<Float64Array>()
   let previewEnds = $state.raw<Float64Array>()
+  // A persistent slider only needs a preview query while being dragged.
+  // Keep the same intervals for the whole gesture.
+  const draggingTime = $derived(previewTime !== undefined)
   $effect(() => {
-    if (!worker || !(picking || (minimal && filters.at !== null))) return
+    if (!worker || !(expanded ? draggingTime : picking || (minimal && filters.at !== null))) return
     previewEnds = undefined
     worker.postMessage({
       preview: true,
@@ -916,7 +923,7 @@
     controlsHidden = false
     if (layout === 'map') layout = 'split'
     if (mobile) picking = false
-    editing = mobile
+    editing = mobile && !(expanded && portrait.current)
     void tick().then(() => input?.focus())
   }
   function finishSearch() {
@@ -941,7 +948,7 @@
       showSearch()
     }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
-      if (editing) finishSearch()
+      if (editing || document.activeElement === input) finishSearch()
       else if (picking) void setPicker(false)
       else if (id) back()
       else controlsHidden = false
@@ -979,15 +986,25 @@
   </div>
 {/snippet}
 {#snippet resultSummary()}
-  <h2 aria-live="polite">
-    {bookend
-      ? catalog.year
-      : searching && !results.length
-        ? 'Searching…'
-        : countLabel(resultCount, filters.kind)}
+  <h2
+    id={inlineTime ? 'timeline-count' : undefined}
+    aria-live={previewTime === undefined ? 'polite' : 'off'}
+  >
+    {expanded && previewTime !== undefined
+      ? previewCount(previewTime)
+      : bookend
+        ? catalog.year
+        : searching && !results.length
+          ? 'Searching…'
+          : countLabel(resultCount, filters.kind)}
   </h2>
   <label class="sorting" title="Sort results">
-    <ArrowDownWideNarrow size={16} /><span>
+    {#if expanded && !landscape.current}
+      <span class="sort-prefix">Sort by:</span>
+    {:else}
+      <ArrowDownWideNarrow size={16} />
+    {/if}
+    <span>
       {filters.sort === 'discover'
         ? filters.text
           ? 'Relevance'
@@ -1019,7 +1036,7 @@
 {#snippet searchInput()}
   <input
     aria-label="Search events, camps, art"
-    placeholder="Search events, camps, art…"
+    placeholder={expanded && portrait.current ? 'Search…' : 'Search events, camps, art…'}
     type="search"
     autocapitalize="none"
     enterkeyhint="search"
@@ -1046,19 +1063,19 @@
     >
       <Search size={20} />
     </button>
-    <button
-      data-time-trigger
-      class={{ open: picking }}
-      aria-expanded={picking}
-      title="Explore by time"
-      aria-label="Explore by time"
-      onclick={() => {
-        editing = false
-        void setPicker(!picking)
-      }}
-    >
-      <Clock3 size={20} />
-    </button>
+    {#if !expanded}<button
+        data-time-trigger
+        class={{ open: picking }}
+        aria-expanded={picking}
+        title="Explore by time"
+        aria-label="Explore by time"
+        onclick={() => {
+          editing = false
+          void setPicker(!picking)
+        }}
+      >
+        <Clock3 size={20} />
+      </button>{/if}
     <button
       title="Filters"
       aria-label="Filters"
@@ -1073,8 +1090,34 @@
     </button>
   </div>
 {/snippet}
-{#snippet searchOrFilters()}
-  {#if editing}
+{#snippet searchField()}
+  <div class="shared-field">
+    {#if expanded && portrait.current}<Search size={20} />{/if}
+    {@render searchInput()}
+    {#if filters.text}
+      <button
+        type="button"
+        aria-label="Clear search"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={() => {
+          change({ text: '' })
+          input?.focus()
+        }}
+      >
+        <X size={17} />
+      </button>
+    {/if}
+  </div>
+{/snippet}
+{#snippet searchOrFilters(alwaysOpen = false)}
+  {#if alwaysOpen}
+    <div class="open-search">
+      {@render searchField()}
+      <button class="filter-toggle" aria-haspopup="dialog" onclick={() => filterDialog.show()}>
+        <SlidersHorizontal size={19} /> Filters
+      </button>
+    </div>
+  {:else if editing}
     <form
       class="edit-query"
       onsubmit={(e) => {
@@ -1082,26 +1125,13 @@
         finishSearch()
       }}
     >
-      <div class="shared-field">
-        {@render searchInput()}
-        {#if filters.text}
-          <button
-            type="button"
-            aria-label="Clear search"
-            onpointerdown={(e) => e.preventDefault()}
-            onclick={() => {
-              change({ text: '' })
-              input?.focus()
-            }}
-          >
-            <X size={17} />
-          </button>
-        {/if}
-      </div>
+      {@render searchField()}
       <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
     </form>
-  {:else if hasPills && !bookend}
+  {/if}
+  {#if !editing && (alwaysOpen ? hasTags : hasPills) && !bookend}
     <ActiveFilters
+      showQuery={!alwaysOpen}
       {filters}
       {timePill}
       {change}
@@ -1112,26 +1142,36 @@
     />
   {/if}
 {/snippet}
+{#snippet timeline(inPanel: boolean)}
+  <TimeBar
+    start={leftEdge}
+    lastDay={catalog.lastDay}
+    at={filters.at}
+    {time}
+    {toggleMode}
+    {duringBurn}
+    {previewCount}
+    {ongoing}
+    {setOngoing}
+    change={setTime}
+    refresh={query}
+    onpreview={(at) => (previewTime = at)}
+    show={expanded || picking}
+    {setPicker}
+    permanent={expanded}
+    countInList={inlineTime}
+    quick={compact && minimal}
+    controls={inPanel && !expanded ? toolButtons : undefined}
+  />
+{/snippet}
 {#snippet portraitTools()}
-  <div class="portrait-tools">
-    {#if picking}
-      <TimeBar
-        start={leftEdge}
-        lastDay={catalog.lastDay}
-        at={filters.at}
-        {time}
-        {toggleMode}
-        {duringBurn}
-        {previewCount}
-        {ongoing}
-        {setOngoing}
-        change={setTime}
-        refresh={query}
-        onpreview={(at) => (previewTime = at)}
-        show={picking}
-        {setPicker}
-        controls={toolButtons}
-      />
+  <div class={['portrait-tools', { 'open-tools': expanded }]}>
+    {#if expanded}
+      {@render searchOrFilters(true)}
+      {#if inlineTime}{@render timeline(true)}{/if}
+      <div class="portrait-main">{@render resultSummary()}</div>
+    {:else if picking}
+      {@render timeline(true)}
     {:else}
       <div class="portrait-main">
         {@render toolButtons()}
@@ -1219,6 +1259,7 @@
       </div>
     {/if}
   </div>
+  {#if inlineTime}<div class="portrait-tools">{@render timeline(true)}</div>{/if}
   <div class="result-head">
     {@render resultSummary()}
   </div>
@@ -1399,7 +1440,11 @@
   >
     {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
-      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{/if}
+      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{:else if inlineTime}<div
+          class="portrait-tools"
+        >
+          {@render timeline(true)}
+        </div>{/if}
       <div
         class={[
           'results',
@@ -1771,24 +1816,9 @@
       open={openEntry}
       highlight={(v) => (hovered = v)}
     />
-    <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
-    {#if !choosingDistance && !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
-        show={picking}
-        {setPicker}
-        start={leftEdge}
-        lastDay={catalog.lastDay}
-        at={filters.at}
-        {time}
-        {toggleMode}
-        {duringBurn}
-        quick={compact && minimal}
-        {previewCount}
-        {ongoing}
-        {setOngoing}
-        change={setTime}
-        refresh={query}
-        onpreview={(at) => (previewTime = at)}
-      />{/if}
+    {#if !choosingDistance && !id && !itinerary && (expanded ? !pausedTime && !inlineTime : !mobile || layout === 'map' || (compact && (minimal || picking)))}
+      {@render timeline(false)}
+    {/if}
   </section>
   <button
     class="layout"

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
+
+test.beforeEach(async ({ page }) => useCompact(page))
 
 test.use({ viewport: { width: 807, height: 382 }, isMobile: true, hasTouch: true })
 

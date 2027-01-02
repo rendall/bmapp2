@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
+
+test.beforeEach(async ({ page }) => useCompact(page))
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })

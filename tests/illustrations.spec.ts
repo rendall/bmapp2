@@ -17,9 +17,7 @@ test('reviewed illustrations follow an event across offline views', async ({ pag
       ['Mobility Yoga Flow', 'yoga'],
       ['Dive Bar Karaoke @ Trash Panda Shipwreck', 'mic-vocal'],
     ]) {
-      await button('Search').tap()
       await page.getByRole('searchbox').fill(name)
-      await button('Done searching').tap()
       const row = page.locator('.result-info').filter({ hasText: name }).first()
       const svg = 'svg.lucide-' + icon
       await expect(row.locator(svg)).toBeVisible()

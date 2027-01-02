@@ -10,6 +10,7 @@
     removePast,
     change,
     pausedTime,
+    showQuery = true,
   }: {
     filters: Filters
     timePill: string
@@ -18,6 +19,7 @@
     removePast: () => void
     change: (partial: Partial<Filters>) => void
     pausedTime: boolean
+    showQuery?: boolean
   } = $props()
   function fades(el: HTMLElement) {
     const refresh = () => {
@@ -49,7 +51,7 @@
   </button>
 {/snippet}
 <div class="active-tags" {@attach fades} role="group" aria-label="Active filters">
-  {#if filters.text}{@render tag(
+  {#if filters.text && showQuery}{@render tag(
       filters.text,
       () => change({ text: '' }),
       'phrase',

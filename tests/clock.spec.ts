@@ -18,7 +18,6 @@ for (const locale of ['fi-FI', 'en-US']) {
         await page.goto(site.origin + '/#/explore/2026')
         await page.locator('.status.ready').waitFor()
         await page.context().setOffline(true)
-        await button('Explore by time').click()
         const slider = page.getByRole('slider')
         await slider.fill('346')
         await expect(slider).toHaveAttribute('aria-valuetext', new RegExp(before))

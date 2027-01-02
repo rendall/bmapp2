@@ -123,7 +123,6 @@ test('photos from a display-only host stay online and never enter the offline li
     await page.getByRole('button', { name: 'Filters', exact: true }).click()
     await page.getByRole('button', { name: 'Art', exact: true }).click()
     await page.getByRole('button', { name: 'Close filters' }).click()
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
     await page.getByRole('searchbox').fill('Temple of the Deep')
     await expect(page.locator('#row-' + temple)).toBeVisible()
     await expect(page.locator('.pin').first()).toBeVisible()

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { test, expect, chromium, type Page } from '@playwright/test'
 import { appVersion } from '../scripts/app-version.ts'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
 import { existsSync, readFileSync } from 'node:fs'
 
 const executablePath =
@@ -257,6 +258,7 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     timezoneId: 'America/Los_Angeles',
   })
   const page = await context.newPage()
+  await useCompact(page)
   try {
     await load(page, site.origin)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -855,11 +857,9 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await context.setOffline(true)
     expect((await page.reload())?.fromServiceWorker()).toBe(true)
     await expect(ready(page)).toBeVisible()
-    await button('Explore by time').click()
     const slider = page.getByRole('slider', { name: 'Timeline' })
     await slider.fill(String(5 * 96 + 52))
     await expect(slider).toHaveAttribute('aria-valuetext', 'Friday, Sep 4, 1:00 PM')
-    await button('Collapse time controls').click()
     await search(page).fill('pedal-powered drinks')
     await expect(
       page.getByRole('list', { name: 'Friday, Sep 4 1:00 PM' }).getByText(event),
@@ -1129,7 +1129,6 @@ for (const phone of [false, true]) {
         await context.setOffline(true)
         await page.reload()
         await expect(ready(page)).toBeVisible()
-        if (phone) await button('Search').tap()
         await search(page).fill('food')
         await expect(list(page).locator('.result-info').first()).toBeVisible()
         await list(page).evaluate((el) => (el.scrollTop = 280))
@@ -1146,7 +1145,6 @@ for (const phone of [false, true]) {
         expect(page.url()).toBe(path)
         await expect(page.getByRole('heading', { name: 'My itinerary' })).toBeVisible()
         await button('Explore').click()
-        if (phone) await button('Search').tap()
         await expect(search(page)).toHaveValue('food')
         await expect(button('Black Rock City 2026, manage years')).toBeVisible()
       } finally {
@@ -1196,7 +1194,6 @@ test('online feedback works before and after install, preserves a failed submiss
     expect(await page.evaluate(async () => Boolean(await caches.match('/feedback/index.html')))).toBe(
       false,
     )
-    await page.getByRole('button', { name: 'Search', exact: true }).tap()
     await search(page).fill('food')
     await page.getByRole('button', { name: 'BMApp settings' }).tap()
     await page.getByRole('button', { name: 'About BMApp' }).tap()
