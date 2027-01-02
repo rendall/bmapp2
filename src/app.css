@@ -2280,3 +2280,32 @@ dialog::backdrop {
   margin: 4px 0;
   color: var(--secondary);
 }
+.agenda-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0;
+}
+.agenda-tools button {
+  padding: 8px 11px;
+  font-weight: 650;
+}
+.agenda-tools button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--action);
+}
+.agenda-tools select {
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 8px;
+  border-radius: 10px;
+}
+.gap {
+  padding: 12px 0;
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 650;
+}

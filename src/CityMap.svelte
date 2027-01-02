@@ -491,6 +491,9 @@
         c.y < centerY + (small ? 45 : 55),
     ),
   )
+  export function centerPoint() {
+    return mapPoint({ x: width / 2, y: height / 2 })
+  }
   export function currentView() {
     return { x: view.x, y: view.y, zoom: view.zoom }
   }

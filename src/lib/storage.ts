@@ -7,6 +7,8 @@ export interface Favorite {
   entry: Entry
   slot?: Slot
   note?: string
+  personal?: boolean
+  visitId?: string
 }
 interface Library extends DBSchema {
   catalogs: { key: number; value: { bytes: Uint8Array<ArrayBuffer>; sha: string } }
