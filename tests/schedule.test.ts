@@ -225,3 +225,27 @@ test('slider previews match the committed list at each end boundary and across s
     }
   }
 })
+
+test('ongoing counts exactly the sessions or listings active at the slider instant', () => {
+  const camp: Entry = { ...event('camp'), kind: 'camp' }
+  const engine = new SearchEngine([
+    camp,
+    event('overlap', slot(-10), slot(0), slot(120)),
+    event('just-ended', slot(-60)),
+    event('later', slot(1)),
+    event('untimed'),
+  ])
+  for (const sort of ['time', 'name', 'discover'] as const) {
+    const filters = { ...initial, at, sort, ongoing: true }
+    const { starts, ends } = engine.ongoingIntervals(filters)
+    assert.deepEqual(engine.search(filters), sort === 'time' ? ['overlap', 'overlap'] : ['overlap'])
+    for (const minute of [-15, -10, 0, 1, 50, 60, 61, 120, 180]) {
+      const t = slot(minute).start
+      assert.equal(
+        engine.search({ ...filters, at: t }).length,
+        ends.filter((end, i) => starts[i] <= t && t < end).length,
+      )
+    }
+    if (sort !== 'time') assert.deepEqual(engine.search({ ...filters, kind: 'camp' }), ['camp'])
+  }
+})

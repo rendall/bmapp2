@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { test, expect, chromium, type Page } from '@playwright/test'
 import { appVersion } from '../scripts/app-version.ts'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
 import { existsSync, readFileSync } from 'node:fs'
 
 const executablePath =
@@ -48,17 +49,25 @@ test('install with host-modified HTML and relaunch offline at a direct link', as
     expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([])
     await search(page).fill('yoga')
     await expect(page.getByText('204 results')).toBeVisible()
-    const pins = () =>
-      page.locator('.pin').evaluateAll((nodes) => nodes.map((el) => el.getAttribute('title')))
-    const before = await pins()
+    const anchors = (selector: string) =>
+      page.locator(selector).evaluateAll((nodes) => nodes.map((el) => el.getAttribute('style')))
+    const all = await anchors('.pin')
+    const before = await anchors('.pin.inView')
+    const yogaPin = () => page.locator('.pin[title*="Yoga Chill Yes Please."]')
+    async function openYoga() {
+      await yogaPin().click()
+      if (await page.locator('.cluster').isVisible())
+        await page.locator('.cluster .link-row').filter({ hasText: yoga }).click()
+    }
     await list(page).evaluate((el) => (el.scrollTop = 920))
-    await expect.poll(pins).not.toEqual(before)
+    await expect.poll(() => anchors('.pin.inView')).not.toEqual(before)
+    expect(await anchors('.pin')).toEqual(all)
     await list(page).evaluate((el) => (el.scrollTop = 120))
-    await expect.poll(pins).toContain(yoga)
+    await expect(yogaPin()).toHaveClass(/inView/)
     await page.getByRole('button', { name: 'Zoom in' }).click()
     const zoomed = await mapView(page)
     const pos = await list(page).evaluate((el) => el.scrollTop)
-    await page.getByRole('button', { name: 'Map: ' + yoga, exact: true }).click()
+    await openYoga()
     await expect(page.getByRole('heading', { name: yoga })).toBeVisible()
     const direct = page.url()
     await page.getByRole('button', { name: 'Yes Please 8:00 & E' }).click()
@@ -111,7 +120,7 @@ test('install with host-modified HTML and relaunch offline at a direct link', as
     expect(await mapView(page)).not.toBe(home)
     await page.getByRole('button', { name: 'Zoom out' }).click()
     await expect.poll(() => mapView(page)).toBe(home)
-    await page.getByRole('button', { name: 'Map: ' + yoga, exact: true }).click()
+    await openYoga()
     await expect(page.getByRole('button', { name: /Unsave Thursday/ })).toBeVisible()
     const root = await page.goto(site.origin + '/?offline-check')
     expect(root?.fromServiceWorker()).toBe(true)
@@ -128,6 +137,7 @@ test('reject a corrupt app file and retry without losing the guide or saved item
   try {
     site.state.failure = 'corrupt-icon'
     await page.goto(site.origin + '/#/explore/2017')
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
@@ -248,6 +258,7 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     timezoneId: 'America/Los_Angeles',
   })
   const page = await context.newPage()
+  await useCompact(page)
   try {
     await load(page, site.origin)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -274,7 +285,7 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     await row(page, 'Awesomeball - Be The Ball!').tap()
     await expect(detail.getByText(/No verified/)).toBeVisible()
     await expect(page.locator('.pin')).toHaveCount(0)
-    await button('Back').tap()
+    await button('Close details').tap()
     await button('Search').tap()
     await search(page).fill('Julius Sings')
     await row(page, 'Julius Sings').tap()
@@ -287,10 +298,12 @@ test('phone filters, time slider, no invented locations, linked artwork and touc
     await button('Expand list').tap()
     await expect(button('Show map')).toBeVisible()
     await button('Show map').tap()
-    await expect(page.locator('.pin')).toHaveCount(3)
+    await expect(page.locator('.pin.inView').first()).toBeVisible()
+    expect(await page.locator('.pin').count()).toBeGreaterThan(3)
     await button('Expand map').tap()
     await expect(button('Show results')).toBeVisible()
-    await expect(page.locator('.pin')).toHaveCount(3)
+    await expect(page.locator('.pin.inView')).toHaveCount(0)
+    expect(await page.locator('.pin').count()).toBeGreaterThan(3)
     // The full-size canvas appears before ResizeObserver recenters the drawing.
     await expect
       .poll(() =>
@@ -570,6 +583,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
     await page.getByRole('button', { name: 'Close settings' }).click()
     await ready(page).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
@@ -727,7 +741,7 @@ test('experience choices follow the view, with independent event and camp eviden
     await row(page, 'Black Rock Cinemas').click()
     await expect(page.locator('.venue-event')).toHaveCount(6)
     await expect(page.getByText('Movies on the Playa: Trashterpiece Theater')).toHaveCount(0)
-    await press('Back')
+    await press('Close details')
     await press('Clear search')
     await press('Experience Filters')
     await expect(page.getByLabel('Exclude mature', { exact: true })).toBeChecked()
@@ -743,7 +757,7 @@ test('experience choices follow the view, with independent event and camp eviden
     await expect(page.getByText('Kid-friendly · Mature')).toBeVisible()
     await expect(page.getByText(/Based on 22 listed sessions/)).toBeVisible()
     await expect(page.getByText(/Mature events are hidden/)).toBeVisible()
-    await press('Back')
+    await press('Close details')
     await press('Clear search')
     await press('Events')
     await expect(page.getByText('74 sessions')).toBeVisible()
@@ -787,6 +801,7 @@ test('first launch uses the newest year and chronological results, with Discover
     await page.goto(site.origin)
     await expect(ready(page)).toBeVisible()
     await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     await expect(page.getByLabel('Sort results')).toHaveValue('time')
     const guide = JSON.parse(readFileSync('dist/data/2026.json', 'utf8'))
@@ -820,6 +835,7 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     if (/\/data\/photos\/|widen\.net/.test(r.url())) photoRequests.push(r.url())
   })
   try {
+    await page.addInitScript(() => localStorage.setItem('bmapp.showPhotos', 'false'))
     // A direct link installs only the requested guide. Launch normally with 2025 on disk.
     await page.goto(site.origin + '/#/explore/2025/a1XVI000009sqKb2AI')
     await expect(ready(page)).toBeVisible()
@@ -827,6 +843,9 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await expect(button('Unsave Disorient')).toBeVisible()
     await page.goto(site.origin + '/?returning')
     await expect(button('Black Rock City 2026, manage years')).toBeVisible()
+    // The header can already say 2026 while the previous offline year loads.
+    const intro = page.locator('article.greeting').filter({ hasText: 'Black Rock City · 2026' })
+    await intro.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     expect(site.state.count).toBe(2)
     await expect(page.locator('.streets rect')).toHaveCount(43)
@@ -839,11 +858,9 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await context.setOffline(true)
     expect((await page.reload())?.fromServiceWorker()).toBe(true)
     await expect(ready(page)).toBeVisible()
-    await button('Explore by time').click()
     const slider = page.getByRole('slider', { name: 'Timeline' })
     await slider.fill(String(5 * 96 + 52))
     await expect(slider).toHaveAttribute('aria-valuetext', 'Friday, Sep 4, 1:00 PM')
-    await button('Collapse time controls').click()
     await search(page).fill('pedal-powered drinks')
     await expect(
       page.getByRole('list', { name: 'Friday, Sep 4 1:00 PM' }).getByText(event),
@@ -1113,7 +1130,6 @@ for (const phone of [false, true]) {
         await context.setOffline(true)
         await page.reload()
         await expect(ready(page)).toBeVisible()
-        if (phone) await button('Search').tap()
         await search(page).fill('food')
         await expect(list(page).locator('.result-info').first()).toBeVisible()
         await list(page).evaluate((el) => (el.scrollTop = 280))
@@ -1130,7 +1146,6 @@ for (const phone of [false, true]) {
         expect(page.url()).toBe(path)
         await expect(page.getByRole('heading', { name: 'My itinerary' })).toBeVisible()
         await button('Explore').click()
-        if (phone) await button('Search').tap()
         await expect(search(page)).toHaveValue('food')
         await expect(button('Black Rock City 2026, manage years')).toBeVisible()
       } finally {
@@ -1180,7 +1195,6 @@ test('online feedback works before and after install, preserves a failed submiss
     expect(await page.evaluate(async () => Boolean(await caches.match('/feedback/index.html')))).toBe(
       false,
     )
-    await page.getByRole('button', { name: 'Search', exact: true }).tap()
     await search(page).fill('food')
     await page.getByRole('button', { name: 'BMApp settings' }).tap()
     await page.getByRole('button', { name: 'About BMApp' }).tap()

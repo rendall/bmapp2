@@ -9,6 +9,7 @@ import {
   IceCreamCone,
   Info,
   Martini,
+  MicVocal,
   Music,
   Palette,
   Pizza,
@@ -17,6 +18,9 @@ import {
   Tent,
   Utensils,
 } from '@lucide/svelte'
+import Teapot from '../Teapot.svelte'
+import Tumbler from '../Tumbler.svelte'
+import Yoga from '../Yoga.svelte'
 import type { Entry } from './catalog.ts'
 import { listingSymbol } from './eventPin.ts'
 
@@ -27,6 +31,10 @@ export const kinds = {
 }
 
 const icons = {
+  tea: Teapot,
+  tasting: Tumbler,
+  yoga: Yoga,
+  karaoke: MicVocal,
   calendar: CalendarDays,
   camp: Tent,
   art: Shapes,
@@ -46,4 +54,8 @@ const icons = {
   info: Info,
 }
 
-export const listingIcon = (entry: Entry) => icons[listingSymbol(entry)]
+export function listingIcon(entry: Entry) {
+  // A newer guide may introduce illustrations this app does not know yet.
+  const key = listingSymbol(entry)
+  return Object.hasOwn(icons, key) ? icons[key] : CalendarDays
+}

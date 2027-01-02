@@ -9,7 +9,10 @@ import { validVersion } from '../src/lib/editions.ts'
 import { years } from './cities.ts'
 // Only change a year's version when publishing new guide data.
 // Carry the major release note forward through that major's minor releases.
-const releases: Record<number, { version: string; majorNote?: string }> = {
+const releases: Record<
+  number,
+  { version: string; majorNote?: string; welcome?: string; farewell?: string }
+> = {
   2015: { version: '1.1' },
   2016: { version: '1.1' },
   2017: { version: '1.1' },
@@ -19,7 +22,11 @@ const releases: Record<number, { version: string; majorNote?: string }> = {
   2023: { version: '1.1' },
   2024: { version: '1.1' },
   2025: { version: '1.1' },
-  2026: { version: '1.2' },
+  2026: {
+    version: '1.3',
+    welcome:
+      'Start with a cup of coffee, or listen to the story of Resonance Tree on the art tour. Save a few ideas and leave room for surprises.',
+  },
 }
 const selected = process.env.BMAPP_LEGACY_ONLY === '1' ? [2017] : years
 if (selected.length > 1)
@@ -70,7 +77,15 @@ const manifest = selected.map((year) => {
   const release = releases[year] ?? { version: '1.0' }
   if (!validVersion(release.version) || (release.majorNote?.length ?? 0) > 240)
     throw new Error('Invalid release for ' + year)
-  return { year, bytes: bytes.length, sha, url, ...release, photoCount: Object.keys(photos).length }
+  return {
+    year,
+    bytes: bytes.length,
+    sha,
+    url,
+    ...release,
+    photoCount: Object.keys(photos).length,
+    photoOrigins: [...new Set(Object.values(photos).map((url) => new URL(url).origin))].sort(),
+  }
 })
 writeFileSync('src/catalogs.generated.json', JSON.stringify(manifest))
 // Service workers may be serving a previous build when a new year is published.

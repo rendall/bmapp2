@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { CardVisit, MapView } from './lib/cardHistory.ts'
-  import { Plus, Minus, LocateFixed, Layers, X, Check } from '@lucide/svelte'
-  import type { City, Entry, Point } from './lib/catalog.ts'
+  import { CircleQuestionMark, Plus, Minus, LocateFixed, X } from '@lucide/svelte'
+  import { pinTree, pinSplit, projectPins, pinStack } from './lib/mapPins.ts'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { sessionAt } from './lib/schedule.ts'
+  import type { TimeDisplay } from './lib/time.ts'
+  import type { City, Entry, Point, Slot } from './lib/catalog.ts'
   import { polar, street, plazaRadius } from './lib/geometry.ts'
   import { listingIcon } from './lib/kinds.ts'
   import Horizon from './Horizon.svelte'
@@ -14,14 +18,25 @@
 
   let {
     city,
+    greeting,
+    atMan,
     marked,
     choosingDistance,
+    choosingTrip,
     locationChanged,
     cancelDistance,
     units,
     distance,
     timeSlider = false,
-    pins,
+    pins: matches,
+    fills,
+    visible: listRows,
+    mapTime,
+    showPast,
+    ongoing,
+    listOnly,
+    listShown,
+    time,
     selected,
     hovered,
     open,
@@ -32,17 +47,28 @@
     entries,
   }: {
     city: City
+    greeting?: string
+    atMan: () => void
     marked?: Point
     choosingDistance: boolean
+    choosingTrip?: boolean
     locationChanged: (point?: Point) => void
     cancelDistance: () => void
     units: Units
     distance: Snippet<[entry: Entry]>
     timeSlider?: boolean
     pins: Entry[]
+    fills?: Map<Entry, number>
+    visible?: Map<Entry, Slot | undefined>
+    mapTime: number
+    showPast: boolean
+    ongoing: boolean
+    listOnly: boolean
+    listShown: boolean
+    time: TimeDisplay
     selected?: Entry
     hovered: string
-    open: (e: Entry) => void
+    open: (e: Entry, slot?: Slot, siblings?: Entry[]) => void
     highlight: (id: string) => void
     id?: string
     visit?: CardVisit
@@ -52,9 +78,10 @@
   let width = $state(0),
     height = $state(0)
   let small = $derived(width < 600 || height < 480)
-  let showLabels = $state(true),
-    showPins = $state(true),
-    showLayers = $state(false)
+  const limited = $derived(listOnly && !!listRows)
+  // Expanded maps keep the last visible window of the list.
+  const visible = $derived(listShown || limited ? listRows : undefined)
+  const pins = $derived(limited ? matches.filter((e) => listRows!.has(e)) : matches)
   let group = $state.raw<Entry[]>([])
   let outer = $derived(city.radii.at(-1)!)
   let top = $derived(height * (small ? 0.22 : 0.18) + 12)
@@ -95,11 +122,13 @@
     else main = { ...home }
   }
   $effect(() => {
+    if (!torille.unlocked) torille.celebrating = false
+  })
+  $effect(() => {
     resetGesture()
     if (id) {
       if (visit?.initial.map) detail = visit.initial.map
       else recenter()
-      showLayers = false
     } else if (visit?.initial.map) main = visit.initial.map
     group = []
   })
@@ -121,6 +150,8 @@
   }
   function zoom(factor: number, x = origin.x, y = origin.y, dx = 0, dy = 0) {
     interrupt()
+    const previous = split
+    const previousRadius = radius
     const z = Math.min(12, Math.max(minZoom, view.zoom * factor))
     // The second finger can still be closing after the first reaches the limit.
     // Ignore its half of the translation. A separate pan still works at minimum zoom.
@@ -135,6 +166,12 @@
       y: (view.y + (y - origin.y) * delta + dy / (base * z)) * retain,
       zoom: z,
     })
+    cancelAnimationFrame(pinAnimation)
+    if (prefersReducedMotion.current) motion = undefined
+    else if (pointers.size >= 2) {
+      pinchStart ??= previousRadius
+      motion = pinSplit(radius, Math.min(radius * 0.16, Math.abs(pinchStart - radius)))
+    } else easePins(previous)
   }
   // Store points in feet relative to the Golden Spike. Panning, changing the
   // split and rotating the phone all change the map-to-screen transform.
@@ -176,7 +213,6 @@
   }
   $effect(() => {
     if (choosingDistance) {
-      showLayers = false
       group = []
       message('')
       frame?.focus({ preventScroll: true })
@@ -188,7 +224,7 @@
       locationChanged(point)
       if (point) {
         checkDisorient(point, entries.values())
-        if (torille.visit(city.year, point)) message(celebration)
+        if (torille.visit(city.year, point)) torille.celebrating = true
       }
       if (!storeMapLocation(city.year, point)) {
         message('Couldn’t save this change on your device.')
@@ -198,16 +234,34 @@
   }
   function locate() {
     group = []
-    showLayers = false
+
     if (!marked) {
       message('Press and hold anywhere on the map to set your location.')
       return
     }
-    const from = { ...view }
-    const target = {
+    interrupt()
+    panTo({
       x: marked.x + (origin.x - width / 2) / scale,
       y: marked.y + (origin.y - height / 2) / scale,
-    }
+    })
+  }
+  let pendingPan: ReturnType<typeof setTimeout>
+  $effect(() => {
+    const point = selected?.point
+    if (!point || !visit?.initial.direction) return
+    pendingPan = setTimeout(() => {
+      if (!width || !height || pointers.size) return
+      const spot = screenPoint(point)
+      const shift = (v: number, size: number) =>
+        v < 0 ? v - size / 3 : v > size ? v - (2 * size) / 3 : 0
+      const dx = shift(spot.x, width),
+        dy = shift(spot.y, height)
+      if (dx || dy) panTo({ x: view.x + dx / scale, y: view.y + dy / scale })
+    }, 130)
+    return () => clearTimeout(pendingPan)
+  })
+  function panTo(target: Point) {
+    const from = { ...view }
     const start = performance.now()
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     function step(t: number) {
@@ -224,17 +278,22 @@
     step(start)
   }
   function interrupt() {
+    clearTimeout(pendingPan)
     cancelAnimationFrame(animation)
     stopPress()
   }
   onDestroy(() => {
     interrupt()
+    cancelAnimationFrame(pinAnimation)
     clearTimeout(hintTimer)
   })
 
   const pointers = new Map<number, Point>()
   function resetGesture() {
     pointers.clear()
+    pinchStart = undefined
+    cancelAnimationFrame(pinAnimation)
+    motion = undefined
     interrupt()
   }
   function down(e: PointerEvent) {
@@ -245,7 +304,7 @@
     target.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     group = []
-    showLayers = false
+
     message('')
     suppressClick = pointers.size > 1
     if (suppressClick || !e.isPrimary || button?.classList.contains('my-location')) return
@@ -265,6 +324,8 @@
     // Tolerate a little finger jitter. A drag or a second finger belongs to the map.
     if (!suppressClick && Math.hypot(old.x - e.clientX, old.y - e.clientY) < 9) return
     stopPress()
+    // A pin can leave the viewport or split during this gesture.
+    frame?.setPointerCapture(e.pointerId)
     suppressClick = true
     const other = [...pointers.values()].find((p) => p !== old)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -291,6 +352,10 @@
   }
   function up(e: PointerEvent) {
     if (pointers.delete(e.pointerId)) stopPress()
+    if (pinchStart !== undefined && pointers.size < 2) {
+      pinchStart = undefined
+      easePins(split)
+    }
   }
   function keyboard(e: KeyboardEvent) {
     if (e.target !== frame) return
@@ -350,33 +415,97 @@
   function quarterEnd(hour: number) {
     return city.year === 2026 && (hour === 2.25 || hour === 9.75) ? city.radii[9] : outer
   }
-  let clusters = $derived.by(() => {
-    const groups: { x: number; y: number; items: Entry[] }[] = []
-    for (const entry of pins) {
-      if (!entry.point) continue
-      const x = cx + entry.point.x * scale,
-        y = cy + entry.point.y * scale
-      const near = groups.find((g) => Math.hypot(x - g.x, y - g.y) < (small ? 28 : 36))
-      if (near) near.items.push(entry)
-      else groups.push({ x, y, items: [entry] })
+  const dense = $derived(pins.length > 300)
+  const separation = $derived(small ? (dense ? 42 : 36) : dense ? 50 : 43)
+  const radius = $derived(separation / scale)
+  const offset = $derived(2 + (2 * Math.log(Math.max(1, view.zoom))) / Math.log(12))
+  // Keep the landmark separate at every zoom so crossing its label threshold
+  // cannot rebuild the tree under a gesture.
+  const landmark = $derived(dense && !id && temple)
+  const tree = $derived(pinTree(landmark ? pins.filter((e) => e !== landmark) : pins))
+  let pinchStart: number | undefined
+  let pinAnimation = 0
+  let motion = $state.raw<((distance: number) => number) | undefined>()
+  const split = $derived(motion ?? pinSplit(radius))
+  // Blend the current and final split of each pair. A settled pair that
+  // stays together throughout a zoom step should never briefly open.
+  function easePins(from: (distance: number) => number) {
+    const to = pinSplit(radius)
+    const start = performance.now()
+    function step(t: number) {
+      const progress = Math.min(1, Math.max(0, (t - start) / 165))
+      if (progress === 1 || prefersReducedMotion.current) {
+        motion = undefined
+        return
+      }
+      const k = progress * progress * (3 - 2 * progress)
+      motion = k === 0 ? from : (d) => from(d) * (1 - k) + to(d) * k
+      pinAnimation = requestAnimationFrame(step)
     }
-    return groups
-  })
-  let nearMan = $derived(
-    showPins &&
-      clusters.some((c) => Math.abs(c.x - cx) < (small ? 36 : 50) && c.y > cy + 8 && c.y < cy + 80),
+    step(start)
+  }
+  const groups = $derived(
+    projectPins(
+      tree,
+      split,
+      (items) => pinStack(items, Math.max(time.now, mapTime), fills, visible, ongoing).lead,
+    ),
   )
+  const clusters = $derived.by(() => {
+    const shown = []
+    for (const g of groups) {
+      const { x, y } = screenPoint(g)
+      if (x < -24 || x > width + 24 || y < 0 || y > height + 48) continue
+      shown.push({ x, y, items: g.items, opacity: g.opacity })
+    }
+    return shown
+  })
+  function strength(e: Entry) {
+    return fills?.get(e) ?? 0.01
+  }
+  function status(value?: number) {
+    if (value === undefined) return
+    if (value === 0) return 'Ended'
+    if (value === 1) return mapTime === time.now ? 'Underway' : 'Underway at selected time'
+    return value >= 0.56 ? 'Starting soon' : 'Upcoming'
+  }
+  function timing(e: Entry) {
+    const slot = sessionAt(e, Math.max(time.now, mapTime)) ?? e.times?.at(-1)
+    if (!slot) return
+    const value = fills?.get(e)
+    if (time.playa) return value === 1 || value === 0 ? time.end(slot) : time.full(slot.start)
+    if (value === 0) return 'Ended ' + time.compact(slot.end)
+    if (value === 1) return 'Ends ' + time.compact(slot.end)
+    return 'Starts ' + time.compact(slot.start)
+  }
+  function nearby(items: Entry[], lead: Entry) {
+    group = [...items].sort(
+      (a, b) =>
+        Number(b === lead) - Number(a === lead) ||
+        Number(visible?.has(b) ?? false) - Number(visible?.has(a) ?? false) ||
+        strength(b) - strength(a),
+    )
+  }
   let centerY = $derived(cy + city.center * scale)
   let nearCenter = $derived(
-    (showPins || id) &&
-      clusters.some(
-        (c) =>
-          Math.abs(c.x - cx) < (small ? 53 : 64) &&
-          c.y > centerY - 10 &&
-          c.y < centerY + (small ? 45 : 55),
-      ),
+    clusters.some(
+      (c) =>
+        Math.abs(c.x - cx) < (small ? 53 : 64) &&
+        c.y > centerY - 10 &&
+        c.y < centerY + (small ? 45 : 55),
+    ),
   )
-  let overlaps = $derived(group.length > 0 && group.every((e) => pins.includes(e)))
+  export function showCity() {
+    update({ ...home })
+  }
+  export function centerPoint() {
+    return mapPoint({ x: width / 2, y: height / 2 })
+  }
+  export function currentView() {
+    return { x: view.x, y: view.y, zoom: view.zoom }
+  }
+  const membership = $derived(new Set(pins))
+  let overlaps = $derived(group.length > 0 && group.every((e) => membership.has(e)))
 </script>
 
 <svelte:window onblur={resetGesture} onresize={resetGesture} />
@@ -401,6 +530,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (keyboard-operable interactive map) -->
   <div
     class="frame"
+    style:--offset={offset + 'px'}
     role="application"
     aria-label="City map. Arrow keys pan, plus and minus zoom, Home resets. Press Enter to set your location at the center."
     tabindex="0"
@@ -416,7 +546,9 @@
     onpointermove={move}
     onpointerup={up}
     onpointercancel={up}
-    onlostpointercapture={up}
+    onlostpointercapture={(e) => {
+      if (!frame?.hasPointerCapture(e.pointerId)) up(e)
+    }}
     onkeydown={keyboard}
     onwheel={wheel}
     ondblclick={(e) => {
@@ -490,133 +622,166 @@
           <circle cx="0" cy={city.center} r={city.year === 2026 ? 110 : 104} fill="#a16b46" />
           <circle r={city.year === 2026 ? 200 : 280} />
         </g>
-        {#if showLabels}
-          <g class="labels" font-size={(small ? 11 : 14) / scale}>
-            {#each hours as h}
-              {const pos = $derived(polar(h, outer + (small ? 16 : 24) / scale))}
-              {#if !small || h % 1 === 0 || view.zoom > 1.3}
-                <text x={pos.x} y={pos.y} class={{ half: h % 1 !== 0 }}>
-                  {Math.floor(h)}:{h % 1 === 0 ? '00' : '30'}
-                </text>
-              {/if}
-            {/each}
-            {#each [2, 10] as h}
-              <g
-                transform={'rotate(' + (h === 2 ? -30 : 30) + ')'}
-                font-size={(small ? 10 : 12) / scale}
+
+        <g class="labels" font-size={(small ? 11 : 14) / scale}>
+          {#each hours as h}
+            {const pos = $derived(polar(h, outer + (small ? 16 : 24) / scale))}
+            {#if !small || h % 1 === 0 || view.zoom > 1.3}
+              <text
+                x={pos.x}
+                y={pos.y - (fills && (h === 10 || h === 2) && view.zoom <= 1.3 ? 17 / scale : 0)}
+                class={{ half: h % 1 !== 0 }}
               >
-                {#each city.radii as r, i}
-                  {#if i > 0 && (240 * scale > 12 || (scale > 0.02 && i % 2 === 1))}
-                    {const clearance = $derived(
-                      city.plazas.some(([hour, distance]) => hour === h && distance === r)
-                        ? plazaRadius(city, r)
-                        : 0,
-                    )}
-                    <text x={h === 2 ? r : -r} y={-11 / scale - clearance} class="letter">
-                      {street(i)}
-                    </text>
-                  {/if}
-                {/each}
-              </g>
+                {Math.floor(h)}:{h % 1 === 0 ? '00' : '30'}
+              </text>
+            {/if}
+          {/each}
+          {#each [2, 10] as h}
+            <g transform={'rotate(' + (h === 2 ? -30 : 30) + ')'} font-size={(small ? 10 : 12) / scale}>
+              {#each city.radii as r, i}
+                {#if i > 0 && (240 * scale > 12 || (scale > 0.02 && i % 2 === 1))}
+                  {const clearance = $derived(
+                    city.plazas.some(([hour, distance]) => hour === h && distance === r)
+                      ? plazaRadius(city, r)
+                      : 0,
+                  )}
+                  <text x={h === 2 ? r : -r} y={-11 / scale - clearance} class="letter">
+                    {street(i)}
+                  </text>
+                {/if}
+              {/each}
+            </g>
+          {/each}
+          {#if scale > 0.037}
+            {#each [3.9, 8.1] as h}
+              {const p = $derived(polar(h, 2500 - 11 / scale))}
+              <text
+                x={p.x}
+                y={p.y}
+                class="esplanade"
+                font-size={Math.min(11, 175 * scale) / scale}
+                transform={'rotate(' + (h * 30 - 180) + ' ' + p.x + ' ' + p.y + ')'}
+              >
+                ESPLANADE
+              </text>
             {/each}
-            {#if scale > 0.037}
-              {#each [3.9, 8.1] as h}
-                {const p = $derived(polar(h, 2500 - 11 / scale))}
+          {/if}
+          {#if view.zoom > 1.75 && scale > 0.044}
+            {#each [3.3, 4.8, 7.2, 8.7] as h}
+              {#each city.radii.slice(1) as r, i}
+                {const p = $derived(polar(h, r))}
                 <text
                   x={p.x}
                   y={p.y}
-                  class="esplanade"
-                  font-size={Math.min(11, 175 * scale) / scale}
+                  font-size={12 / scale}
+                  class="letter"
                   transform={'rotate(' + (h * 30 - 180) + ' ' + p.x + ' ' + p.y + ')'}
                 >
-                  ESPLANADE
+                  {(i + 1) % 2 || scale > 0.09 ? city.names[i + 1] : street(i + 1)}
                 </text>
               {/each}
-            {/if}
-            {#if view.zoom > 1.75 && scale > 0.044}
-              {#each [3.3, 4.8, 7.2, 8.7] as h}
-                {#each city.radii.slice(1) as r, i}
-                  {const p = $derived(polar(h, r))}
-                  <text
-                    x={p.x}
-                    y={p.y}
-                    font-size={12 / scale}
-                    class="letter"
-                    transform={'rotate(' + (h * 30 - 180) + ' ' + p.x + ' ' + p.y + ')'}
-                  >
-                    {(i + 1) % 2 || scale > 0.09 ? city.names[i + 1] : street(i + 1)}
-                  </text>
-                {/each}
-              {/each}
-              {#each quarters as h}
-                {const p = $derived(polar(h, outer + 20 / scale))}
-                <text x={p.x} y={p.y} class="half">{Math.floor(h)}:{h % 1 === 0.25 ? '15' : '45'}</text>
-              {/each}
-            {/if}
-          </g>
-        {/if}
+            {/each}
+            {#each quarters as h}
+              {const p = $derived(polar(h, outer + 20 / scale))}
+              <text x={p.x} y={p.y} class="half">{Math.floor(h)}:{h % 1 === 0.25 ? '15' : '45'}</text>
+            {/each}
+          {/if}
+        </g>
       </g>
     </svg>
-    {#if showLabels}
-      <div class="landmark man" style:left={cx + 'px'} style:top={cy + 'px'}>
-        <img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />{#if !nearMan && scale > 0.018}<span
-            aria-hidden="true"
-          >
-            The Man
-          </span>{/if}
-      </div>
-      {#if temple?.point && scale > 0.018 && !((showPins || id) && pins.includes(temple))}
-        <button
-          class="landmark temple"
-          inert={choosingDistance}
-          style:left={cx + temple.point.x * scale + 'px'}
-          style:top={cy + temple.point.y * scale + 'px'}
-          onclick={() => open(temple!)}
-        >
-          <svg width={small ? 21 : 28} viewBox="0 0 30 23" fill="currentColor">
-            <path
-              d="M1 22v-2h28v2zm3-3v-6h3v6zm6 0v-6h3v6zm7 0v-6h3v6zm6 0v-6h3v6zM1 12l8-5h12l8 5zM6 6l9-5 9 5Z"
-            />
-          </svg>The Temple
-        </button>
-      {/if}
-      {#if scale > 0.016 && !nearCenter}
-        <span class="landmark center" style:left={cx + 'px'} style:top={centerY + 'px'}>
-          Center Camp
+
+    <button
+      class={['landmark man', { greeting: !!greeting }]}
+      style:left={cx + 'px'}
+      style:top={cy + 'px'}
+      inert={choosingDistance}
+      aria-label={greeting ?? 'The Man · Welcome Home'}
+      onclick={atMan}
+    >
+      {#if greeting}<span><img src="/mark.svg" alt="" width="32" />{greeting}</span>
+      {:else}<img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />{/if}
+    </button>
+    {#if !greeting && temple?.point && (landmark || !membership.has(temple))}
+      <button
+        class="landmark temple"
+        aria-label="The Temple"
+        inert={choosingDistance}
+        style:left={cx + temple.point.x * scale + 'px'}
+        style:top={cy + temple.point.y * scale + 'px'}
+        onclick={() => open(temple!)}
+      >
+        <svg width={small ? 21 : 28} viewBox="0 0 30 23" fill="currentColor">
+          <path
+            d="M1 22v-2h28v2zm3-3v-6h3v6zm6 0v-6h3v6zm7 0v-6h3v6zm6 0v-6h3v6zM1 12l8-5h12l8 5zM6 6l9-5 9 5Z"
+          />
+        </svg>
+      </button>
+    {/if}
+    {#if scale > 0.016 && !nearCenter}
+      <span class="landmark center" style:left={cx + 'px'} style:top={centerY + 'px'}>
+        Center Camp
+      </span>
+    {/if}
+
+    {#each clusters as cluster (cluster.items[0].id)}
+      {const first = $derived(cluster.items[0])}
+      {const multi = $derived(cluster.items.length > 1)}
+      {const stack = $derived(
+        pinStack(cluster.items, Math.max(time.now, mapTime), fills, visible, ongoing),
+      )}
+      {const lead = $derived(stack.lead)}
+      {const value = $derived(fills?.get(lead))}
+      {const inList = $derived(visible ? cluster.items.filter((e) => visible.has(e)) : [])}
+      {const inView = $derived(inList.length > 0)}
+      {const flag = $derived(!multi && torille.flagged(first))}
+      {const Icon = $derived(listingIcon(lead))}
+      {#if value !== undefined}<span class="sr-only" id={'status-' + first.id}>
+          {status(value)}{#if stack.count > 1 && !multi}, {stack.count} sessions {value === 0
+              ? 'ended'
+              : 'remaining'}{/if}
+        </span>{/if}
+      <button
+        class={[
+          'pin',
+          lead.kind,
+          {
+            explore: !!fills,
+            inView,
+            timed: value !== undefined,
+            ended: value === 0,
+            underway: value === 1,
+            strong: value !== undefined && value >= 0.68,
+            stacked: stack.count >= 2,
+            hot: cluster.items.some((e) => e.id === hovered),
+          },
+        ]}
+        aria-describedby={value === undefined ? undefined : 'status-' + first.id}
+        aria-label={multi
+          ? cluster.items.length + ' nearby results'
+          : 'Map: ' + first.name + (flag ? ', Finland' : '')}
+        style:opacity={cluster.opacity < 1 ? cluster.opacity : undefined}
+        style:left={cluster.x + 'px'}
+        style:top={cluster.y + 'px'}
+        title={cluster.items.length > 12
+          ? [cluster.items.length + ' nearby results', ...inList.map((e) => e.name)].join(' · ')
+          : cluster.items.map((e) => e.name).join(' · ')}
+        onpointerenter={(e) => {
+          if (e.pointerType === 'mouse') highlight(inList[0]?.id ?? lead.id)
+        }}
+        onpointerleave={() => highlight('')}
+        onclick={() => {
+          if (multi) nearby(cluster.items, lead)
+          else if (!id) open(first)
+          else zoom(1.35, cluster.x, cluster.y)
+        }}
+      >
+        {#if stack.count >= 3}<i class="back far" aria-hidden="true"></i>{/if}
+        {#if stack.count >= 2}<i class="back" aria-hidden="true"></i>{/if}
+        <span style:--fill={value !== undefined ? value * 100 + '%' : undefined}>
+          {#if flag}<b>🇫🇮</b>{:else}<Icon size={small ? 15 : 19} strokeWidth={2.25} />{/if}
         </span>
-      {/if}
-    {/if}
-    {#if showPins || id}
-      {#each clusters as cluster (cluster.items[0].id)}
-        {const first = $derived(cluster.items[0])}
-        {const multi = $derived(cluster.items.length > 1)}
-        {const flag = $derived(!multi && torille.flagged(first))}
-        {const Icon = $derived(listingIcon(first))}
-        <button
-          class={['pin', first.kind, { hot: cluster.items.some((e) => e.id === hovered) }]}
-          aria-label={multi
-            ? cluster.items.length + ' nearby results'
-            : 'Map: ' + first.name + (flag ? ', Finland' : '')}
-          style:left={cluster.x + 'px'}
-          style:top={cluster.y + 'px'}
-          title={cluster.items.map((e) => e.name).join(' · ')}
-          onpointerenter={() => highlight(first.id)}
-          onpointerleave={() => highlight('')}
-          onclick={() => {
-            if (multi) group = cluster.items
-            else if (!id) open(first)
-            else zoom(1.35, cluster.x, cluster.y)
-          }}
-        >
-          <span>
-            {#if multi}<b>{cluster.items.length}</b>{:else if flag}<b>🇫🇮</b>{:else}<Icon
-                size={small ? 15 : 19}
-                strokeWidth={2.25}
-              />{/if}
-          </span>
-        </button>
-      {/each}
-    {/if}
+      </button>
+    {/each}
     {#if marked}
       {const spot = $derived(screenPoint(marked))}
       <button
@@ -656,12 +821,38 @@
   {/if}
   {#if choosingDistance && !pending}
     <div class="distance-prompt">
-      <span role="status">Press and hold where you are to sort by distance.</span>
+      <span role="status">
+        Press and hold where you are to {choosingTrip ? 'estimate travel time' : 'sort by distance'}.
+      </span>
       <button onclick={cancelDistance}>Cancel</button>
     </div>
-  {:else if hint}<div class="location-hint" role="status" lang={hint === celebration ? 'fi' : undefined}>
-      {hint}
-    </div>{/if}
+  {:else if torille.celebrating}
+    <div class="location-hint celebration">
+      <span role="status" lang="fi">{celebration}</span>
+      <button
+        class="icon"
+        aria-label="Dismiss celebration"
+        onclick={() => (torille.celebrating = false)}
+      >
+        <X size={18} />
+      </button>
+    </div>
+  {:else if hint}
+    <div class="location-hint" role="status">{hint}</div>
+  {:else if selected && !selected.point && !pending}
+    <div class="location-hint unknown" role="status">
+      <CircleQuestionMark size={18} aria-hidden="true" />Location unknown
+    </div>
+  {/if}
+  {#if !choosingDistance && fills?.size && height >= 290 && width >= (showPast ? 375 : 340) && !dense}
+    <div class="pin-key">
+      {#if showPast}<span><i class="ended"></i>Ended</span>{/if}
+      {#if !ongoing}<span><i></i>Later</span><span><i class="soon"></i>Soon</span>{/if}<span>
+        <i class="live"></i>Underway
+      </span>
+      {#if visible}<span><i class="lit"></i>In view</span>{/if}
+    </div>
+  {/if}
   <div class="compass" aria-hidden="true">
     <span>N</span>
     <svg viewBox="0 0 44 44" width="100%">
@@ -675,25 +866,6 @@
     </svg>
   </div>
   <div class="maptools">
-    <button
-      class="map-button"
-      aria-label="Map layers"
-      title="Map layers"
-      aria-expanded={showLayers}
-      onclick={() => (showLayers = !showLayers)}
-    >
-      <Layers size={20} />
-    </button>
-    {#if showLayers}
-      <div class="layers">
-        <button onclick={() => (showLabels = !showLabels)} aria-pressed={showLabels}>
-          Labels {#if showLabels}<Check size={16} />{/if}
-        </button>
-        <button onclick={() => (showPins = !showPins)} aria-pressed={showPins}>
-          Result pins {#if showPins}<Check size={16} />{/if}
-        </button>
-      </div>
-    {/if}
     <div class="zooms">
       <button
         class="map-button"
@@ -731,11 +903,16 @@
       {#each group as entry}<button
           class="link-row"
           onclick={() => {
+            open(entry, undefined, group)
             group = []
-            open(entry)
           }}
         >
-          {torille.name(entry)}{@render distance(entry)}
+          <span>
+            {torille.name(entry)}
+            {#if fills?.has(entry)}<small class={{ past: fills.get(entry) === 0 }}>
+                {timing(entry)}
+              </small>{/if}
+          </span>{@render distance(entry)}
         </button>{/each}
     </div>
   {/if}
@@ -871,5 +1048,21 @@
     font-weight: 600;
     box-shadow: var(--shadow);
     z-index: 4;
+  }
+  .location-hint.unknown {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+  }
+  .location-hint.celebration {
+    display: flex;
+    align-items: center;
+    padding: 6px 6px 6px 14px;
+    pointer-events: auto;
+    z-index: 6;
+  }
+  .celebration button {
+    color: inherit;
   }
 </style>

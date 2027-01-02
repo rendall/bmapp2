@@ -273,3 +273,207 @@
 .night .map .pin.hot span {
   border-color: var(--text);
 }
+
+/* Only the fill communicates time. Scroll and focus emphasize the rim. */
+.pin.explore {
+  --rim: #fff;
+  --glow: var(--paint);
+  --past-edge: #645e58;
+  --past-fill: #d3d0ca;
+  --past-ink: #413b36;
+  height: 36px;
+  width: 32px;
+}
+.night .pin.explore {
+  --rim: var(--text);
+  --glow: var(--ink);
+  --past-edge: #afb0bd;
+  --past-fill: #41424c;
+  --past-ink: #e4e3e7;
+}
+.pin.explore span {
+  width: 29px;
+  height: 29px;
+  font-size: 14px;
+  border-width: 2px;
+  box-shadow: none;
+  transition:
+    background-color 0.22s,
+    box-shadow 0.22s;
+}
+/* The tip of the front pin stays anchored at the map coordinate. */
+.pin.stacked {
+  --stack-edge: var(--ink);
+  --stack-base: var(--paper);
+  --stack-gap: 0 0 0 1.4px var(--stack-base);
+  isolation: isolate;
+}
+.pin.stacked .back {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 37px;
+  height: 37px;
+  border: 2px solid var(--stack-edge);
+  border-radius: 50% 50% 4px 50%;
+  transform: translate(-50%, 0) translate(var(--offset), calc(-1 * var(--offset))) rotate(45deg);
+  background: color-mix(in srgb, var(--stack-edge) 54%, var(--stack-base));
+  box-shadow: var(--stack-gap);
+}
+.pin.explore .back {
+  width: 29px;
+  height: 29px;
+}
+.pin.stacked .far {
+  transform: translate(-50%, 0) translate(calc(2 * var(--offset)), calc(-2 * var(--offset)))
+    rotate(45deg);
+  background: color-mix(in srgb, var(--stack-edge) 26%, var(--stack-base));
+}
+.pin.stacked span {
+  box-shadow: var(--stack-gap);
+}
+.pin.stacked.ended {
+  --stack-edge: var(--past-edge);
+}
+.pin.stacked.inView:not(.ended) {
+  --stack-edge: var(--rim);
+}
+.pin.explore.timed {
+  --tone: var(--ink);
+  --rim: #812506;
+  --glow: var(--tone);
+}
+.night .pin.explore.timed {
+  --rim: #ffdfcd;
+}
+.pin.explore.timed span {
+  color: var(--rim);
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) var(--fill), var(--stack-base, transparent));
+}
+.pin.explore.timed.strong span {
+  color: white;
+}
+.night .pin.explore.timed.strong span {
+  color: #30101a;
+}
+.pin.explore.timed.underway span {
+  box-shadow:
+    var(--stack-gap, 0 0 transparent),
+    0 0 8px color-mix(in srgb, var(--tone) 65%, transparent);
+}
+.pin.explore.timed.ended {
+  --rim: var(--past-ink);
+  --glow: var(--past-edge);
+}
+.pin.explore.timed.ended span {
+  background: var(--past-fill);
+  border: 1.75px dashed var(--past-edge);
+  color: var(--past-ink);
+}
+.pin.explore:is(.inView, .hot, :focus-visible) {
+  z-index: 1;
+  transform: translate(-50%, -100%) scale(1.34);
+}
+.pin.explore:is(.inView, .hot, :focus-visible) span {
+  border-color: var(--rim);
+  box-shadow:
+    0 0 0 1px var(--glow),
+    0 0 10px 2px color-mix(in srgb, var(--glow) 70%, transparent);
+}
+.pin.explore:is(.hot, :focus-visible) {
+  transform: translate(-50%, -100%) scale(1.5);
+  z-index: 2;
+}
+.cluster small {
+  display: block;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 550;
+  margin-top: 3px;
+}
+@media (max-width: 599px), (max-height: 479px) {
+  .pin.stacked .back {
+    width: 29px;
+    height: 29px;
+  }
+  .pin.explore {
+    width: 26px;
+    height: 29px;
+  }
+  .pin.explore span,
+  .pin.explore .back {
+    width: 24px;
+    height: 24px;
+    border-width: 1.6px;
+    font-size: 12px;
+  }
+  .pin.explore span svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+.pin-key {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+.pin-key span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pin-key i {
+  width: 11px;
+  height: 11px;
+  margin-top: -2px;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--red);
+  border-radius: 50% 50% 2px 50%;
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.pin-key .ended {
+  border: 1.5px dashed var(--secondary);
+  background: var(--grip);
+}
+.pin-key .soon {
+  background: color-mix(in srgb, var(--red) 62%, transparent);
+}
+.pin-key .live {
+  background: var(--red);
+  box-shadow: 0 0 5px var(--red);
+}
+.pin-key .lit {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--text);
+  box-shadow: 0 0 6px var(--red);
+}
+@media (max-width: 480px) {
+  .pin-key {
+    font-size: 11px;
+    gap: 7px;
+    padding: 7px 7px;
+  }
+}
+
+.pin.explore.timed:not(.strong, .ended) :is(svg, b) {
+  filter: drop-shadow(0 0 2px var(--paper)) drop-shadow(0 0 1px var(--paper));
+}
+.pin.explore:not(.ended, .strong) b {
+  text-shadow: 0 0 2px var(--paper);
+}

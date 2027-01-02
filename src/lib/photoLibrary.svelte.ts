@@ -32,7 +32,7 @@ if (channel)
     else if (item) void item.refresh()
   }
 
-async function photoIndex(year: number, signal: AbortSignal) {
+export async function photoIndex(year: number, signal: AbortSignal) {
   const response = await fetch('/data/photos/' + year + '.json', {
     cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
@@ -112,6 +112,13 @@ class Album {
   message = $state('')
   requested = $state(false)
   total = $state(0)
+  complete = $derived(this.saved.size > 0 && this.saved.size === this.total && !this.message)
+  size = $derived(
+    this.bytes < 1e6 ? Math.ceil(this.bytes / 1000) + ' KB' : (this.bytes / 1e6).toFixed(1) + ' MB',
+  )
+  progress = $derived(
+    this.saved.size.toLocaleString() + (this.total ? '/' + this.total.toLocaleString() : '') + ' saved',
+  )
   private version = 0
   private initialCount: number
   constructor(readonly year: number) {

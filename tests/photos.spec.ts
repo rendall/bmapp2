@@ -18,7 +18,7 @@ async function setPhotos(page: Page, enabled: boolean) {
   await page.getByRole('button', { name: 'Close settings' }).click()
 }
 
-test('photos require an explicit choice on new and returning visits, including after offline changes', async ({
+test('older installs with no preference stay off, including after offline changes', async ({
   page,
   context,
 }) => {
@@ -41,7 +41,11 @@ test('photos require an explicit choice on new and returning visits, including a
   const camp = site.origin + '/#/explore/2025/' + halloween
   const heading = (name: string) => page.getByRole('heading', { name })
   try {
-    await page.goto(art)
+    await page.goto(site.origin + '/#/explore/2025')
+    await page.locator('.status.ready').waitFor()
+    // Simulate the missing key left behind by a previous version's opt-out.
+    await page.evaluate(() => localStorage.removeItem('bmapp.showPhotos'))
+    await page.goto(art.replace('/#', '/?upgrade#'))
     await page.locator('.status.ready').waitFor()
     await expect(heading('Temple of the Deep')).toBeVisible()
     await page.goto(camp)
@@ -119,11 +123,9 @@ test('photos from a display-only host stay online and never enter the offline li
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await expect(ready).toBeVisible()
-    await setPhotos(page, true)
     await page.getByRole('button', { name: 'Filters', exact: true }).click()
     await page.getByRole('button', { name: 'Art', exact: true }).click()
     await page.getByRole('button', { name: 'Close filters' }).click()
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
     await page.getByRole('searchbox').fill('Temple of the Deep')
     await expect(page.locator('#row-' + temple)).toBeVisible()
     await expect(page.locator('.pin').first()).toBeVisible()
@@ -214,9 +216,6 @@ test('one venue photo follows an event between the venue button and expanded det
     await page.setViewportSize({ width: 412, height: 915 })
     await open('XnKVHSDq2bWtK3zibXph')
     await expect(venue).toContainText('Temple of the Deep')
-    await expect(photo).toHaveCount(0)
-    expect(requests).toEqual([])
-    await setPhotos(page, true)
     await expect(photo).toBeVisible()
     await expect(photo).toHaveAttribute('alt', 'Temple of the Deep')
     await expect(caption).toBeHidden()
@@ -290,7 +289,6 @@ test('a failed index does not block details and images can be saved without a se
     )
     const failed = page.waitForResponse('**/data/photos/2025.json')
     await page.goto(site.origin + '/#/explore/2025/' + temple)
-    await setPhotos(page, true)
     expect((await failed).status()).toBe(503)
     await expect(page.getByRole('heading', { name: 'Temple of the Deep' })).toBeVisible()
     await expect(picture).toHaveCount(0)
@@ -330,7 +328,6 @@ test('opting out in another tab stops a pending lookup and discards a late image
     await settings.locator('.status.ready').waitFor()
     await page.goto(site.origin + '/#/explore/2025/' + temple)
     await expect(page.getByRole('heading', { name: 'Temple of the Deep' })).toBeVisible()
-    await setPhotos(settings, true)
     await expect.poll(() => pending.length).toBe(1)
     const aborted = page.waitForEvent('requestfailed', (req) => req.url().includes('/data/photos/'))
     await setPhotos(settings, false)
@@ -416,6 +413,9 @@ test('photographs show measured bytes, survive offline relaunch, retry missing f
   const button = (name: string) => group.getByRole('button', { name, exact: true })
   try {
     await page.setViewportSize({ width: 360, height: 740 })
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('bmapp.showPhotos')) localStorage.setItem('bmapp.showPhotos', 'false')
+    })
     await page.goto(camp)
     await manage()
     expect(requests).toEqual([])

@@ -143,9 +143,7 @@ test('interacting with a card replaces its history entry and Close returns strai
     await button(page, 'Filters').tap()
     await button(page, 'Camps').tap()
     await button(page, 'Close filters').tap()
-    await button(page, 'Search').tap()
     await page.getByRole('searchbox').fill('Disorient')
-    await button(page, 'Done searching').tap()
     const result = page
       .locator('.result-info')
       .filter({ has: page.getByText('Disorient', { exact: true }) })
@@ -167,7 +165,7 @@ test('interacting with a card replaces its history entry and Close returns strai
     await result.tap()
     await expect.poll(() => offset(page)).toBe(0)
     expect(await length(page)).toBe(original)
-    await button(page, 'Back').tap()
+    await page.goBack()
     await expect(result).toBeVisible()
   } finally {
     await site.stop()
@@ -182,6 +180,7 @@ test('browser traversal during a fast pan keeps the last view with the right vis
     await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     const historyLength = await length(page)
     const results = page.locator('.results[aria-busy=false]')
     const listTop = () => results.evaluate((el) => el.scrollTop)

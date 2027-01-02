@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
+
+test.beforeEach(async ({ page }) => useCompact(page))
 
 for (const [width, height] of [
   [390, 844],

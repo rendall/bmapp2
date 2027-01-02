@@ -3,6 +3,9 @@ import type { Point, Slot } from './catalog.ts'
 export type Layout = 'split' | 'list' | 'map'
 export type MapView = Point & { zoom: number }
 export type CardPosition = {
+  direction?: number
+  parent?: string
+  sequence?: { key: string; index: number }
   layout?: Layout
   split?: number
   slot?: Slot
@@ -17,7 +20,7 @@ const interrupted = new Map<string, CardPosition>()
 
 export class CardVisit {
   readonly initial: CardPosition
-  private readonly key: string
+  readonly key: string
   private readonly year: number
   private position: CardPosition
   private timer?: ReturnType<typeof setTimeout>

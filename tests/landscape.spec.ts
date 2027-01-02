@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
+
+test.beforeEach(async ({ page }) => useCompact(page))
 
 test.use({ viewport: { width: 807, height: 382 }, isMobile: true, hasTouch: true })
 
@@ -9,6 +12,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('9,705 results')).toBeVisible()
     await expect(page.locator('.result').nth(4)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.topbar')).toHaveCSS('height', '38px')
@@ -27,7 +31,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
     ]) {
       await page.setViewportSize({ width, height })
       await expect(button('Expand map')).toBeVisible()
-      await expect(button('Map layers')).toBeVisible()
+      await expect(button('Map layers')).toHaveCount(0)
       await expect(button('Search')).toBeVisible()
       const tools = page.getByRole('group', { name: 'Explore tools' })
       await expect(tools.getByRole('button')).toHaveCount(3)
@@ -92,9 +96,6 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
           { message: 'Check controls at ' + width },
         )
         .toBe(true)
-      await button('Map layers').tap()
-      await expect(button('Result pins')).toBeInViewport({ ratio: 1 })
-      await button('Map layers').tap()
     }
     await button('Expand list').tap()
     await expect(toggle).toBeHidden()
@@ -246,6 +247,7 @@ test('rotate, scroll and pan behind results offline without losing your place', 
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('9,705 results')).toBeVisible()
     await context.setOffline(true)
     await results.evaluate((el) => {
@@ -279,8 +281,8 @@ test('rotate, scroll and pan behind results offline without losing your place', 
     })
     await expect.poll(first).toBe('23')
     await page.locator('[aria-posinset="23"] .result-info').tap()
-    await expect(page.locator('.details')).toHaveCSS('height', '344px')
-    await button('Back').tap()
+    await expect(page.locator('.details')).toHaveCSS('height', '295px')
+    await button('Close details').tap()
     await expect(button('Show controls')).toBeVisible()
     await expect.poll(first).toBe('23')
     await button('Show controls').tap()

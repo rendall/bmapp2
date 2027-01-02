@@ -152,3 +152,24 @@ test('Playa Time names noon and midnight in both formats without changing nearby
   assert.equal(time.full(instant('03T12:15')), 'Starts tomorrow at 12:15')
   assert.equal(timeDisplay(now, false, true).headingClock(slot.end), '00:00')
 })
+
+test('outside Burn week Playa Time uses weekdays without treating opening day as today', () => {
+  const opening = Date.parse('2026-08-30T00:00:00-07:00')
+  const bath = {
+    start: Date.parse('2026-08-31T13:00:00-07:00'),
+    end: Date.parse('2026-08-31T15:00:00-07:00'),
+  }
+  const playa = timeDisplay(opening, true, false, false)
+  assert.equal(playa.summary(bath), 'Starts Monday at 1 PM · Ends Monday at 3 PM')
+  assert.equal(playa.day(bath.start), 'Monday')
+  assert.equal(playa.stamp(opening), 'Sunday at midnight')
+  assert.equal(playa.start({ start: opening, end: opening + 3600000 }), 'Starts Sunday at midnight')
+  assert.equal(playa.underway(bath.start, false), 'Monday at 1 PM')
+  const military = timeDisplay(opening, true, true, false)
+  assert.equal(military.compact(bath.start), 'Monday at 13:00')
+  assert.equal(military.full(instant('02T12:00')), 'Starts Wednesday at noon')
+  assert.equal(
+    timeDisplay(opening, false, false, false).summary(bath),
+    'Monday, Aug 31 · 1:00 PM – 3:00 PM',
+  )
+})

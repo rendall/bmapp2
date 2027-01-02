@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
+
+test.beforeEach(async ({ page }) => useCompact(page))
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -21,7 +24,13 @@ test('reopen offline at Now with active filters and independent sort choices', a
     await page.locator('.status.ready').waitFor()
     const sort = page.getByLabel('Sort results')
     const options = sort.locator('option')
-    await expect(options).toHaveText(['Discover', 'Name', 'Start time'])
+    await expect(options).toHaveText([
+      'Discover',
+      'Name',
+      'Start time',
+      'What’s next? · Walk',
+      'What’s next? · Bike',
+    ])
     await sort.selectOption('name')
     await choose(page, 'All')
     await expect(sort).toHaveValue('time')
@@ -55,7 +64,8 @@ test('reopen offline at Now with active filters and independent sort choices', a
     await expect(button(next, 'Remove Camps')).toBeVisible()
     await expect(button(next, 'Remove Food')).toBeVisible()
     await expect(button(next, 'Remove Show past events')).toBeVisible()
-    await expect(next.getByRole('button', { name: /Remove search|Remove time/ })).toHaveCount(0)
+    await expect(next.getByRole('button', { name: /Remove search/ })).toHaveCount(0)
+    await expect(next.getByRole('button', { name: /Remove time/ })).toBeVisible()
     const saved = next.getByLabel('Sort results')
     await expect(saved).toHaveValue('name')
     await button(next, 'Filters').tap()
@@ -66,7 +76,8 @@ test('reopen offline at Now with active filters and independent sort choices', a
     await choose(next, 'Events')
     await expect(saved).toHaveValue('name')
     await button(next, 'Explore by time').tap()
-    await expect(next.getByRole('slider')).toHaveValue('0')
+    await expect(next.getByRole('slider')).toHaveValue('20')
+    await next.getByRole('slider').fill('0')
     await button(next, 'Collapse time controls').tap()
     await next.reload()
     await expect(button(next, 'Remove Events')).toBeVisible()

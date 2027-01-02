@@ -9,6 +9,7 @@
     ArrowLeft,
     Bookmark,
     ChevronRight,
+    ChevronLeft,
     MapPin,
     Globe,
     Mail,
@@ -44,6 +45,9 @@
     save,
     at,
     visit,
+    cursor,
+    step,
+    childRow,
   }: {
     year: number
     address: Snippet<[entry: Entry]>
@@ -56,7 +60,10 @@
     torille: Torille
     entries: Map<string, Entry>
     saved: Map<string, Favorite>
-    open: (e: Entry, t?: Slot) => void
+    open: (e: Entry, t?: Slot, siblings?: Entry[]) => void
+    cursor?: { index: number; count: number }
+    step: (delta: number) => void
+    childRow?: string
     back: () => void
     close: () => void
     save: (e: Entry, t?: Slot) => void
@@ -64,10 +71,98 @@
     at: number | null
   } = $props()
   let pane: HTMLElement
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  let body = $state<HTMLElement>()
+  function moveCard(from: number) {
+    if (!body || reduce()) return
+    body.getAnimations().forEach((a) => a.cancel())
+    body.style.transform = ''
+    body.animate([{ transform: 'translateX(' + from + 'px)' }, { transform: 'none' }], {
+      duration: 165,
+      easing: 'ease-out',
+    })
+  }
+  function cancelSwipe() {
+    swipe = undefined
+    if (body?.style.transform) moveCard(new DOMMatrixReadOnly(getComputedStyle(body).transform).m41)
+  }
   onMount(() => {
+    if (visit.initial.direction && body) moveCard(visit.initial.direction * body.clientWidth)
     pane.scrollTop = visit.initial.scrollTop ?? 0
     pane.focus({ preventScroll: true })
+    const child = pane.querySelector<HTMLElement>('.current-child')
+    if (child) {
+      const row = child.getBoundingClientRect()
+      const box = pane.getBoundingClientRect()
+      if (row.top < box.top + 54 || row.bottom > box.bottom)
+        pane.scrollTop += row.top - box.top - Math.max(54, (box.height - row.height) / 2)
+    }
   })
+  // Horizontal swipes belong to the card. Leave vertical scrolling, native
+  // edge navigation, audio scrubbing and multi-touch to the browser.
+  let swipe: { id: number; x: number; y: number } | undefined
+  function begin(e: TouchEvent) {
+    cancelSwipe()
+    const finger = e.touches[0]
+    if (
+      !cursor ||
+      e.touches.length !== 1 ||
+      finger.clientX < 22 ||
+      finger.clientX > innerWidth - 22 ||
+      (e.target as Element).closest('input, audio, dialog, img, .tour-player, .detail-controls')
+    )
+      return
+    swipe = { id: finger.identifier, x: finger.clientX, y: finger.clientY }
+  }
+  // Claim a horizontal drag before Chromium interprets it as a fling and
+  // consumes the next tap to stop scrolling. Vertical gestures remain native.
+  function watchSwipe(node: HTMLElement) {
+    function move(e: TouchEvent) {
+      if (!swipe || e.touches.length !== 1) return
+      const finger = e.touches[0]
+      const dx = Math.abs(finger.clientX - swipe.x),
+        dy = Math.abs(finger.clientY - swipe.y)
+      if (dy > 10 && dy >= dx) cancelSwipe()
+      else if (dx > 6 && dx > dy * 1.6 && e.cancelable) {
+        e.preventDefault()
+        if (body && !reduce()) {
+          body.getAnimations().forEach((a) => a.cancel())
+          body.style.transform = 'translateX(' + (finger.clientX - swipe.x) + 'px)'
+        }
+      }
+    }
+    node.addEventListener('touchmove', move, { passive: false })
+    return () => node.removeEventListener('touchmove', move)
+  }
+  function finish(e: TouchEvent) {
+    const finger = e.changedTouches[0]
+    if (!swipe || e.touches.length || finger.identifier !== swipe.id) return
+    const dx = finger.clientX - swipe.x,
+      dy = finger.clientY - swipe.y
+    swipe = undefined
+    if (Math.abs(dx) >= 54 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      if (e.cancelable) e.preventDefault()
+      const delta = dx < 0 ? 1 : -1
+      if (cursor && cursor.index + delta >= 0 && cursor.index + delta < cursor.count) return step(delta)
+    }
+    cancelSwipe()
+  }
+  function key(e: KeyboardEvent) {
+    if (!(e.target instanceof Element) || !e.target.closest('.details,.card-navigation')) return
+    if (
+      !cursor ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      (e.target as Element).closest('input,dialog')
+    )
+      return
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      step(e.key === 'ArrowRight' ? 1 : -1)
+    }
+  }
   let venue = $derived(entry?.venue ? entries.get(entry.venue) : undefined)
   const related = $derived(entry ? relatedPlaces(year, entry, entries) : [])
   const contact = $derived(
@@ -89,6 +184,8 @@
   const schedule = $derived(events.filter((e) => visibleAtVenue(e, audience)))
 </script>
 
+<svelte:window onkeydown={key} />
+
 {#snippet description()}
   {#if entry?.description}<p class="description">{entry.description}</p>{/if}
 {/snippet}
@@ -107,26 +204,31 @@
   </button>
 {/snippet}
 <section
-  class="details"
+  class={['details', { browsing: !!cursor }]}
+  {@attach watchSwipe}
+  ontouchstart={begin}
+  ontouchcancel={cancelSwipe}
+  ontouchend={finish}
   aria-label="Details"
   bind:this={pane}
   tabindex="-1"
+  aria-describedby={entry ? 'listing-title' : undefined}
   onscroll={(e) => visit.update({ scrollTop: e.currentTarget.scrollTop })}
   onscrollend={() => visit.flush()}
 >
   <div class="detail-controls">
-    <button onclick={back}><ArrowLeft size={18} />Back</button>
+    {#if visit.initial.parent}<button onclick={back}><ArrowLeft size={18} />Back</button>{/if}
     {#if entry && entries.has(entry.id)}<Share {entry} {year} />{/if}
     <button class="icon" onclick={close} aria-label="Close details"><X size={20} /></button>
   </div>
   {#if entry}
     {const Icon = $derived(listingIcon(entry))}
-    <div class="detail-body">
+    <div class="detail-body" bind:this={body}>
       <div class="detail-kind {entry.kind}">
         <Icon size={20} />{entry.category}{entry.activity ? ' · ' + entry.activity : ''}
       </div>
       <div class="detail-intro">
-        <h1>{torille.name(entry)}</h1>
+        <h1 id="listing-title">{torille.name(entry)}</h1>
         {#if photoFor && photoSource}
           {#await photoFor(photoSource) then photo}
             {#if photo && venue}
@@ -211,14 +313,26 @@
             </span>
             {@render favorite(entry, t)}
           </div>
+          {const note = $derived(saved.get(bookmarkId(entry.id, t.start))?.note)}
+          {#if note}<p class="private-note">My note · {note}</p>{/if}
         {/each}
       {:else}
         {#if entry.kind === 'event'}<p>Schedule unavailable</p>{/if}
         {@render favorite(entry)}
+        {const note = $derived(saved.get(bookmarkId(entry.id))?.note)}
+        {#if note}<p class="private-note">My note · {note}</p>{/if}
       {/if}
       {#each related as { place, label } (place.id)}
         {const PlaceIcon = $derived(listingIcon(place))}
-        <button class="link-row related {place.kind}" onclick={() => open(place)}>
+        <button
+          class={['link-row related', place.kind, { 'current-child': childRow === place.id }]}
+          onclick={() =>
+            open(
+              place,
+              undefined,
+              related.map((r) => r.place),
+            )}
+        >
           <PlaceIcon size={20} />
           <span>
             <span class="eyebrow">{label}</span>
@@ -242,13 +356,16 @@
         {/if}
         {#each schedule as event}
           <div class="venue-event">
-            <button class="link-row" onclick={() => open(event)}>
+            <button
+              class={['link-row', { 'current-child': childRow === event.id }]}
+              onclick={() => open(event, undefined, schedule)}
+            >
               <strong>{event.name}</strong><ChevronRight size={17} />
             </button>
             {#each event.times ?? [] as slot}
               <button
                 class={['venue-time', { past: time.ended(slot) }]}
-                onclick={() => open(event, slot)}
+                onclick={() => open(event, slot, schedule)}
               >
                 {time.summary(slot)}{#if !time.playa && time.ended(slot)}
                   · Ended{/if}
@@ -260,8 +377,76 @@
     </div>
   {:else}<p class="detail-body">This item isn’t in the selected year.</p>{/if}
 </section>
+{#if cursor}
+  <div role="group" class="card-navigation" aria-label="Browse listings">
+    <button disabled={cursor.index === 0} onclick={() => step(-1)}>
+      <ChevronLeft size={18} />Previous
+    </button>
+    <span aria-live="polite" aria-atomic="true">
+      {cursor.index + 1} of {cursor.count}<span class="sr-only"> · {entry?.name}</span>
+    </span>
+    <button disabled={cursor.index === cursor.count - 1} onclick={() => step(1)}>
+      Next<ChevronRight size={18} />
+    </button>
+  </div>
+{/if}
 
 <style>
+  .details.browsing {
+    bottom: 49px;
+    touch-action: pan-y pinch-zoom;
+  }
+  .current-child {
+    background: var(--shade);
+    box-shadow: inset 3px 0 var(--red);
+    padding-inline: 10px;
+  }
+  .card-navigation {
+    position: absolute;
+    inset: auto 0 0;
+    height: 49px;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding-inline: clamp(4px, 2vw, 16px);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+    font-weight: 600;
+  }
+  .card-navigation button {
+    height: 44px;
+    touch-action: manipulation;
+    gap: 3px;
+    color: var(--alert);
+    font-size: 14px;
+    padding: 0 4px;
+    justify-content: start;
+  }
+  .card-navigation button:last-child {
+    justify-content: end;
+  }
+  .card-navigation button:disabled {
+    color: var(--soft);
+    opacity: 0.55;
+  }
+  @container sheet (height < 176px) {
+    .card-navigation {
+      display: none;
+    }
+    .details.browsing {
+      bottom: 0;
+    }
+  }
+  @media (max-width: 350px) {
+    .card-navigation button {
+      font-size: 12px;
+      gap: 0;
+    }
+  }
+
   .contact-links {
     display: flex;
     flex-wrap: wrap;

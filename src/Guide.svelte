@@ -19,15 +19,19 @@
     ChevronDown,
     CalendarDays,
     SearchX,
+    Moon,
   } from '@lucide/svelte'
   import {
     featureLabels,
     initial,
     isPlace,
+    isTrip,
+    needsOrigin,
     readPreferences,
     savePreferences,
     type Filters,
   } from './lib/filters.ts'
+  import { travelLabel } from './lib/reach.ts'
   import type { PreviewQuery, Response } from './lib/search.ts'
   import { inWeek, recurrence, rowStart, sessionAt, type SearchSection } from './lib/schedule.ts'
   import {
@@ -43,6 +47,7 @@
   import { kinds, listingIcon } from './lib/kinds.ts'
   import {
     bookmarkId,
+    fullDay,
     active,
     day,
     shortDate,
@@ -55,11 +60,17 @@
   import type { Favorite } from './lib/storage.ts'
   import { clockFormat } from './lib/clockFormat.svelte.ts'
   import CityMap from './CityMap.svelte'
+  import { browsing } from './lib/interface.svelte.ts'
   import ActiveFilters from './ActiveFilters.svelte'
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { readAudience, saveAudience, activityOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photoLibrary.svelte.ts'
+  import AgendaExport from './AgendaExport.svelte'
+  import Welcome from './Welcome.svelte'
+  import PlanEditor from './PlanEditor.svelte'
+  import { agendaRows, dayOf, gapLength } from './lib/agenda.ts'
   import Details from './Details.svelte'
+  import { mapPins } from './lib/mapPins.ts'
   import TimeBar from './TimeBar.svelte'
   import TimeSwitch from './TimeSwitch.svelte'
   import { timeDisplay } from './lib/time.ts'
@@ -74,9 +85,12 @@
     selectTimeMode,
     connected,
     showPhotos,
+    setPhotos,
+    openWelcome,
     header,
     controlsHidden = $bindable(),
     saved,
+    updatePlan,
     save,
     itinerary,
     id,
@@ -93,20 +107,24 @@
     selectTimeMode: (playa: boolean) => void
     connected: boolean
     showPhotos: boolean
+    setPhotos: (enabled: boolean) => boolean
+    openWelcome: () => void
     header: Snippet<[toolbar: Snippet | undefined, playa: boolean, clockSettings?: Snippet]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
+    updatePlan: (plan: Favorite, remove?: boolean) => Promise<boolean>
     save: (entry: Entry, slot?: Slot) => void
     itinerary: boolean
     id?: string
     visit?: CardVisit
     back: () => void
-    open: (entry: Entry, card: CardPosition) => void
+    open: (entry: Entry, card: CardPosition, replace?: boolean) => void
     explore: () => void
     close: () => void
   } = $props()
   const torille = new Torille()
   const entries = untrack(() => new Map(catalog.entries.map((e) => [e.id, e])))
+  let cityMap: CityMap
   let marked = $state.raw(untrack(() => readMapLocation(catalog.year)))
   const photoFor = $derived(
     showPhotos ? photoLookup(catalog.year, connected, getAbortSignal()) : undefined,
@@ -115,7 +133,10 @@
   const activities = untrack(() =>
     [...new Set(catalog.entries.filter((e) => e.kind === 'event').map(activityOf))].sort(),
   )
+  let nextMatch = $state<{ name: string; start: number }>()
   let results = $state.raw<SearchSection[]>([])
+  let mapped = $state.raw<Entry[]>([])
+  let previewTime = $state<number>()
   let resultTime = $state<number | null>(null)
   const grouped = $derived(results[0]?.start != null)
   const resultCount = $derived(results.reduce((n, group) => n + group.ids.length, 0))
@@ -123,21 +144,39 @@
   const opening = $derived(
     weekday(catalog.firstDay) === 'Mon' ? catalog.firstDay - day : catalog.firstDay,
   )
+  let simulatedOffset = $state<number>()
   let minute = $state(Math.floor(Date.now() / 60000) * 60000)
   const duringBurn = $derived(inWeek(minute, opening, catalog.lastDay))
+  // Outside the Burn the timeline browses from its left edge. Relative labels
+  // are only meaningful with a live (or deliberately simulated) guide clock.
   const now = $derived(duringBurn ? minute : opening)
+  const firstSession = untrack(() =>
+    catalog.entries.reduce((t, e) => Math.min(t, e.times?.[0]?.start ?? Infinity), Infinity),
+  )
+  const phase = $derived(
+    minute >= catalog.lastDay + day
+      ? 'farewell'
+      : minute <= opening || minute < firstSession
+        ? 'welcome'
+        : undefined,
+  )
   const time = $derived(
-    timeDisplay(now, timeMode === null ? duringBurn : timeMode === 'playa', clockFormat.use24),
+    timeDisplay(
+      now,
+      timeMode === null ? duringBurn : timeMode === 'playa',
+      clockFormat.use24,
+      duringBurn,
+    ),
   )
   const toggleMode = () => selectTimeMode(!time.playa)
   const tour = untrack(() => tours[catalog.year])
   const playable = $derived(new Set(tour?.tracks.filter((t) => t.available(connected)).map((t) => t.id)))
   const preferences = $state(readPreferences(activities, !!tour))
+  let listOnly = $state(false)
   let showPast = $state(untrack(() => preferences.showPast))
-  const leftEdge = $derived(showPast ? opening : now)
   function sortFor(kind: Filters['kind']) {
     const sort = preferences.sorts[kind]
-    return sort === 'distance' && !marked ? 'discover' : sort
+    return needsOrigin(sort) && !marked ? (kind === 'event' ? 'time' : 'discover') : sort
   }
   let filters = $state<Filters>(
     untrack(() => {
@@ -145,6 +184,7 @@
       return {
         ...initial,
         kind,
+        ongoing: preferences.ongoing,
         features: preferences.features,
         categories: preferences.categories,
         audience: readAudience(),
@@ -163,9 +203,16 @@
           : 'result'
     return count.toLocaleString('en-US') + ' ' + unit + (count === 1 ? '' : 's')
   }
+  const pausedTime = $derived(isPlace(filters.kind))
+  const ongoing = $derived(filters.ongoing && !pausedTime)
+  const pastEnabled = $derived(showPast && !ongoing)
+  const leftEdge = $derived(pastEnabled ? opening : now)
   const live = $derived(filters.at === now)
-  const timePill = $derived(filters.at !== null && !live ? time.compact(filters.at) : '')
-  const selectedTime = $derived(filters.at ?? leftEdge)
+  const timePill = $derived(!ongoing && filters.at !== null && !live ? time.compact(filters.at) : '')
+  const selectedTime = $derived(filters.at ?? (ongoing ? now : leftEdge))
+  const ongoingLabel = $derived('Underway ' + time.underway(selectedTime, duringBurn))
+  const mapTime = $derived(previewTime ?? selectedTime)
+  const mappedResults = $derived(mapPins(mapped, now, mapTime, pastEnabled, ongoing))
   const projected = $derived(time.playa && selectedTime > now)
   let worker = $state.raw<Worker>()
   let searching = $state(true)
@@ -189,21 +236,25 @@
   const landscape = new MediaQuery(
     '(orientation: landscape) and (min-width: 500px) and (max-height: 520px)',
   )
-  let choosingDistance = $state(false)
+  let pendingSort = $state<Filters['sort']>()
+  const choosingDistance = $derived(!!pendingSort)
+  const pace = $derived(isTrip(filters.sort) ? filters.sort : undefined)
   const compact = $derived(
     !choosingDistance && landscape.current && !id && !itinerary && layout !== 'map',
   )
   const minimal = $derived(controlsHidden && compact && layout === 'split')
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
   const mobile = $derived(landscape.current || portrait.current)
-  const pausedTime = $derived(isPlace(filters.kind))
+  const expanded = $derived(browsing.expanded)
+  const inlineTime = $derived(expanded && !pausedTime && layout !== 'map' && !minimal)
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
   $effect(() => {
-    if (!mobile || minimal || id || itinerary || layout === 'map') editing = false
-    if (id || itinerary || minimal) picking = false
-    if (id || itinerary) choosingDistance = false
+    if (!mobile || (expanded && portrait.current) || minimal || id || itinerary || layout === 'map')
+      editing = false
+    if (expanded || id || itinerary || minimal) picking = false
+    if (id || itinerary) pendingSort = undefined
   })
   let hovered = $state('')
   let listSize = $state(0)
@@ -227,9 +278,7 @@
   })
   function slotFor(entry: Entry, start: number | null) {
     if (start !== null) return entry.times?.find((s) => s.start === start)
-    return resultTime === null
-      ? (sessionAt(entry, now) ?? entry.times?.[0])
-      : sessionAt(entry, resultTime)
+    return sessionAt(entry, resultTime ?? now) ?? entry.times?.at(-1)
   }
   function positionList(y: number) {
     scroll = Math.max(0, Math.min(y, extent - listSize))
@@ -252,9 +301,25 @@
       })
     }
   })
+  const days = $derived(
+    Array.from({ length: 1 + (catalog.lastDay - opening) / day }, (_, i) => opening + i * day),
+  )
+  let exporting = $state(false)
+  let agenda = $state(false)
+  let date = $state<number>()
+  const daySelected = $derived(date ?? dayOf(now, opening))
+  let editor = $state.raw<{ plan?: Favorite; place?: Entry; center: Point }>()
+  function editPlan(plan?: Favorite, place?: Entry) {
+    editor = { plan, place, center: cityMap.centerPoint() }
+  }
+  let noting = $state.raw<Favorite>()
+  let draftNote = $state('')
   let plans = $derived(
     [...saved.values()].sort((a, b) => (a.slot?.start ?? Infinity) - (b.slot?.start ?? Infinity)),
   )
+
+  const blocks = $derived(agendaRows(plans, daySelected))
+  const shownPlans = $derived(agenda ? plans.filter((p) => !p.slot || blocks.has(p.key)) : plans)
   let selected = $derived(
     id ? (entries.get(id) ?? plans.find((f) => f.entry.id === id)?.entry) : undefined,
   )
@@ -264,13 +329,85 @@
         ? [selected]
         : []
       : itinerary
-        ? Array.from(new Map(plans.map((f) => [f.entry.id, f.entry])).values())
-        : [...visible.keys()],
+        ? Array.from(new Map(shownPlans.map((f) => [f.entry.id, f.entry])).values())
+        : mappedResults.pins,
   )
-  const hasPills = $derived(
-    filters.text !== '' || experience || filters.kind !== 'all' || !!timePill || showPast,
-  )
+  const hasTags = $derived(experience || filters.kind !== 'all' || !!timePill || pastEnabled || ongoing)
+  const hasPills = $derived(filters.text !== '' || hasTags)
   const filtered = $derived(hasPills || live)
+  const greetingKey = untrack(() => 'bmapp.greeting.' + catalog.year)
+  function lastGreeting() {
+    try {
+      return localStorage.getItem(greetingKey) ?? undefined
+    } catch {
+      return undefined
+    }
+  }
+  let skipped = $state<string | undefined>(lastGreeting())
+  let openingStop = $state(false)
+  const welcomeDetail = $derived(id === 'welcome-home')
+  const bookend = $derived(
+    !id &&
+      !itinerary &&
+      !choosingDistance &&
+      !editing &&
+      previewTime === undefined &&
+      (openingStop ||
+        (phase &&
+          skipped !== phase &&
+          !filters.text &&
+          !ongoing &&
+          !experience &&
+          !pausedTime &&
+          filters.sort === 'time' &&
+          (filters.at === null || live) &&
+          (!visit?.initial.defaultList || simulatedOffset !== undefined))),
+  )
+  const goodbye = $derived(phase === 'farewell' && !openingStop)
+  function rememberGreeting(value: 'welcome' | 'farewell') {
+    try {
+      localStorage.setItem(greetingKey, value)
+    } catch {
+      /* Session only. */
+    }
+  }
+  // The farewell is a one-time sign-off for this guide. Remember it on
+  // display for reloads, but leave the current card up until the user moves on.
+  let sawFarewell = false
+  $effect(() => {
+    if (!bookend && sawFarewell) {
+      skipped = 'farewell'
+      sawFarewell = false
+    } else if (bookend && goodbye && height && !sawFarewell) {
+      if (simulatedOffset === undefined) rememberGreeting('farewell')
+      sawFarewell = true
+    }
+  })
+  function leaveGreeting() {
+    if (phase && simulatedOffset === undefined && skipped !== phase && !sawFarewell)
+      rememberGreeting(phase)
+    skipped = phase
+    openingStop = false
+  }
+  function browseCity(coffee = false) {
+    leaveGreeting()
+    if (layout === 'map') setLayout('split')
+    if (welcomeDetail) {
+      if (itinerary) explore()
+      else close()
+    }
+    if (coffee)
+      change({ text: 'coffee', kind: 'event', at: null, categories: [], features: [], ongoing: false })
+    else if (!id) positionList(target)
+  }
+  function atMan() {
+    if (layout === 'map') setLayout('split')
+    if (welcomeDetail || (bookend && !goodbye)) {
+      const pane = welcomeDetail ? document.querySelector<HTMLElement>('.welcome-detail') : scroller
+      pane?.scrollTo({ top: 0 })
+      pane?.querySelector<HTMLElement>('#greeting-title')?.focus({ preventScroll: true })
+    } else openWelcome()
+  }
 
   // The results stay mounted underneath cards. Only restore their offset
   // on a reload of the same default list, never after a new search or at Now.
@@ -279,7 +416,7 @@
   )
   function scrollResults() {
     scroll = scroller.scrollTop
-    if (!id && !itinerary && scroller.clientHeight) {
+    if (!bookend && !id && !itinerary && scroller.clientHeight) {
       visit?.update({
         scrollTop: scroll,
         defaultList: !duringBurn && !filtered && filters.sort === 'time',
@@ -297,7 +434,10 @@
         return
       }
       if ('ends' in data) {
-        if (data.request === previewRequest) previewEnds = data.ends
+        if (data.request === previewRequest) {
+          previewEnds = data.ends
+          previewStarts = data.starts
+        }
         return
       }
       if (data.request !== request) return
@@ -306,10 +446,14 @@
           ? readingPosition(sections, scroll, rowHeight)
           : undefined
       results = data.sections
+      nextMatch = data.next
+      mapped = data.mapIds.map((id) => entries.get(id)!)
       resultTime = data.at
       searching = false
       const resume = data.request === 1 && !duringBurn ? resumeList : undefined
-      positionList(resume ?? restorePosition(sections, position, rowHeight) ?? target)
+      // Welcome Home shares this scroller. Changing Audience there should
+      // refresh the results without moving the reader away from the tip.
+      if (!bookend) positionList(resume ?? restorePosition(sections, position, rowHeight) ?? target)
       hovered = ''
     }
     worker.onerror = () => {
@@ -336,8 +480,9 @@
       worker?.postMessage({
         ...$state.snapshot(filters),
         audioIds: queriedAudio,
-        origin: filters.sort === 'distance' ? marked : undefined,
-        at: pausedTime ? null : filters.sort === 'time' ? selectedTime : filters.at,
+        pastThrough: pastEnabled ? now : undefined,
+        origin: needsOrigin(filters.sort) ? marked : undefined,
+        at: pausedTime ? null : ongoing || pace || filters.sort === 'time' ? selectedTime : filters.at,
         request,
       })
     if (filters.text.length > 4) searchTimer = setTimeout(run, 70)
@@ -353,8 +498,10 @@
 
   // This offset lives only as long as this guide. A change to Now jumps the
   // timeline to it, but a normal tick must leave a future selection alone.
-  let simulatedOffset = $state<number>()
   function simulate(at?: number) {
+    sawFarewell = false
+    skipped = at === undefined ? lastGreeting() : undefined
+    openingStop = false
     simulatedOffset = at === undefined ? undefined : at - Date.now()
     refreshClock(true)
   }
@@ -367,33 +514,46 @@
   function refreshClock(jump = false) {
     clearTimeout(minuteTimer)
     const real = Date.now()
-    if (simulatedOffset !== undefined && !inWeek(real + simulatedOffset, opening, catalog.lastDay)) {
-      simulatedOffset = undefined
-      jump = true
-    }
     const timestamp = real + (simulatedOffset ?? 0)
     const wasDuringBurn = duringBurn
     const previous = selectedTime
     const wasLive = live
     minute = Math.floor(timestamp / 60000) * 60000
+    if (jump || wasDuringBurn !== duringBurn) openingStop = false
     if (!wasDuringBurn && duringBurn && !filtered && !preferences.kind) {
       change({ at: minute, kind: 'event' }, false)
     } else if (wasDuringBurn && !duringBurn) {
       // Reset the automatic live view, keeping a deliberate selection of places.
       change({ at: null, kind: wasLive && !preferences.kind ? 'all' : filters.kind }, false)
     } else if (jump) {
-      change({ at: now })
+      change({ at: now }, false)
     } else if (duringBurn) {
       if (wasLive || (filters.at !== null && filters.at < leftEdge)) filters.at = minute
       if (previous !== selectedTime && !pausedTime) {
-        if (filters.sort === 'time') advanceTimeline()
+        if (!ongoing && filters.sort === 'time') advanceTimeline()
         else query(true)
       }
     }
     minuteTimer = setTimeout(refreshClock, 60000 - (timestamp % 60000))
   }
+  const timeKey = untrack(() => 'bmapp.timeline.' + catalog.year)
+  function rememberTime(at: number | null) {
+    try {
+      if (at === null || at === now) localStorage.removeItem(timeKey)
+      else localStorage.setItem(timeKey, String(at))
+    } catch {
+      /* The current session still works without storage. */
+    }
+  }
   onMount(() => {
     if (duringBurn) filters.at = minute
+    try {
+      const chosen = Number(localStorage.getItem(timeKey))
+      if (chosen && chosen >= leftEdge && chosen < catalog.lastDay + day) filters.at = chosen
+      else rememberTime(null)
+    } catch {
+      /* Use the normal opening view. */
+    }
     init()
     refreshClock()
     return () => {
@@ -404,9 +564,12 @@
   })
   // New cards inherit the divider. Back and Forward restore each visit's
   // split before the details pane measures its scroll range.
-  // Reserve the grip, both toolbar rows, a time heading and one full result
-  // (including distance). Keep this floor stable when pills appear or disappear.
-  const minimumSheet = 23 + 86 + 36 + 96
+  // Start with room for the controls, a heading and one result. Once the
+  // reader chooses a split, only the handle needs guaranteed space.
+  const gripHeight = 44
+  const initialSheet = $derived(
+    gripHeight + 86 + 36 + 96 + (expanded && !id && !itinerary ? 48 + (inlineTime ? 78 : 0) : 0),
+  )
   let guide: HTMLElement
   let sidebar: HTMLElement
   let split = $state<number | undefined>(untrack(() => visit?.initial.split))
@@ -467,20 +630,19 @@
     preview = undefined
     drag = undefined
   }
-  function expandList(e: MouseEvent) {
+  function toggleList() {
+    setLayout(layout === 'list' ? 'split' : 'list')
+  }
+  function tapGrip(e: MouseEvent) {
     // Pointer capture can deliver a click after a drag. Always allow keyboard activation.
     if (dragged && e.detail > 0 && !landscape.current) return
-    setLayout(layout === 'list' ? 'split' : 'list')
+    toggleList()
   }
   function gripKey(e: KeyboardEvent) {
     if (landscape.current || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
     e.preventDefault()
     const total = guide.getBoundingClientRect().height
     const height = sidebar.getBoundingClientRect().height
-    if (e.key === 'ArrowDown' && height <= minimumSheet + 1) {
-      setLayout('map')
-      return
-    }
     const current = height / total
     resizeList(current + (e.key === 'ArrowUp' ? 0.1 : -0.1), total)
   }
@@ -505,14 +667,16 @@
       controlsHidden = false
     }
   })
-  // Remember deliberate browsing choices only. Search text, the slider and
-  // automatic changes to the live view belong to this session.
+  // Remember deliberate choices. Keep automatic clock changes and searches transient.
   function updateFilters(partial: Partial<Filters>, remember = true) {
+    if (remember) leaveGreeting()
     if (partial.kind && partial.kind !== filters.kind) filters.features = []
     Object.assign(filters, partial)
+    if (ongoing && selectedTime < now) filters.at = now
     if (partial.audience) saveAudience(partial.audience)
     if (partial.kind) filters.sort = sortFor(partial.kind)
     if (!remember) return
+    if (partial.at !== undefined && simulatedOffset === undefined) rememberTime(filters.at)
     const kindChanged = partial.kind && preferences.kind !== partial.kind
     if (kindChanged || partial.features) {
       preferences.kind = filters.kind
@@ -525,36 +689,40 @@
       partial.features ||
       partial.sort ||
       partial.categories ||
+      preferences.ongoing !== filters.ongoing ||
       preferences.showPast !== showPast
     ) {
+      preferences.ongoing = filters.ongoing
       preferences.showPast = showPast
       savePreferences(preferences)
     }
   }
   function change(partial: Partial<Filters>, remember = true) {
+    currentRow = ''
     updateFilters(partial, remember)
     query()
   }
   function selectSort(select: HTMLSelectElement) {
     const sort = select.value as Filters['sort']
-    if (sort === 'distance' && !marked) {
+    if (needsOrigin(sort) && !marked) {
       select.value = filters.sort
       picking = editing = false
-      choosingDistance = true
+      pendingSort = sort
     } else change({ sort })
   }
   function finishDistance() {
-    choosingDistance = false
+    pendingSort = undefined
     void tick().then(() =>
       document.querySelector<HTMLSelectElement>('.sorting select')?.focus({ preventScroll: true }),
     )
   }
   function locationChanged(point?: Point) {
     marked = point
-    if (choosingDistance) {
+    if (pendingSort) {
+      const sort = pendingSort
       finishDistance()
-      if (point) change({ sort: 'distance' })
-    } else if (preferences.sorts[filters.kind] === 'distance') {
+      if (point) change({ sort })
+    } else if (needsOrigin(preferences.sorts[filters.kind])) {
       filters.sort = sortFor(filters.kind)
       query()
     }
@@ -570,9 +738,11 @@
   }
   function applyFilters(partial: Partial<Filters>, past = showPast) {
     const previous = selectedTime
+    currentRow = ''
     setPast(past)
     const keepPosition =
       previous === selectedTime &&
+      partial.ongoing === undefined &&
       !partial.features &&
       (partial.kind ?? filters.kind) === filters.kind &&
       (partial.audience ?? filters.audience) === filters.audience &&
@@ -585,24 +755,132 @@
   }
   function sectionLabel(start: SearchSection['start']) {
     if (start === null) return 'Places & unscheduled'
-    if (start === 'underway')
-      return projected ? 'Underway at ' + time.headingClock(selectedTime) : 'Underway'
+    if (start === 'underway') return ongoingLabel
     if (projected && start === selectedTime) return 'Starts at ' + time.headingClock(start)
     return time.full(start)
   }
   function rowId(id: string, start: number | null) {
     return id + (start === null ? '' : '-' + start)
   }
-  function openEntry(e: Entry, slot?: Slot) {
+  // Keep the original order in memory, never copy thousands of rows into
+  // history.state on every scroll. Back/Forward can revisit the same sequence.
+  type Item = { entry: Entry; slot?: Slot; row?: string }
+  const sequences = new Map<string, Item[]>()
+  const childRows = new Map<string, string>()
+  const sequence = $derived.by(() => {
+    const cursor = visit?.initial.sequence
+    const items = cursor && sequences.get(cursor.key)
+    if (cursor && items && items[cursor.index]?.entry.id === id) return { ...cursor, items }
+  })
+  let currentRow = $state('')
+  function listItems(): Item[] {
+    if (itinerary)
+      return shownPlans
+        .filter((plan) => !plan.personal)
+        .map((plan) => ({
+          entry: entries.get(plan.entry.id) ?? plan.entry,
+          slot: plan.slot,
+          row: rowId(plan.entry.id, plan.slot?.start ?? null),
+        }))
+    return results.flatMap((section) =>
+      section.ids.map((key, i) => {
+        const start = rowStart(section, i)
+        const entry = entries.get(key)!
+        return { entry, slot: slotFor(entry, start), row: rowId(key, start) }
+      }),
+    )
+  }
+  function openEntry(e: Entry, slot?: Slot, siblings?: Entry[]) {
+    const local = saved.get(e.id)
+    if (local?.personal) {
+      editPlan(local)
+      return
+    }
+    siblings = siblings?.filter((item) => !saved.get(item.id)?.personal)
     const match = slot ?? (!id && !itinerary ? visible.get(e) : undefined)
+    const items: Item[] = siblings
+      ? siblings.map((entry) => ({
+          entry,
+          slot: id
+            ? undefined
+            : itinerary
+              ? plans.find((plan) => plan.entry.id === entry.id)?.slot
+              : (visible.get(entry) ?? slotFor(entry, null)),
+        }))
+      : id
+        ? []
+        : listItems()
+    let index = items.findIndex(
+      (item) => item.entry.id === e.id && (!match || item.slot?.start === match.start),
+    )
+    if (index < 0) index = items.findIndex((item) => item.entry.id === e.id)
+    const cursor =
+      index >= 0 && items.length > 1
+        ? { key: crypto.getRandomValues(new Uint32Array(2)).join('-'), index }
+        : undefined
+    if (cursor) {
+      if (match) items[index].slot = match
+      if (sequences.size >= 16) sequences.delete(sequences.keys().next().value!)
+      sequences.set(cursor.key, items)
+    }
     if (!id) {
-      focus = rowId(e.id, grouped ? (match?.start ?? null) : null)
+      focus = items[index]?.row ?? rowId(e.id, grouped || pace ? (match?.start ?? null) : null)
+      currentRow = ''
+    } else {
+      // Give a direct link a stable visit key before diving into its children.
+      if (visit) childRows.delete(visit.key)
+      visit?.update({})
     }
     open(e, {
+      parent: id ? visit?.key : undefined,
+      sequence: cursor,
+      map: e.point ? undefined : cityMap.currentView(),
       layout: layout === 'map' ? 'split' : layout,
       split,
       slot: match && { start: match.start, end: match.end },
     })
+  }
+  function followRow(item: Item) {
+    focus = item.row ?? rowId(item.entry.id, grouped || pace ? (item.slot?.start ?? null) : null)
+    currentRow = focus
+    if (itinerary) {
+      document.getElementById('row-' + focus)?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    for (const group of sections) {
+      const i = group.ids.findIndex(
+        (key, i) => key === item.entry.id && rowId(key, rowStart(group, i)) === focus,
+      )
+      if (i < 0) continue
+      const top = group.top + headingHeight + i * rowHeight
+      if (top < scroll + headingHeight || top + rowHeight > scroll + listSize)
+        positionList(top - headingHeight - Math.max(0, (listSize - headingHeight - rowHeight) / 2))
+      return
+    }
+  }
+  function stepCard(delta: number) {
+    if (!sequence || !visit) return
+    const index = sequence.index + delta,
+      item = sequence.items[index]
+    if (!item) return
+    const parent = visit.initial.parent
+    if (parent) {
+      if (childRows.size >= 16) childRows.delete(childRows.keys().next().value!)
+      childRows.set(parent, item.entry.id)
+    } else followRow(item)
+    open(
+      item.entry,
+      {
+        parent,
+        sequence: { key: sequence.key, index },
+        slot: item.slot && { start: item.slot.start, end: item.slot.end },
+        layout,
+        split,
+        direction: delta,
+        map: cityMap.currentView(),
+      },
+      true,
+    )
   }
   function category(kind: Filters['kind']) {
     change({ kind })
@@ -611,12 +889,18 @@
   // removes the Events pill, keep All while they adjust the time.
   const timelineKind = $derived(filters.kind === 'all' && filters.at !== null ? 'all' : 'event')
   let previewRequest = 0
+  let previewStarts = $state.raw<Float64Array>()
   let previewEnds = $state.raw<Float64Array>()
+  // A persistent slider only needs a preview query while being dragged.
+  // Keep the same intervals for the whole gesture.
+  const draggingTime = $derived(previewTime !== undefined)
   $effect(() => {
-    if (!worker || !(picking || (minimal && filters.at !== null))) return
+    if (!worker || !(expanded ? draggingTime : picking || (minimal && filters.at !== null))) return
     previewEnds = undefined
     worker.postMessage({
       preview: true,
+      ongoing: filters.ongoing,
+      pastThrough: pastEnabled ? now : undefined,
       request: ++previewRequest,
       kind: timelineKind,
       features: timelineKind === filters.kind ? [...filters.features] : [],
@@ -629,11 +913,20 @@
   function previewCount(at: number) {
     if (!previewEnds) return '…'
     let count = 0
-    for (const end of previewEnds) if (end > at) count++
+    for (let i = 0; i < previewEnds.length; i++)
+      if (previewEnds[i] > at && (!previewStarts || previewStarts[i] <= at)) count++
     return countLabel(count, timelineKind, false, sortFor(timelineKind))
+  }
+  function setOngoing(value: boolean) {
+    change({ ongoing: value, ...(value && pausedTime ? { kind: timelineKind, at: now } : {}) })
   }
   function setTime(at: number) {
     change({ at, kind: timelineKind })
+    if (at === opening && pastEnabled && !filters.text && !experience) {
+      openingStop = true
+      cityMap.showCity()
+      scroller.scrollTop = 0
+    }
   }
   async function setPicker(open: boolean) {
     picking = open
@@ -644,18 +937,30 @@
     )
     target?.focus({ preventScroll: true })
   }
-  function showSearch() {
+  async function showSearch() {
     controlsHidden = false
     if (layout === 'map') layout = 'split'
     if (mobile) picking = false
-    editing = mobile
-    void tick().then(() => input?.focus())
+    editing = mobile && !(expanded && portrait.current)
+    await tick()
+    // The / shortcut can request search when the toolbar is folded away.
+    if (portrait.current && input && !input.clientHeight) {
+      setLayout('list')
+      await tick()
+    }
+    input?.focus()
   }
   function finishSearch() {
     if (editing) {
       editing = false
       void tick().then(() => searchButton?.focus({ preventScroll: true }))
     } else input?.blur()
+  }
+  function clearSearch(event: MouseEvent) {
+    change({ text: '' })
+    // A tap on the persistent field's X should leave the keyboard as it was.
+    // Return focus for the dedicated editor or keyboard activation of the disappearing button.
+    if (editing || event.detail === 0) input?.focus()
   }
   function key(e: KeyboardEvent) {
     if (choosingDistance) {
@@ -673,7 +978,7 @@
       showSearch()
     }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
-      if (editing) finishSearch()
+      if (editing || document.activeElement === input) finishSearch()
       else if (picking) void setPicker(false)
       else if (id) back()
       else controlsHidden = false
@@ -703,7 +1008,7 @@
       onpointercancel={cancelGrip}
       onlostpointercapture={cancelGrip}
       onkeydown={gripKey}
-      onclick={expandList}
+      onclick={tapGrip}
     >
       <span></span>
       {#if layout === 'list'}<Minimize2 size={17} />{:else}<PanelRightClose size={18} />{/if}
@@ -711,11 +1016,25 @@
   </div>
 {/snippet}
 {#snippet resultSummary()}
-  <h2 aria-live="polite">
-    {searching && !results.length ? 'Searching…' : countLabel(resultCount, filters.kind)}
+  <h2
+    id={inlineTime ? 'timeline-count' : undefined}
+    aria-live={previewTime === undefined ? 'polite' : 'off'}
+  >
+    {expanded && previewTime !== undefined
+      ? previewCount(previewTime)
+      : bookend
+        ? catalog.year
+        : searching && !results.length
+          ? 'Searching…'
+          : countLabel(resultCount, filters.kind)}
   </h2>
   <label class="sorting" title="Sort results">
-    <ArrowDownWideNarrow size={16} /><span>
+    {#if expanded && !landscape.current}
+      <span class="sort-prefix">Sort by:</span>
+    {:else}
+      <ArrowDownWideNarrow size={16} />
+    {/if}
+    <span>
       {filters.sort === 'discover'
         ? filters.text
           ? 'Relevance'
@@ -724,7 +1043,9 @@
           ? 'Name'
           : filters.sort === 'distance'
             ? 'Distance'
-            : 'Start time'}
+            : pace
+              ? 'Next · ' + pace
+              : 'Start time'}
     </span><ChevronDown size={14} />
     <select aria-label="Sort results" value={filters.sort} onchange={(e) => selectSort(e.currentTarget)}>
       <option value="discover">{filters.text ? 'Relevance' : 'Discover'}</option><option value="name">
@@ -734,6 +1055,10 @@
         <option value="distance">Distance</option>
       {:else}
         <option value="time">Start time</option>
+        {#if filters.kind === 'event'}
+          <option value="walk">What’s next? · Walk</option>
+          <option value="bike">What’s next? · Bike</option>
+        {/if}
       {/if}
     </select>
   </label>
@@ -741,7 +1066,7 @@
 {#snippet searchInput()}
   <input
     aria-label="Search events, camps, art"
-    placeholder="Search events, camps, art…"
+    placeholder={expanded && portrait.current ? 'Search…' : 'Search events, camps, art…'}
     type="search"
     autocapitalize="none"
     enterkeyhint="search"
@@ -768,19 +1093,19 @@
     >
       <Search size={20} />
     </button>
-    <button
-      data-time-trigger
-      class={{ open: picking }}
-      aria-expanded={picking}
-      title="Explore by time"
-      aria-label="Explore by time"
-      onclick={() => {
-        editing = false
-        void setPicker(!picking)
-      }}
-    >
-      <Clock3 size={20} />
-    </button>
+    {#if !expanded}<button
+        data-time-trigger
+        class={{ open: picking }}
+        aria-expanded={picking}
+        title="Explore by time"
+        aria-label="Explore by time"
+        onclick={() => {
+          editing = false
+          void setPicker(!picking)
+        }}
+      >
+        <Clock3 size={20} />
+      </button>{/if}
     <button
       title="Filters"
       aria-label="Filters"
@@ -795,8 +1120,31 @@
     </button>
   </div>
 {/snippet}
-{#snippet searchOrFilters()}
-  {#if editing}
+{#snippet searchField()}
+  <div class="shared-field">
+    {#if expanded && portrait.current}<Search size={20} />{/if}
+    {@render searchInput()}
+    {#if filters.text}
+      <button
+        type="button"
+        aria-label="Clear search"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={clearSearch}
+      >
+        <X size={17} />
+      </button>
+    {/if}
+  </div>
+{/snippet}
+{#snippet searchOrFilters(alwaysOpen = false)}
+  {#if alwaysOpen}
+    <div class="open-search">
+      {@render searchField()}
+      <button class="filter-toggle" aria-haspopup="dialog" onclick={() => filterDialog.show()}>
+        <SlidersHorizontal size={19} /> Filters
+      </button>
+    </div>
+  {:else if editing}
     <form
       class="edit-query"
       onsubmit={(e) => {
@@ -804,45 +1152,53 @@
         finishSearch()
       }}
     >
-      <div class="shared-field">
-        {@render searchInput()}
-        {#if filters.text}
-          <button
-            type="button"
-            aria-label="Clear search"
-            onpointerdown={(e) => e.preventDefault()}
-            onclick={() => {
-              change({ text: '' })
-              input?.focus()
-            }}
-          >
-            <X size={17} />
-          </button>
-        {/if}
-      </div>
+      {@render searchField()}
       <button type="submit" class="confirm" aria-label="Done searching"><Check size={20} /></button>
     </form>
-  {:else if hasPills}
-    <ActiveFilters {filters} {timePill} {change} {pausedTime} {showPast} {removePast} />
+  {/if}
+  {#if !editing && (alwaysOpen ? hasTags : hasPills) && !bookend}
+    <ActiveFilters
+      showQuery={!alwaysOpen}
+      {filters}
+      {timePill}
+      {change}
+      {pausedTime}
+      {ongoingLabel}
+      showPast={pastEnabled}
+      {removePast}
+    />
   {/if}
 {/snippet}
+{#snippet timeline(inPanel: boolean)}
+  <TimeBar
+    start={leftEdge}
+    lastDay={catalog.lastDay}
+    at={filters.at}
+    {time}
+    {toggleMode}
+    {duringBurn}
+    {previewCount}
+    {ongoing}
+    {setOngoing}
+    change={setTime}
+    refresh={query}
+    onpreview={(at) => (previewTime = at)}
+    show={expanded || picking}
+    {setPicker}
+    permanent={expanded}
+    countInList={inlineTime}
+    quick={compact && minimal}
+    controls={inPanel && !expanded ? toolButtons : undefined}
+  />
+{/snippet}
 {#snippet portraitTools()}
-  <div class="portrait-tools">
-    {#if picking}
-      <TimeBar
-        start={leftEdge}
-        lastDay={catalog.lastDay}
-        at={filters.at}
-        {time}
-        {toggleMode}
-        {duringBurn}
-        {previewCount}
-        change={setTime}
-        refresh={query}
-        show={picking}
-        {setPicker}
-        controls={toolButtons}
-      />
+  <div class={['portrait-tools', { 'open-tools': expanded }]}>
+    {#if expanded}
+      {@render searchOrFilters(true)}
+      {#if inlineTime}{@render timeline(true)}{/if}
+      <div class="portrait-main">{@render resultSummary()}</div>
+    {:else if picking}
+      {@render timeline(true)}
     {:else}
       <div class="portrait-main">
         {@render toolButtons()}
@@ -862,10 +1218,7 @@
           class="icon"
           aria-label="Clear search"
           onpointerdown={(e) => e.preventDefault()}
-          onclick={() => {
-            change({ text: '' })
-            input?.focus()
-          }}
+          onclick={clearSearch}
         >
           <X size={18} />
         </button>{:else}<kbd>/</kbd>{/if}
@@ -893,9 +1246,12 @@
         </button>
       {/each}
     </div>
-    {#if timePill || experience || showPast}
+    {#if timePill || experience || pastEnabled || ongoing}
       <div class="applied">
-        {#if showPast}<button onclick={removePast} aria-label="Remove Show past events">
+        {#if ongoing}<button onclick={() => setOngoing(false)} aria-label={'Remove ' + ongoingLabel}>
+            {ongoingLabel}<X size={14} />
+          </button>{/if}
+        {#if pastEnabled}<button onclick={removePast} aria-label="Remove Show past events">
             Show past events <X size={14} />
           </button>{/if}
         {#if timePill}<button onclick={() => change({ at: null })}>
@@ -927,6 +1283,7 @@
       </div>
     {/if}
   </div>
+  {#if inlineTime}<div class="portrait-tools">{@render timeline(true)}</div>{/if}
   <div class="result-head">
     {@render resultSummary()}
   </div>
@@ -972,7 +1329,8 @@
       'result',
       entry.kind,
       {
-        highlight: hovered === entry.id,
+        highlight: hovered === entry.id || currentRow === rowId(entry.id, start),
+        current: currentRow === rowId(entry.id, start),
         past: slot && time.ended(slot),
         underway: slot && resultTime !== null && active(slot, selectedTime),
       },
@@ -1011,6 +1369,14 @@
                 </span>{/if}
             </span><i></i>{/if}
           {@render address(entry, true)}
+          {#if pace && marked && resultTime !== null}
+            <span
+              class="trip"
+              title="Straight-line estimate from your marked location at the selected time"
+            >
+              {travelLabel(marked, entry, slot, resultTime, pace)}
+            </span>
+          {/if}
         </span>
       </span>
     </button>
@@ -1032,6 +1398,21 @@
   </div>
 {/snippet}
 
+{#snippet greeting(farewell = false)}
+  <Welcome
+    {farewell}
+    detail={welcomeDetail}
+    year={catalog.year}
+    audience={filters.audience}
+    setAudience={(audience) => change({ audience }, false)}
+    {connected}
+    {showPhotos}
+    {setPhotos}
+    browse={() => browseCity()}
+    coffee={() => browseCity(true)}
+    welcome={atMan}
+  />
+{/snippet}
 {#snippet clockSettings()}
   <form
     class="simulation"
@@ -1046,7 +1427,7 @@
     <h3><Clock3 size={18} /> Simulate Now <small>Black Rock City · {catalog.year}</small></h3>
     <p>The timeline behaves differently during Burn week. You can set app time here.</p>
     <select aria-label="Burn week day" name="day">
-      {#each Array.from({ length: 1 + (catalog.lastDay - opening) / day }, (_, i) => opening + i * day) as date}
+      {#each [...days, catalog.lastDay + day] as date}
         <option value={date} selected={weekday(date) === 'Wed'}>
           {weekday(date)}, {shortDate(date)}
         </option>
@@ -1059,7 +1440,7 @@
 {@render header(compact ? toolbar : undefined, time.playa, developer ? clockSettings : undefined)}
 {#if simulatedOffset !== undefined}
   <div class="advisory simulation-status">
-    Simulated · {weekday(now)}, {shortDate(now)} · {time.clock(now)}
+    Simulated · {weekday(minute)}, {shortDate(minute)} · {time.clock(minute)}
     <button aria-label="Reset simulated time" onclick={() => simulate()}>Reset</button>
   </div>
 {/if}
@@ -1079,17 +1460,31 @@
     class="sidebar"
     bind:this={sidebar}
     style:min-height={portrait.current && layout === 'split' && preview === undefined
-      ? `min(100%, ${minimumSheet}px)`
+      ? `min(100%, ${split === undefined ? initialSheet : gripHeight}px)`
       : undefined}
+    style:--grip-height={portrait.current ? gripHeight + 'px' : undefined}
     style:--split={fraction === undefined ? undefined : fraction * 100 + '%'}
     aria-label={itinerary ? 'Saved items' : 'Explore'}
   >
+    {#if portrait.current && layout !== 'map'}
+      {const action = $derived(layout === 'list' ? 'Restore split view' : 'Maximize list')}
+      <button class="list-toggle" aria-label={action} title={action} onclick={toggleList}>
+        {#if layout === 'list'}<Minimize2 size={17} />{:else}<Maximize2 size={17} />{/if}
+      </button>
+    {/if}
     {#if !compact}{@render grip()}{/if}
     <div class="explorer" hidden={itinerary} inert={!!id}>
-      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{/if}
+      {#if portrait.current && layout !== 'map'}{@render portraitTools()}{:else if !mobile}{@render tools()}{:else if inlineTime}<div
+          class="portrait-tools"
+        >
+          {@render timeline(true)}
+        </div>{/if}
       <div
-        class={['results', { sticky, places: isPlace(filters.kind), distances: marked && !pausedTime }]}
-        role={grouped ? 'region' : 'list'}
+        class={[
+          'results',
+          { sticky, places: isPlace(filters.kind), trips: !!pace, distances: marked && !pausedTime },
+        ]}
+        role={bookend || grouped ? 'region' : 'list'}
         style:--heading-height={headingHeight + 'px'}
         aria-label="Results"
         aria-busy={searching}
@@ -1098,9 +1493,31 @@
         onscroll={scrollResults}
       >
         <div class="measure" bind:clientHeight={measuredRow}></div>
-        {#if broken}
+        {#if bookend}
+          {#key goodbye}{@render greeting(goodbye)}{/key}
+        {:else if broken}
           <div class="empty">
             Search could not start.<button class="outline" onclick={init}>Retry search</button>
+          </div>
+        {:else if !searching && !results.length && ongoing}
+          <div class="empty gap" role="status">
+            <Moon aria-hidden="true" />
+            <h2>{nextMatch ? 'Nothing underway just yet' : 'Nothing underway'}</h2>
+            <p>
+              No {filters.text.trim() ? '“' + filters.text.trim() + '” ' : ''}events match {time.underway(
+                selectedTime,
+                duringBurn,
+              )}.
+            </p>
+            {#if nextMatch}
+              <p>Up next · <strong>{nextMatch.name}</strong> · {time.compact(nextMatch.start)}</p>
+              <button class="primary" onclick={() => change({ at: nextMatch!.start })}>
+                Jump to next event
+              </button>
+            {:else}
+              <p>No later matches this week. Try another time or explore the full schedule.</p>
+            {/if}
+            <button class="outline" onclick={() => setOngoing(false)}>Turn off Underway</button>
           </div>
         {:else if !searching && !results.length}
           <div class="empty">
@@ -1115,7 +1532,14 @@
                 class="outline"
                 onclick={() => {
                   showPast = false
-                  change({ kind: 'all', categories: [], text: '', at: null })
+                  change({
+                    kind: 'all',
+                    categories: [],
+                    features: [],
+                    text: '',
+                    at: null,
+                    ongoing: false,
+                  })
                 }}
               >
                 Clear all filters
@@ -1170,6 +1594,52 @@
         <div class="itinerary-mode">
           {catalog.year} · Black Rock City <TimeSwitch playa={time.playa} toggle={toggleMode} />
         </div>
+        <div class="agenda-tools">
+          <button class="outline" aria-pressed={!agenda} onclick={() => (agenda = false)}>List</button>
+          <button class="outline" aria-pressed={agenda} onclick={() => (agenda = true)}>Agenda</button>
+          <button class="outline" onclick={() => editPlan()}>+ Add plan</button>
+        </div>
+        {#if shownPlans.some((p) => p.slot)}<button class="outline" onclick={() => (exporting = true)}>
+            Export {agenda ? 'day' : 'week'}
+          </button>{/if}
+        {#if exporting}<AgendaExport
+            year={catalog.year}
+            plans={shownPlans.map((plan) => {
+              const e = plan.entry
+              const place = e.venue && entries.get(e.venue)
+              return place
+                ? {
+                    ...plan,
+                    entry: { ...e, address: [place.name, e.address].filter(Boolean).join(' · ') },
+                  }
+                : plan
+            })}
+            close={() => (exporting = false)}
+          />{/if}
+        {#if agenda}
+          <div class="agenda-tools">
+            <select
+              aria-label="Agenda day"
+              value={daySelected}
+              onchange={(event) => (date = Number(event.currentTarget.value))}
+            >
+              {#each days as d}<option value={d}>{fullDay(d)}</option>{/each}
+            </select>
+            {#if duringBurn}<button onclick={() => (date = undefined)}>
+                Today · {time.clock(minute)}
+              </button>{/if}
+          </div>
+          {#if !blocks.size}<p class="fine">Nothing scheduled for {fullDay(daySelected)}.</p>{/if}
+        {/if}
+        {#if editor}<PlanEditor
+            {...editor}
+            {days}
+            {entries}
+            year={catalog.year}
+            initialDate={daySelected}
+            {updatePlan}
+            close={() => (editor = undefined)}
+          />{/if}
         {#if !plans.length}
           <div class="empty">
             <Bookmark />
@@ -1178,46 +1648,148 @@
             <button class="primary" onclick={explore}>Explore the playa</button>
           </div>
         {/if}
-        {#each plans as plan, i (plan.key)}
+        {#if noting}
+          <dialog
+            aria-label="Private note"
+            {@attach (node) => {
+              node.showModal()
+            }}
+            onclose={() => (noting = undefined)}
+          >
+            <form
+              class="plan-form"
+              onsubmit={async (event) => {
+                event.preventDefault()
+                if (noting && (await updatePlan({ ...noting, note: draftNote.trim() || undefined })))
+                  noting = undefined
+              }}
+            >
+              <h2>{noting.entry.name}</h2>
+              {#if noting.slot}<small>{time.stamp(noting.slot.start)}</small>{/if}
+              <label>
+                Private note on this device<textarea rows="4" bind:value={draftNote}></textarea>
+              </label>
+              <div>
+                <button type="button" onclick={() => (noting = undefined)}>Cancel</button>
+                {#if noting.note}<button
+                    type="button"
+                    onclick={async () => {
+                      if (noting && (await updatePlan({ ...noting, note: undefined })))
+                        noting = undefined
+                    }}
+                  >
+                    Delete note
+                  </button>{/if}
+                <button class="primary">Save note</button>
+              </div>
+            </form>
+          </dialog>
+        {/if}
+        {#each shownPlans as plan, i (plan.key)}
+          {const block = $derived(agenda ? blocks.get(plan.key) : undefined)}
+          {#if block?.gap}<p class="gap">
+              {time.span(block.gap)} · {gapLength(block.gap)} with nothing saved
+            </p>{/if}
+          {#if block?.overlap}<strong class="fine">Overlaps another plan</strong>{/if}
           {const e = $derived(entries.get(plan.entry.id) ?? plan.entry)}
           {const heading = $derived(plan.slot ? time.day(plan.slot.start) : 'Places & unscheduled')}
-          {const previous = $derived(plans[i - 1]?.slot)}
-          {#if i === 0 || heading !== (previous ? time.day(previous.start) : 'Places & unscheduled')}<h3>
+          {const previous = $derived(shownPlans[i - 1]?.slot)}
+          {#if (!agenda || !plan.slot) && (i === 0 || heading !== (previous ? time.day(previous.start) : 'Places & unscheduled'))}<h3>
               <CalendarDays size={17} />{heading}
             </h3>{/if}
-          <div class={['plan-row', e.kind, { past: plan.slot && time.ended(plan.slot) }]}>
-            <button
-              class="link-row"
-              id={'row-' + e.id + '-' + i}
-              onclick={() => openEntry(e, plan.slot)}
-            >
+          {const savedRow = $derived(rowId(e.id, plan.slot?.start ?? null))}
+          <div
+            class={[
+              'plan-row',
+              e.kind,
+              { current: currentRow === savedRow, past: plan.slot && time.ended(plan.slot) },
+            ]}
+          >
+            <button class="link-row" id={'row-' + savedRow} onclick={() => openEntry(e, plan.slot)}>
               {const Icon = $derived(listingIcon(e))}
               <Icon size={20} aria-hidden="true" />
               <span>
                 {#if plan.slot}<b>
-                    {time.playa
-                      ? time.summary(plan.slot)
-                      : time.span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
+                    {#if plan.personal}{plan.visitId ? 'Visit' : 'Personal'} ·
+                    {/if}
+                    {#if agenda && plan.slot.start < daySelected}From {weekday(plan.slot.start)} ·
+                    {/if}
+                    {#if agenda && duringBurn && active(plan.slot, minute)}Underway now ·
+                    {/if}
+                    {plan.slot.start === plan.slot.end
+                      ? time.clock(plan.slot.start)
+                      : time.playa && !agenda
+                        ? time.summary(plan.slot)
+                        : time.span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
                       · Ended{/if}
                   </b>{:else}<b>{e.category}</b>{/if}
                 {@render listingTitle(e)}{@render address(e)}
-                {#if !entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end))}<small>
+                {#if !plan.personal && (!entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end)))}<small>
                     Saved before a schedule change
                   </small>{/if}
               </span>
             </button>
-            <button
-              class="icon booked"
-              aria-label={'Remove ' + e.name}
-              onclick={() => save(plan.entry, plan.slot)}
-            >
-              <Bookmark size={20} fill="currentColor" />
-            </button>
+            {#if plan.personal}
+              <button
+                class="icon"
+                aria-label="Cancel plan {e.name}"
+                onclick={() => {
+                  if (confirm('Cancel this plan and remove its note?')) void updatePlan(plan, true)
+                }}
+              >
+                <X size={18} />
+              </button>
+            {:else}
+              <button
+                class="icon booked"
+                aria-label={'Remove ' + e.name}
+                onclick={() => save(plan.entry, plan.slot)}
+              >
+                <Bookmark size={20} fill="currentColor" />
+              </button>
+            {/if}
+          </div>
+          <div class="plan-actions">
+            {#if plan.note}<p class="private-note">{plan.note}</p>{/if}
+            {#if plan.personal}
+              <button onclick={() => editPlan(plan)}>Edit plan</button>
+              {#if e.venue && entries.has(e.venue)}<button
+                  onclick={() => openEntry(entries.get(e.venue!)!)}
+                >
+                  View {entries.get(e.venue)?.name}
+                </button>{/if}
+            {:else}
+              {#if e.kind !== 'event'}<button onclick={() => editPlan(undefined, e)}>
+                  Plan a visit
+                </button>{/if}
+              <button
+                onclick={() => {
+                  noting = plan
+                  draftNote = plan.note ?? ''
+                }}
+              >
+                {plan.note ? 'Edit note' : 'Add note'}
+              </button>{/if}
           </div>
         {/each}
       </section>
     {/if}
-    {#if id && visit}
+    {#if welcomeDetail}
+      <section
+        class="details welcome-detail"
+        aria-label="Welcome Home"
+        tabindex="-1"
+        {@attach (node) => {
+          node.focus({ preventScroll: true })
+        }}
+      >
+        <div class="detail-controls">
+          <button onclick={back}>← Back</button>
+          <button class="icon" onclick={close} aria-label="Close Welcome Home"><X size={20} /></button>
+        </div>
+        {@render greeting()}
+      </section>
+    {:else if id && visit}
       {#key visit}<Details
           {torille}
           {visit}
@@ -1232,6 +1804,9 @@
           {entries}
           {saved}
           open={openEntry}
+          cursor={sequence && { index: sequence.index, count: sequence.items.length }}
+          step={stepCard}
+          childRow={childRows.get(visit.key)}
           {back}
           {close}
           {save}
@@ -1241,39 +1816,43 @@
   </section>
   <section class="map" aria-label="Black Rock City map">
     <CityMap
+      bind:this={cityMap}
       {torille}
       city={catalog.city}
       {marked}
       {choosingDistance}
+      choosingTrip={pendingSort && isTrip(pendingSort)}
       {locationChanged}
       cancelDistance={finishDistance}
       {units}
       {distance}
       timeSlider={compact && minimal && filters.at !== null}
-      pins={choosingDistance ? [] : pins}
+      greeting={welcomeDetail || bookend
+        ? welcomeDetail || !goodbye
+          ? 'Welcome Home'
+          : 'Until Next Time'
+        : undefined}
+      {atMan}
+      pins={choosingDistance || bookend ? [] : pins}
+      fills={bookend || id || itinerary ? undefined : mappedResults.fills}
+      visible={id || itinerary ? undefined : visible}
+      {listOnly}
+      listShown={layout !== 'map' && !!height}
+      {mapTime}
+      showPast={pastEnabled}
+      {ongoing}
+      {time}
       {selected}
       {hovered}
       {visit}
       {id}
       {entries}
-      open={(e) => openEntry(e)}
+      open={openEntry}
       highlight={(v) => (hovered = v)}
     />
-    <!-- Landscape opens the full-width track low on the map, leaving room to drag up. -->
-    {#if !choosingDistance && !id && !itinerary && (!mobile || layout === 'map' || (compact && (minimal || picking)))}<TimeBar
-        show={picking}
-        {setPicker}
-        start={leftEdge}
-        lastDay={catalog.lastDay}
-        at={filters.at}
-        {time}
-        {toggleMode}
-        {duringBurn}
-        quick={compact && minimal}
-        {previewCount}
-        change={setTime}
-        refresh={query}
-      />{/if}
+    {#if !choosingDistance && !id && !itinerary && (expanded ? !pausedTime && !inlineTime : !mobile || layout === 'map' || (compact && (minimal || picking)))}
+      {@render timeline(false)}
+    {/if}
   </section>
   <button
     class="layout"
@@ -1294,10 +1873,12 @@
   withKind={mobile}
   hasTour={!!tour}
   bind:this={filterDialog}
+  bind:listOnly
   {filters}
   {activities}
   {hasProfiles}
-  {showPast}
+  {ongoingLabel}
+  showPast={pastEnabled}
   change={applyFilters}
   count={searching || broken ? '' : countLabel(resultCount, filters.kind, true)}
 />

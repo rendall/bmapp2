@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { serve } from './server.ts'
+import { useCompact } from './compact.ts'
+
+test.beforeEach(async ({ page }) => useCompact(page))
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -10,7 +13,7 @@ test.use({
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const slider = (page: Page) => page.getByRole('slider', { name: 'Timeline' })
-const pin = (page: Page, name: string) => page.locator('.pin[title*="' + name + '"]')
+const pin = (page: Page, name: string) => page.locator('.pin.inView[title*="' + name + '"]')
 const results = (page: Page) => page.locator('.results[aria-busy=false]')
 
 async function open(page: Page, origin: string, year = 2026) {
@@ -62,7 +65,7 @@ test('land at the next start, scroll up to the soonest ending session and down i
     await expect(page.getByText('3,553 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe('Cameltopia Hump Day Party')
     await expect(pin(page, 'Cameltopia')).toHaveCount(1)
-    await expect(page.getByText(/Starting soon|Already underway/)).toHaveCount(0)
+    await expect(results(page).getByText(/Starting soon|Already underway/)).toHaveCount(0)
     const list = results(page)
     await list.evaluate((el) => {
       el.scrollTop -= el.querySelector('.result')!.clientHeight
@@ -223,7 +226,12 @@ test('the compact time picker combines the date and time, and spans both landsca
     ]) {
       await page.setViewportSize({ width, height })
       await expect(picker).toBeInViewport({ ratio: 1 })
-      expect((await picker.boundingBox())!.height).toBeLessThan(100)
+      const option = picker.getByRole('checkbox', { name: /Only show events underway/ })
+      await expect(option).toBeInViewport({ ratio: 1 })
+      // Keep the original controls compact, allowing one touch row for Underway.
+      expect(
+        (await picker.boundingBox())!.height - (await picker.locator('.ongoing').boundingBox())!.height,
+      ).toBeLessThan(100)
       expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect(button(page, 'Collapse time controls')).toBeInViewport({ ratio: 1 })
       const track = (await slider(page).boundingBox())!
@@ -413,6 +421,7 @@ test('an offline guide enters and leaves Burn week on Playa time', async ({ page
     await expect(slider(page)).toBeEnabled()
     await expect(slider(page)).toHaveAttribute('max', '767')
     await button(page, 'Collapse time controls').tap()
+    await button(page, 'Explore the week').tap()
     await expect(page.getByText('7,830 results')).toBeVisible()
   } finally {
     await site.stop()
@@ -446,7 +455,7 @@ test('the chosen occurrence drives the pin, hint, details and saved plan offline
     await expect(matched).toContainText('2:30 PM')
     await expect(page.locator('.slot .booked')).toHaveCount(1)
     await expect(matched.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
-    await button(page, 'Back').tap()
+    await button(page, 'Close details').tap()
     await expect(thu).toBeInViewport()
     await button(page, 'Explore by time').tap()
     await button(page, 'Collapse time controls').tap()
@@ -479,6 +488,7 @@ test('the 2026 Kid-friendly timeline counts sessions all the way to opening midn
     await expect(slider(page)).toHaveValue('346')
     await select(page, 0)
     await button(page, 'Collapse time controls').tap()
+    await button(page, 'Close Welcome Home').tap()
     await expect(page.getByText('105 sessions')).toBeVisible()
     const firstSession = await first(page)
     await page.locator('.result .save').first().tap()
@@ -500,6 +510,7 @@ test('the 2026 Kid-friendly timeline counts sessions all the way to opening midn
     await button(page, 'Explore by time').tap()
     await select(page, 0)
     await button(page, 'Collapse time controls').tap()
+    await button(page, 'Close Welcome Home').tap()
     await expect(page.getByText('105 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe(firstSession)
     await expect(page.locator('.result .save').first()).toHaveAccessibleName('Unsave ' + firstSession)
@@ -524,9 +535,9 @@ test('Playa Time keeps complete event, venue and saved schedules offline while E
     await page.getByRole('searchbox').fill('Giant Ladder Ball')
     await button(page, 'Done searching').tap()
     await button(page, 'Expand list').tap()
-    await expect(page.getByText('4 sessions')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '4 sessions', exact: true })).toBeVisible()
     await expect(page.locator('.result.past')).toHaveCount(0)
-    await expect(page.locator('.underway')).toContainText('Ends tonight at 9 PM')
+    await expect(page.locator('.result.underway')).toContainText('Ends tonight at 9 PM')
     await page.locator('.result-info').first().tap()
     const slots = page.locator('.slot')
     await expect(slots).toHaveCount(6)
@@ -588,14 +599,14 @@ test('mode choice survives relaunch and year changes, with a fixed opening Sunda
     await button(page, 'Switch to Playa Time').tap()
     await page.context().setOffline(false)
     await open(page, site.origin, 2015)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday at midnight')
     await expect(button(page, 'Now')).toHaveCount(0)
     await expect(button(page, 'Refresh at Now')).toHaveCount(0)
     await select(page, 96 + 9 * 4)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Tomorrow at 9 AM')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Monday at 9 AM')
     await page.clock.setFixedTime(new Date('2026-09-05T05:30:00-07:00'))
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Tomorrow at 9 AM')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Monday at 9 AM')
     await button(page, 'Switch to Default Time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Monday, Aug 31, 9:00 AM')
     await slider(page).press('Home')
@@ -695,7 +706,7 @@ test('browsing is independent of simulated Now, including after sleep and across
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 12 minutes')
     await toggleDeveloper(page, false)
     await expect(page.locator('.simulation-status')).toHaveCount(0)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday at midnight')
     await button(page, 'Switch to Default Time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:00 AM')
   } finally {
@@ -703,9 +714,7 @@ test('browsing is independent of simulated Now, including after sleep and across
   }
 })
 
-test('the test clock belongs to one guide and resets at week end, year change and reload', async ({
-  page,
-}) => {
+test('the test clock shows Exodus, resets on request and stays in one guide', async ({ page }) => {
   const site = await serve()
   try {
     await page.clock.setFixedTime(new Date('2026-09-02T14:30:00-07:00'))
@@ -715,9 +724,14 @@ test('the test clock belongs to one guide and resets at week end, year change an
     await page.clock.setFixedTime(new Date('2026-09-02T14:31:00-07:00'))
     await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
     const status = page.locator('.simulation-status')
+    await expect(status).toContainText('Mon, Sep 7 · 12:00 AM')
+    await expect(page.getByText('Explore the week')).toBeVisible()
+    await button(page, 'Close Until Next Time').tap()
+    await expect(page.locator('.result-info').first()).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('bmapp.greeting.2026'))).toBeNull()
+    await button(page, 'Reset simulated time').tap()
     await expect(status).toHaveCount(0)
-    await button(page, 'Switch to Default Time').tap()
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:31 PM')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await simulate(page, '00:00', 'Sun, Aug 30')
     await expect(status).toContainText('Sun, Aug 30 · 12:00 AM')
     await page.context().setOffline(false)
@@ -774,6 +788,46 @@ test('a live start stays in place, updating until it ends or the reader refreshe
     await results(page).waitFor()
     await expect(soonest).toHaveCount(0)
     expect(errors).toEqual([])
+  } finally {
+    await site.stop()
+  }
+})
+
+test('opening Sunday coffee pins preview Wednesday during a drag and reset on cancel', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-08-30T00:00:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button(page, 'Search').tap()
+    await page.getByRole('searchbox').fill('coffee')
+    await results(page).waitFor()
+    await expect(page.locator('.pin.timed').first()).toBeVisible()
+    // The number of stacks varies with screen size. All 87 mapped matches must survive.
+    const pins = page.locator('.pin.timed')
+    const listings = await pins.evaluateAll((nodes) =>
+      nodes.reduce((sum, pin) => {
+        const label = pin.getAttribute('aria-label') ?? ''
+        return sum + (label.startsWith('Map: ') ? 1 : Number.parseInt(label, 10))
+      }, 0),
+    )
+    expect(listings).toBe(87)
+    await expect(pins.locator('b')).toHaveCount(0)
+    await expect(pins.locator('.back.far').first()).toBeVisible()
+    await expect(page.locator('.pin.underway')).toHaveCount(0)
+    await button(page, 'Done searching').tap()
+    await button(page, 'Explore by time').tap()
+    const bounds = (await slider(page).boundingBox())!
+    const drag = await touchTrack(page, bounds)
+    await drag('touchStart', 10, 16)
+    await drag('touchMove', 10 + ((bounds.width - 20) * 330) / 767, 16)
+    await expect(page.locator('.pin.underway').first()).toBeVisible()
+    await drag('touchCancel')
+    await expect(page.locator('.pin.underway')).toHaveCount(0)
+    await expect(slider(page)).toHaveValue('0')
   } finally {
     await site.stop()
   }

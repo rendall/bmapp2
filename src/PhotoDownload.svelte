@@ -16,12 +16,7 @@
   const collection = $derived(album(year))
   const count = $derived(collection.saved.size)
   const total = $derived(collection.total)
-  const complete = $derived(count > 0 && count === total && !collection.message)
-  const size = $derived(
-    collection.bytes < 1e6
-      ? Math.ceil(collection.bytes / 1000) + ' KB'
-      : (collection.bytes / 1e6).toFixed(1) + ' MB',
-  )
+  const complete = $derived(collection.complete)
   const action = $derived(complete ? 'Refresh' : collection.requested ? 'Resume' : 'Download')
   function download() {
     if (!photos.enabled) photos.set(true)
@@ -37,7 +32,7 @@
       {#if removing === year}Guide stays saved.
       {:else if count || collection.controller || collection.requested}
         {#if complete && !collection.controller}<Check size={13} />{/if}
-        {count.toLocaleString()}{total ? '/' + total.toLocaleString() : ''} saved · <b>{size}</b>
+        {collection.progress} · <b>{collection.size}</b>
       {:else if total}{total.toLocaleString()} photos{/if}
     </small>
   </div>

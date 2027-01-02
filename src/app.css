@@ -558,6 +558,11 @@ nav b {
   height: 1px;
   background: var(--line);
 }
+.plan-row.current,
+.result.current {
+  box-shadow: inset 3px 0 var(--red);
+  background: var(--shade);
+}
 .result:hover,
 .result.highlight {
   background: var(--shade);
@@ -669,12 +674,25 @@ nav b {
   font-weight: 530;
   letter-spacing: -0.005em;
 }
+.results.trips :is(.measure, .result) {
+  height: calc(var(--row) + 18px);
+}
+.trips .trip {
+  line-height: 1.15;
+}
+@media (max-width: 370px) {
+  .results.trips :is(.measure, .result) {
+    height: calc(var(--row) + 32px);
+  }
+}
+.trips .metadata,
 .metadata:has(.distance) {
   flex-direction: column;
   align-items: stretch;
   line-height: 1.2;
   gap: 1px;
 }
+.trips .metadata i,
 .metadata:has(.distance) i {
   display: none;
 }
@@ -1336,7 +1354,6 @@ dialog::backdrop {
 .map-button,
 .zooms,
 .timebar,
-.layers,
 .cluster {
   box-shadow: var(--shadow);
   background: var(--panel);
@@ -1361,21 +1378,13 @@ dialog::backdrop {
 .zooms .map-button:first-child {
   border-bottom: 1px solid var(--line);
 }
-.layers,
 .cluster {
   position: absolute;
   width: 160px;
   padding: 8px;
   right: 54px;
 }
-.layers button {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-  width: 100%;
-  height: 38px;
-  padding: 0 10px;
-}
+
 .cluster {
   width: min(90%, 310px);
   max-height: 70%;
@@ -1621,7 +1630,7 @@ dialog::backdrop {
     user-select: none;
     cursor: ns-resize;
     width: 120px;
-    height: 28px;
+    height: var(--grip-height, 28px);
     pointer-events: auto;
   }
   .grip span {
@@ -1723,7 +1732,11 @@ dialog::backdrop {
   }
   .itinerary,
   .details {
-    top: 23px;
+    top: var(--grip-height, 23px);
+  }
+  /* Leave room for the first session below a venue thumbnail. */
+  .guide:not(.listOnly) .detail-intro:has(figure img:not([hidden])) + h3 {
+    margin-block: 12px 2px;
   }
   .detail-controls {
     padding-block: 1px;
@@ -1766,9 +1779,7 @@ dialog::backdrop {
     border-bottom: 0;
     border-right: 1px solid var(--line);
   }
-  .maptools .layers {
-    bottom: 42px;
-  }
+
   .mapOnly .maptools {
     display: grid;
   }
@@ -1788,13 +1799,10 @@ dialog::backdrop {
     width: 36px;
     height: 37px;
   }
-  .maptools > .map-button:first-child,
   .scale {
     display: none;
   }
-  .mapOnly .maptools > .map-button:first-child {
-    display: flex;
-  }
+
   .mapOnly .maptools {
     bottom: 80px;
   }
@@ -1815,6 +1823,7 @@ dialog::backdrop {
     border-width: 2px;
   }
   .layout,
+  .list-toggle,
   .show-results {
     display: inline-flex;
     position: absolute;
@@ -1823,6 +1832,12 @@ dialog::backdrop {
   }
   .layout {
     top: 10px;
+  }
+  .list-toggle {
+    top: calc((var(--grip-height) - 36px) / 2);
+  }
+  .layout,
+  .list-toggle {
     left: 12px;
     width: 36px;
     height: 36px;
@@ -1973,7 +1988,17 @@ dialog::backdrop {
 }
 /* Keep short portrait panes usable without moving the divider. */
 @media (orientation: portrait) and (max-width: 900px) {
+  /* Like details and Saved, keep the explorer entirely below the handle. */
+  .explorer {
+    position: absolute;
+    /* Portrait CSS can apply before the grip mounts on rotation. Keep the
+       list bounded in that frame so the browser preserves its scroll offset. */
+    inset: var(--grip-height, 0px) 0 0;
+    height: auto;
+    overflow: clip;
+  }
   .sidebar {
+    padding-top: 0;
     container: sheet / size;
     /* Focus must never scroll the grip out of the sheet. The results, details
        and Saved panes each handle their own scrolling. */
@@ -2002,9 +2027,38 @@ dialog::backdrop {
       display: none;
     }
   }
-  @container sheet (height < 400px) {
+  @container sheet (height < 444px) {
     .results:not(.distances) {
       --row: 88px;
+    }
+  }
+  /* Fold whole rows as room runs out. Keep the controls mounted so that
+     restoring a taller split preserves the search, filters and time. */
+  @container sheet (height < 344px) {
+    .portrait-tools .timebar.permanent {
+      display: none;
+    }
+  }
+  @container sheet (height < 262px) {
+    .open-tools .portrait-main {
+      display: none;
+    }
+  }
+  @container sheet (height < 218px) {
+    .portrait-tools .active-tags {
+      display: none;
+    }
+  }
+  @container sheet (height < 176px) {
+    .portrait-tools {
+      display: none;
+    }
+  }
+  @container sheet (height < 88px) {
+    .explorer,
+    .details,
+    .itinerary {
+      visibility: hidden;
     }
   }
   @container sheet (236px <= height < 312px) {
@@ -2219,4 +2273,149 @@ dialog::backdrop {
   color: inherit;
   font-weight: 650;
   margin-bottom: 4px;
+}
+.plan-form {
+  padding: 20px;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+}
+.plan-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+  min-width: 0;
+}
+.plan-form :is(textarea, input, select) {
+  border: 1px solid var(--line);
+  font: inherit;
+  font-weight: 400;
+  background: var(--paper);
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+}
+.plan-actions,
+.plan-form > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plan-actions {
+  font-size: 14px;
+  padding-left: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-row:has(+ .plan-actions) {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.plan-actions button,
+.plan-form button {
+  font-weight: 650;
+  min-height: 44px;
+  color: var(--action);
+}
+.plan-form button.primary {
+  margin-left: auto;
+  color: var(--paper);
+}
+.private-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex-basis: 100%;
+  margin: 4px 0;
+  color: var(--secondary);
+}
+.agenda-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0;
+}
+.agenda-tools button {
+  padding: 8px 11px;
+  font-weight: 650;
+}
+.agenda-tools button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--action);
+}
+.agenda-tools select {
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 8px;
+  border-radius: 10px;
+}
+.itinerary .gap {
+  padding: 12px 0;
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 650;
+}
+button.man {
+  pointer-events: auto;
+  min-width: 40px;
+  min-height: 40px;
+  transform: translate(-50%, -50%);
+}
+button.man.greeting {
+  transform: translate(-50%, calc(-100% - 9px));
+  z-index: 2;
+  filter: drop-shadow(0 3px 6px #3317014d);
+}
+.man.greeting span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1;
+  background: #fffefa;
+  color: #31251e;
+  border-radius: 28px;
+  padding: 8px 17px 8px 10px;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+  text-shadow: none;
+  transform-origin: 50% calc(100% + 9px);
+  animation: breathe 5.6s ease-in-out infinite;
+}
+.man.greeting span::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 0 0 4px;
+  background: #fffefa;
+  transform: rotate(45deg);
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 2px #fffefa40;
+  }
+  50% {
+    transform: scale(1.038);
+    box-shadow: 0 0 14px 6px #fffefa66;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .man.greeting span {
+    animation: none;
+  }
+}
+
+/* The one-time download notice should leave the welcome actions visible. */
+#app:has(.man.greeting) .notice {
+  top: calc(var(--bar) + 10px);
+  bottom: auto;
 }

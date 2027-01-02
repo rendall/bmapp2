@@ -31,7 +31,7 @@
   import Guide from './Guide.svelte'
   import { forgetVisits } from './lib/torille.svelte.ts'
   import { storeMapLocation } from './lib/mapLocation.ts'
-  import type { Catalog, Entry, Slot } from './lib/catalog.ts'
+  import { bookmarkId, type Catalog, type Entry, type Slot } from './lib/catalog.ts'
   import {
     openLibrary,
     handledYear,
@@ -365,7 +365,7 @@
 
   function navigate(
     plan: boolean,
-    { entry, card, replace }: { entry?: Entry; card?: CardPosition; replace?: boolean } = {},
+    { entry, card, replace }: { entry?: Pick<Entry, 'id'>; card?: CardPosition; replace?: boolean } = {},
   ) {
     visit?.flush()
     visit?.leave()
@@ -375,7 +375,11 @@
       '/' +
       current +
       (entry ? '/' + encodeURIComponent(entry.id) : '')
-    const state = { depth: entry ? (history.state?.depth ?? 0) + 1 : 0, year: current, card }
+    const state = {
+      depth: entry ? (history.state?.depth ?? 0) + (replace ? 0 : 1) : 0,
+      year: current,
+      card,
+    }
     if (replace) history.replaceState(state, '', path)
     else history.pushState(state, '', path)
     readRoute()
@@ -433,6 +437,7 @@
       years = editions(bundled, await db.get('preferences', 'editions'))
       const previous = await db.get('preferences', 'selected')
       const preferred = typeof previous === 'number' ? previous : undefined
+      photos.initialize(preferred === undefined && !available.length)
       handled = await handledYear(db)
       const linked = yearFromRoute()
       const direct = linked && history.state?.depth === undefined
@@ -550,7 +555,29 @@
       saving--
     }
   }
+  async function updatePlan(plan: Favorite, remove = false) {
+    if (plan.year !== current) return false
+    saving++
+    try {
+      const key: [number, string] = [plan.year, plan.key]
+      if (remove) await db.delete('saved', key)
+      else await db.put('saved', plan, key)
+      const updated = await savedFor(db, plan.year)
+      if (plan.year === current) saved = updated
+      return true
+    } catch (err) {
+      flash('Could not update your itinerary. ' + problem(err))
+      return false
+    } finally {
+      saving--
+    }
+  }
   async function save(entry: Entry, slot?: Slot) {
+    if (
+      saved.get(bookmarkId(entry.id, slot?.start))?.note &&
+      !confirm('Remove this bookmark and its private note?')
+    )
+      return
     const year = current
     saving++
     try {
@@ -725,16 +752,22 @@
       {header}
       {connected}
       showPhotos={photos.enabled}
+      setPhotos={(enabled) => {
+        photos.set(enabled)
+        return !photos.failed
+      }}
+      openWelcome={() => navigate(itinerary, { entry: { id: 'welcome-home' } })}
       catalog={data}
       bind:controlsHidden
       {saved}
       {save}
+      {updatePlan}
       {itinerary}
       {id}
       {visit}
       {back}
       close={closeDetails}
-      open={(entry, card) => navigate(itinerary, { entry, card })}
+      open={(entry, card, replace) => navigate(itinerary, { entry, card, replace })}
       explore={() => navigate(false)}
     />
   {/key}
