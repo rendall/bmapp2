@@ -246,7 +246,8 @@
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
   const mobile = $derived(landscape.current || portrait.current)
   const expanded = $derived(browsing.expanded)
-  const inlineTime = $derived(expanded && !pausedTime && layout !== 'map' && !minimal)
+  const inlineTime = $derived(expanded && layout !== 'map' && !minimal)
+  const placeTimeline = $derived(expanded && pausedTime)
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
@@ -881,7 +882,12 @@
   // Keep the same intervals for the whole gesture.
   const draggingTime = $derived(previewTime !== undefined)
   $effect(() => {
-    if (!worker || !(expanded ? draggingTime : picking || (minimal && filters.at !== null))) return
+    if (
+      !worker ||
+      placeTimeline ||
+      !(expanded ? draggingTime : picking || (minimal && filters.at !== null))
+    )
+      return
     previewEnds = undefined
     worker.postMessage({
       preview: true,
@@ -897,6 +903,7 @@
     } satisfies PreviewQuery)
   })
   function previewCount(at: number) {
+    if (placeTimeline) return countLabel(resultCount, filters.kind)
     if (!previewEnds) return '…'
     let count = 0
     for (let i = 0; i < previewEnds.length; i++)
@@ -907,6 +914,12 @@
     change({ ongoing: value, ...(value && pausedTime ? { kind: timelineKind, at: now } : {}) })
   }
   function setTime(at: number) {
+    // The persistent slider can set an event time without leaving a place
+    // list. Skip the search so that its results and reading position stay put.
+    if (placeTimeline) {
+      updateFilters({ at })
+      return
+    }
     change({ at, kind: timelineKind })
     if (at === opening && pastEnabled && !filters.text && !experience) {
       openingStop = true
@@ -1158,7 +1171,7 @@
     {ongoing}
     {setOngoing}
     change={setTime}
-    refresh={query}
+    refresh={() => query(placeTimeline)}
     onpreview={(at) => (previewTime = at)}
     show={expanded || picking}
     {setPicker}
@@ -1827,7 +1840,7 @@
       open={openEntry}
       highlight={(v) => (hovered = v)}
     />
-    {#if !choosingDistance && !id && !itinerary && (expanded ? !pausedTime && !inlineTime : !mobile || layout === 'map' || (compact && (minimal || picking)))}
+    {#if !choosingDistance && !id && !itinerary && (expanded ? !inlineTime : !mobile || layout === 'map' || (compact && (minimal || picking)))}
       {@render timeline(false)}
     {/if}
   </section>
