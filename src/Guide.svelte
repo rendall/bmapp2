@@ -47,6 +47,7 @@
   import { kinds, listingIcon } from './lib/kinds.ts'
   import {
     bookmarkId,
+    fullDay,
     active,
     day,
     shortDate,
@@ -63,6 +64,9 @@
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { readAudience, saveAudience, activityOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photoLibrary.svelte.ts'
+  import AgendaExport from './AgendaExport.svelte'
+  import PlanEditor from './PlanEditor.svelte'
+  import { agendaRows, dayOf, gapLength } from './lib/agenda.ts'
   import Details from './Details.svelte'
   import { mapPins } from './lib/mapPins.ts'
   import TimeBar from './TimeBar.svelte'
@@ -82,6 +86,7 @@
     header,
     controlsHidden = $bindable(),
     saved,
+    updatePlan,
     save,
     itinerary,
     id,
@@ -101,6 +106,7 @@
     header: Snippet<[toolbar: Snippet | undefined, playa: boolean, clockSettings?: Snippet]>
     controlsHidden: boolean
     saved: Map<string, Favorite>
+    updatePlan: (plan: Favorite, remove?: boolean) => Promise<boolean>
     save: (entry: Entry, slot?: Slot) => void
     itinerary: boolean
     id?: string
@@ -268,9 +274,25 @@
       })
     }
   })
+  const days = $derived(
+    Array.from({ length: 1 + (catalog.lastDay - opening) / day }, (_, i) => opening + i * day),
+  )
+  let exporting = $state(false)
+  let agenda = $state(false)
+  let date = $state<number>()
+  const daySelected = $derived(date ?? dayOf(now, opening))
+  let editor = $state.raw<{ plan?: Favorite; place?: Entry; center: Point }>()
+  function editPlan(plan?: Favorite, place?: Entry) {
+    editor = { plan, place, center: cityMap.centerPoint() }
+  }
+  let noting = $state.raw<Favorite>()
+  let draftNote = $state('')
   let plans = $derived(
     [...saved.values()].sort((a, b) => (a.slot?.start ?? Infinity) - (b.slot?.start ?? Infinity)),
   )
+
+  const blocks = $derived(agendaRows(plans, daySelected))
+  const shownPlans = $derived(agenda ? plans.filter((p) => !p.slot || blocks.has(p.key)) : plans)
   let selected = $derived(
     id ? (entries.get(id) ?? plans.find((f) => f.entry.id === id)?.entry) : undefined,
   )
@@ -280,7 +302,7 @@
         ? [selected]
         : []
       : itinerary
-        ? Array.from(new Map(plans.map((f) => [f.entry.id, f.entry])).values())
+        ? Array.from(new Map(shownPlans.map((f) => [f.entry.id, f.entry])).values())
         : mappedResults.pins,
   )
   const hasPills = $derived(
@@ -652,11 +674,13 @@
   let currentRow = $state('')
   function listItems(): Item[] {
     if (itinerary)
-      return plans.map((plan) => ({
-        entry: entries.get(plan.entry.id) ?? plan.entry,
-        slot: plan.slot,
-        row: rowId(plan.entry.id, plan.slot?.start ?? null),
-      }))
+      return shownPlans
+        .filter((plan) => !plan.personal)
+        .map((plan) => ({
+          entry: entries.get(plan.entry.id) ?? plan.entry,
+          slot: plan.slot,
+          row: rowId(plan.entry.id, plan.slot?.start ?? null),
+        }))
     return results.flatMap((section) =>
       section.ids.map((key, i) => {
         const start = rowStart(section, i)
@@ -666,6 +690,12 @@
     )
   }
   function openEntry(e: Entry, slot?: Slot, siblings?: Entry[]) {
+    const local = saved.get(e.id)
+    if (local?.personal) {
+      editPlan(local)
+      return
+    }
+    siblings = siblings?.filter((item) => !saved.get(item.id)?.personal)
     const match = slot ?? (!id && !itinerary ? visible.get(e) : undefined)
     const items: Item[] = siblings
       ? siblings.map((entry) => ({
@@ -1382,6 +1412,52 @@
         <div class="itinerary-mode">
           {catalog.year} · Black Rock City <TimeSwitch playa={time.playa} toggle={toggleMode} />
         </div>
+        <div class="agenda-tools">
+          <button class="outline" aria-pressed={!agenda} onclick={() => (agenda = false)}>List</button>
+          <button class="outline" aria-pressed={agenda} onclick={() => (agenda = true)}>Agenda</button>
+          <button class="outline" onclick={() => editPlan()}>+ Add plan</button>
+        </div>
+        {#if shownPlans.some((p) => p.slot)}<button class="outline" onclick={() => (exporting = true)}>
+            Export {agenda ? 'day' : 'week'}
+          </button>{/if}
+        {#if exporting}<AgendaExport
+            year={catalog.year}
+            plans={shownPlans.map((plan) => {
+              const e = plan.entry
+              const place = e.venue && entries.get(e.venue)
+              return place
+                ? {
+                    ...plan,
+                    entry: { ...e, address: [place.name, e.address].filter(Boolean).join(' · ') },
+                  }
+                : plan
+            })}
+            close={() => (exporting = false)}
+          />{/if}
+        {#if agenda}
+          <div class="agenda-tools">
+            <select
+              aria-label="Agenda day"
+              value={daySelected}
+              onchange={(event) => (date = Number(event.currentTarget.value))}
+            >
+              {#each days as d}<option value={d}>{fullDay(d)}</option>{/each}
+            </select>
+            {#if duringBurn}<button onclick={() => (date = undefined)}>
+                Today · {time.clock(minute)}
+              </button>{/if}
+          </div>
+          {#if !blocks.size}<p class="fine">Nothing scheduled for {fullDay(daySelected)}.</p>{/if}
+        {/if}
+        {#if editor}<PlanEditor
+            {...editor}
+            {days}
+            {entries}
+            year={catalog.year}
+            initialDate={daySelected}
+            {updatePlan}
+            close={() => (editor = undefined)}
+          />{/if}
         {#if !plans.length}
           <div class="empty">
             <Bookmark />
@@ -1390,11 +1466,53 @@
             <button class="primary" onclick={explore}>Explore the playa</button>
           </div>
         {/if}
-        {#each plans as plan, i (plan.key)}
+        {#if noting}
+          <dialog
+            aria-label="Private note"
+            {@attach (node) => {
+              node.showModal()
+            }}
+            onclose={() => (noting = undefined)}
+          >
+            <form
+              class="plan-form"
+              onsubmit={async (event) => {
+                event.preventDefault()
+                if (noting && (await updatePlan({ ...noting, note: draftNote.trim() || undefined })))
+                  noting = undefined
+              }}
+            >
+              <h2>{noting.entry.name}</h2>
+              {#if noting.slot}<small>{time.stamp(noting.slot.start)}</small>{/if}
+              <label>
+                Private note on this device<textarea rows="4" bind:value={draftNote}></textarea>
+              </label>
+              <div>
+                <button type="button" onclick={() => (noting = undefined)}>Cancel</button>
+                {#if noting.note}<button
+                    type="button"
+                    onclick={async () => {
+                      if (noting && (await updatePlan({ ...noting, note: undefined })))
+                        noting = undefined
+                    }}
+                  >
+                    Delete note
+                  </button>{/if}
+                <button class="primary">Save note</button>
+              </div>
+            </form>
+          </dialog>
+        {/if}
+        {#each shownPlans as plan, i (plan.key)}
+          {const block = $derived(agenda ? blocks.get(plan.key) : undefined)}
+          {#if block?.gap}<p class="gap">
+              {time.span(block.gap)} · {gapLength(block.gap)} with nothing saved
+            </p>{/if}
+          {#if block?.overlap}<strong class="fine">Overlaps another plan</strong>{/if}
           {const e = $derived(entries.get(plan.entry.id) ?? plan.entry)}
           {const heading = $derived(plan.slot ? time.day(plan.slot.start) : 'Places & unscheduled')}
-          {const previous = $derived(plans[i - 1]?.slot)}
-          {#if i === 0 || heading !== (previous ? time.day(previous.start) : 'Places & unscheduled')}<h3>
+          {const previous = $derived(shownPlans[i - 1]?.slot)}
+          {#if (!agenda || !plan.slot) && (i === 0 || heading !== (previous ? time.day(previous.start) : 'Places & unscheduled'))}<h3>
               <CalendarDays size={17} />{heading}
             </h3>{/if}
           {const savedRow = $derived(rowId(e.id, plan.slot?.start ?? null))}
@@ -1410,24 +1528,66 @@
               <Icon size={20} aria-hidden="true" />
               <span>
                 {#if plan.slot}<b>
-                    {time.playa
-                      ? time.summary(plan.slot)
-                      : time.span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
+                    {#if plan.personal}{plan.visitId ? 'Visit' : 'Personal'} ·
+                    {/if}
+                    {#if agenda && plan.slot.start < daySelected}From {weekday(plan.slot.start)} ·
+                    {/if}
+                    {#if agenda && duringBurn && active(plan.slot, minute)}Underway now ·
+                    {/if}
+                    {plan.slot.start === plan.slot.end
+                      ? time.clock(plan.slot.start)
+                      : time.playa && !agenda
+                        ? time.summary(plan.slot)
+                        : time.span(plan.slot)}{#if !time.playa && time.ended(plan.slot)}
                       · Ended{/if}
                   </b>{:else}<b>{e.category}</b>{/if}
                 {@render listingTitle(e)}{@render address(e)}
-                {#if !entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end))}<small>
+                {#if !plan.personal && (!entries.has(e.id) || (plan.slot && !e.times?.some((t) => t.start === plan.slot?.start && t.end === plan.slot?.end)))}<small>
                     Saved before a schedule change
                   </small>{/if}
               </span>
             </button>
-            <button
-              class="icon booked"
-              aria-label={'Remove ' + e.name}
-              onclick={() => save(plan.entry, plan.slot)}
-            >
-              <Bookmark size={20} fill="currentColor" />
-            </button>
+            {#if plan.personal}
+              <button
+                class="icon"
+                aria-label="Cancel plan {e.name}"
+                onclick={() => {
+                  if (confirm('Cancel this plan and remove its note?')) void updatePlan(plan, true)
+                }}
+              >
+                <X size={18} />
+              </button>
+            {:else}
+              <button
+                class="icon booked"
+                aria-label={'Remove ' + e.name}
+                onclick={() => save(plan.entry, plan.slot)}
+              >
+                <Bookmark size={20} fill="currentColor" />
+              </button>
+            {/if}
+          </div>
+          <div class="plan-actions">
+            {#if plan.note}<p class="private-note">{plan.note}</p>{/if}
+            {#if plan.personal}
+              <button onclick={() => editPlan(plan)}>Edit plan</button>
+              {#if e.venue && entries.has(e.venue)}<button
+                  onclick={() => openEntry(entries.get(e.venue!)!)}
+                >
+                  View {entries.get(e.venue)?.name}
+                </button>{/if}
+            {:else}
+              {#if e.kind !== 'event'}<button onclick={() => editPlan(undefined, e)}>
+                  Plan a visit
+                </button>{/if}
+              <button
+                onclick={() => {
+                  noting = plan
+                  draftNote = plan.note ?? ''
+                }}
+              >
+                {plan.note ? 'Edit note' : 'Add note'}
+              </button>{/if}
           </div>
         {/each}
       </section>
