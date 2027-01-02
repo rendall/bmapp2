@@ -136,6 +136,7 @@ test('reject a corrupt app file and retry without losing the guide or saved item
   try {
     site.state.failure = 'corrupt-icon'
     await page.goto(site.origin + '/#/explore/2017')
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
@@ -580,6 +581,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
     await page.getByRole('button', { name: 'Close settings' }).click()
     await ready(page).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
@@ -797,6 +799,7 @@ test('first launch uses the newest year and chronological results, with Discover
     await page.goto(site.origin)
     await expect(ready(page)).toBeVisible()
     await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     await expect(page.getByLabel('Sort results')).toHaveValue('time')
     const guide = JSON.parse(readFileSync('dist/data/2026.json', 'utf8'))
@@ -837,6 +840,7 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await expect(button('Unsave Disorient')).toBeVisible()
     await page.goto(site.origin + '/?returning')
     await expect(button('Black Rock City 2026, manage years')).toBeVisible()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     expect(site.state.count).toBe(2)
     await expect(page.locator('.streets rect')).toHaveCount(43)

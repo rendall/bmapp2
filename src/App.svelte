@@ -365,7 +365,7 @@
 
   function navigate(
     plan: boolean,
-    { entry, card, replace }: { entry?: Entry; card?: CardPosition; replace?: boolean } = {},
+    { entry, card, replace }: { entry?: Pick<Entry, 'id'>; card?: CardPosition; replace?: boolean } = {},
   ) {
     visit?.flush()
     visit?.leave()
@@ -751,6 +751,11 @@
       {header}
       {connected}
       showPhotos={photos.enabled}
+      setPhotos={(enabled) => {
+        photos.set(enabled)
+        return !photos.failed
+      }}
+      openWelcome={() => navigate(itinerary, { entry: { id: 'welcome-home' } })}
       catalog={data}
       bind:controlsHidden
       {saved}

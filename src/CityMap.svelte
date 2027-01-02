@@ -18,6 +18,8 @@
 
   let {
     city,
+    greeting,
+    atMan,
     marked,
     choosingDistance,
     choosingTrip,
@@ -45,6 +47,8 @@
     entries,
   }: {
     city: City
+    greeting?: string
+    atMan: () => void
     marked?: Point
     choosingDistance: boolean
     choosingTrip?: boolean
@@ -491,6 +495,9 @@
         c.y < centerY + (small ? 45 : 55),
     ),
   )
+  export function showCity() {
+    update({ ...home })
+  }
   export function centerPoint() {
     return mapPoint({ x: width / 2, y: height / 2 })
   }
@@ -683,10 +690,18 @@
       </g>
     </svg>
 
-    <div class="landmark man" style:left={cx + 'px'} style:top={cy + 'px'}>
-      <img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />
-    </div>
-    {#if temple?.point && (landmark || !membership.has(temple))}
+    <button
+      class={['landmark man', { greeting: !!greeting }]}
+      style:left={cx + 'px'}
+      style:top={cy + 'px'}
+      inert={choosingDistance}
+      aria-label={greeting ?? 'The Man · Welcome Home'}
+      onclick={atMan}
+    >
+      {#if greeting}<span><img src="/mark.svg" alt="" width="32" />{greeting}</span>
+      {:else}<img src="/mark.svg" alt="The Man" width={small ? 23 : 34} />{/if}
+    </button>
+    {#if !greeting && temple?.point && (landmark || !membership.has(temple))}
       <button
         class="landmark temple"
         aria-label="The Temple"

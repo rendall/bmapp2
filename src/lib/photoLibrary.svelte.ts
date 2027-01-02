@@ -32,7 +32,7 @@ if (channel)
     else if (item) void item.refresh()
   }
 
-async function photoIndex(year: number, signal: AbortSignal) {
+export async function photoIndex(year: number, signal: AbortSignal) {
   const response = await fetch('/data/photos/' + year + '.json', {
     cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),

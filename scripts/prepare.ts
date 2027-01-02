@@ -70,7 +70,15 @@ const manifest = selected.map((year) => {
   const release = releases[year] ?? { version: '1.0' }
   if (!validVersion(release.version) || (release.majorNote?.length ?? 0) > 240)
     throw new Error('Invalid release for ' + year)
-  return { year, bytes: bytes.length, sha, url, ...release, photoCount: Object.keys(photos).length }
+  return {
+    year,
+    bytes: bytes.length,
+    sha,
+    url,
+    ...release,
+    photoCount: Object.keys(photos).length,
+    photoOrigins: [...new Set(Object.values(photos).map((url) => new URL(url).origin))].sort(),
+  }
 })
 writeFileSync('src/catalogs.generated.json', JSON.stringify(manifest))
 // Service workers may be serving a previous build when a new year is published.

@@ -97,6 +97,7 @@ test('drag, pinch and touch cancellation interrupt a hold and holding a result d
   try {
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     const touch = await touches(page)
     const dialog = page.getByRole('dialog')
     const ring = page.locator('.hold-ring')
@@ -147,12 +148,14 @@ test('keyboard marking stays specific to a guide and removing that guide clears 
     await expect(button(page, 'Your location')).toBeVisible()
     await guides.click()
     await page.getByRole('button', { name: 'Download 2026' }).click()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     await expect(button(page, 'Set your location')).toBeVisible()
     await guides.click()
     await page.getByRole('button', { name: 'Remove 2017' }).click()
     await button(page, 'Remove guide').click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await expect(button(page, 'Set your location')).toBeVisible()
   } finally {
