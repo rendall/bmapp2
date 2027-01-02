@@ -376,8 +376,8 @@
     leaveGreeting()
     if (layout === 'map') setLayout('split')
     if (welcomeDetail) {
-      if (itinerary || coffee) explore()
-      else back()
+      if (itinerary) explore()
+      else close()
     }
     if (coffee)
       change({ text: 'coffee', kind: 'event', at: null, categories: [], features: [], ongoing: false })

@@ -23,7 +23,9 @@
     coffee: () => void
     welcome: () => void
   } = $props()
-  const edition = $derived(guides.find((g) => g.year === year))
+  const edition: { photoOrigins: string[]; welcome?: string; farewell?: string } | undefined = $derived(
+    guides.find((g) => g.year === year),
+  )
   const sources = $derived(edition?.photoOrigins ?? [])
   const tour = $derived(tours[year])
   let links = $state.raw<Promise<Map<string, string>>>()

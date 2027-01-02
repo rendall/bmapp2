@@ -62,3 +62,28 @@ test('the real clock hands off from welcome to live to farewell offline', async 
     await site.stop()
   }
 })
+
+test('Back returns to the previous listing and Explore the city closes the whole stack', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T10:00:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await page.locator('.result-info').first().tap()
+    const details = page.locator('.details #listing-title')
+    await expect(details).toBeVisible()
+    const name = await details.textContent()
+    await page.locator('.man').press('Enter')
+    await page.getByRole('button', { name: /Back/ }).tap()
+    await expect(details).toHaveText(name!)
+    await page.locator('.man').press('Enter')
+    await page.getByText('Explore the city').tap()
+    await expect(page.locator('.details')).toHaveCount(0)
+    await expect(page.locator('.result-info').first()).toBeVisible()
+  } finally {
+    await site.stop()
+  }
+})
