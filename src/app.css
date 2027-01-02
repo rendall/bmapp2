@@ -1991,7 +1991,9 @@ dialog::backdrop {
   /* Like details and Saved, keep the explorer entirely below the handle. */
   .explorer {
     position: absolute;
-    inset: var(--grip-height) 0 0;
+    /* Portrait CSS can apply before the grip mounts on rotation. Keep the
+       list bounded in that frame so the browser preserves its scroll offset. */
+    inset: var(--grip-height, 0px) 0 0;
     height: auto;
     overflow: clip;
   }
