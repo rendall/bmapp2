@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CardVisit, MapView } from './lib/cardHistory.ts'
-  import { Plus, Minus, LocateFixed, X } from '@lucide/svelte'
+  import { CircleQuestionMark, Plus, Minus, LocateFixed, X } from '@lucide/svelte'
   import { pinTree, pinSplit, projectPins, pinStack } from './lib/mapPins.ts'
   import { prefersReducedMotion } from 'svelte/motion'
   import { sessionAt } from './lib/schedule.ts'
@@ -837,9 +837,13 @@
         <X size={18} />
       </button>
     </div>
-  {:else if hint}<div class="location-hint" role="status">
-      {hint}
-    </div>{/if}
+  {:else if hint}
+    <div class="location-hint" role="status">{hint}</div>
+  {:else if selected && !selected.point && !pending}
+    <div class="location-hint unknown" role="status">
+      <CircleQuestionMark size={18} aria-hidden="true" />Location unknown
+    </div>
+  {/if}
   {#if !choosingDistance && fills?.size && height >= 290 && width >= (showPast ? 375 : 340) && !dense}
     <div class="pin-key">
       {#if showPast}<span><i class="ended"></i>Ended</span>{/if}
@@ -1044,6 +1048,12 @@
     font-weight: 600;
     box-shadow: var(--shadow);
     z-index: 4;
+  }
+  .location-hint.unknown {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
   }
   .location-hint.celebration {
     display: flex;

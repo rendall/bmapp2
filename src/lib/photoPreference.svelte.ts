@@ -1,13 +1,20 @@
-// One choice for every year. Read synchronously before opening a deep link,
-// and only treat an explicit opt-in as permission to contact photo hosts.
+// One choice for every year, resolved before opening a deep link.
 const key = 'bmapp.showPhotos'
 
 export class PhotoPreference {
   enabled = $state(false)
   failed = $state(false)
 
-  constructor() {
-    this.refresh()
+  initialize(firstVisit: boolean) {
+    // Older versions removed the key when switched off. Preserve that choice
+    // on devices with a guide history and record both states going forward.
+    try {
+      const saved = localStorage.getItem(key)
+      if (saved === null) this.set(firstVisit)
+      else this.enabled = saved === 'true'
+    } catch {
+      this.enabled = false
+    }
   }
 
   refresh() {
@@ -22,8 +29,7 @@ export class PhotoPreference {
 
   set(enabled: boolean) {
     try {
-      if (enabled) localStorage.setItem(key, 'true')
-      else localStorage.removeItem(key)
+      localStorage.setItem(key, String(enabled))
       this.enabled = enabled
       this.failed = false
     } catch {

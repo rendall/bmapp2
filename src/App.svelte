@@ -437,6 +437,7 @@
       years = editions(bundled, await db.get('preferences', 'editions'))
       const previous = await db.get('preferences', 'selected')
       const preferred = typeof previous === 'number' ? previous : undefined
+      photos.initialize(preferred === undefined && !available.length)
       handled = await handledYear(db)
       const linked = yearFromRoute()
       const direct = linked && history.state?.depth === undefined

@@ -1,12 +1,16 @@
 <script lang="ts">
-  import { Camera, ArrowRight, Search, ChevronRight } from '@lucide/svelte'
+  import { Camera, ArrowRight, Search, ChevronRight, Eye, X } from '@lucide/svelte'
   import { tours } from './lib/audio.svelte.ts'
-  import { photoIndex } from './lib/photoLibrary.svelte.ts'
+  import type { Audience } from './lib/experience.ts'
+  import { album, photoIndex } from './lib/photoLibrary.svelte.ts'
   import TourDownload from './TourDownload.svelte'
   import guides from './catalogs.generated.json'
   let {
     year,
     farewell = false,
+    detail = false,
+    audience,
+    setAudience,
     connected,
     showPhotos,
     setPhotos,
@@ -16,6 +20,9 @@
   }: {
     year: number
     farewell?: boolean
+    detail?: boolean
+    audience: Audience
+    setAudience: (value: 'all' | 'exclude') => void
     connected: boolean
     showPhotos: boolean
     setPhotos: (on: boolean) => boolean
@@ -27,12 +34,22 @@
     guides.find((g) => g.year === year),
   )
   const sources = $derived(edition?.photoOrigins ?? [])
+  const collection = $derived(album(year))
   const tour = $derived(tours[year])
   let links = $state.raw<Promise<Map<string, string>>>()
   let failed = $state(false)
 </script>
 
 <article class="greeting" aria-labelledby="greeting-title">
+  {#if !detail}
+    <button
+      class="icon dismiss"
+      aria-label={farewell ? 'Close Until Next Time' : 'Close Welcome Home'}
+      onclick={browse}
+    >
+      <X size={20} />
+    </button>
+  {/if}
   <div class="eyebrow">Black Rock City · {year}</div>
   {#if farewell}
     <h1 id="greeting-title">Until Next Time</h1>
@@ -43,14 +60,24 @@
     <button class="primary" onclick={browse}>Explore the week <ArrowRight size={17} /></button>
     <button class="outline" onclick={welcome}>Welcome Home</button>
   {:else}
-    <h1 id="greeting-title">Welcome Home</h1>
+    <h1 id="greeting-title" tabindex="-1">Welcome Home</h1>
+    <p>BMApp is your guide both on and off the playa.</p>
     <p>
-      {edition?.welcome ??
-        'Find a cup of coffee, a piece of art, or a camp you’ve always meant to visit. Save a few ideas and leave room for surprises.'}
+      If you like to fiddle and explore on your own, feel free to close this card. You can always get
+      back here by tapping the Man.
     </p>
-    <button class="primary" onclick={browse}>Explore the city <ArrowRight size={17} /></button>
+    <p>If you’d like a little orientation, here are a few tips and tricks.</p>
+    <section>
+      <h2><img src="/mark.svg" alt="" width="20" height="20" /> Settings</h2>
+      <p>Tap the BMApp logo in the top left to change how the app looks and behaves.</p>
+      <p>
+        Want to know more about the app? Scroll all the way to the bottom of Settings and tap
+        <strong>About&nbsp;BMApp</strong>.
+      </p>
+    </section>
     <details>
       <summary><ChevronRight size={18} /> A quick way to get started</summary>
+      {#if edition?.welcome}<p>{edition.welcome}</p>{/if}
       <p>Try a search across the week. Tap a pin to see what’s there. A stack means you have choices.</p>
       <button class="outline" onclick={coffee}><Search size={16} /> Find coffee</button>
       <p>
@@ -60,26 +87,62 @@
         Hold your finger on the map to set your location and see distances. Tap a bookmark to make a plan
         in Saved.
       </p>
-      <p>Tap the Man anytime to come back here.</p>
     </details>
+    {#if audience === 'exclude' || audience === 'all'}
+      <section>
+        <h2><Eye size={18} /> Mature events</h2>
+        <p role="status">
+          {#if audience === 'exclude'}
+            I hid mature events so I could show this app to my grandma. Sorry! Do you want to turn them
+            all on?
+          {:else}
+            Your audience is set to Everything, including mature events. You can change it anytime in
+            Filters.
+          {/if}
+        </p>
+        <button class="outline" onclick={() => setAudience(audience === 'exclude' ? 'all' : 'exclude')}>
+          {#if audience === 'exclude'}
+            Click here<span class="sr-only"> to include mature events</span>
+          {:else}
+            Exclude mature
+          {/if}
+        </button>
+      </section>
+    {/if}
     {#if sources.length}
       <section>
         <h2><Camera size={18} /> Photographs</h2>
-        <p>Want to see photos of camps and art? This year’s photos come from</p>
+        <p>Photos for {year} come from</p>
         {#each sources as source}<div class="source">{source}</div>{/each}
         <p>
-          Loading a photo shares your IP address and the photo URL with that site. This setting applies
-          to all years. Downloading a whole collection is a separate choice in Offline guides.
+          Loading a photo shares your IP address and the photo URL with its host. Turning photos on or
+          off affects all years.
         </p>
-        <button
-          class="outline"
-          aria-pressed={showPhotos}
-          onclick={() => {
-            failed = !setPhotos(!showPhotos)
-          }}
-        >
-          {showPhotos ? 'Turn off photographs' : 'Turn on photographs'}
-        </button>
+        <div class="photo-actions">
+          <button class="outline" onclick={() => (failed = !setPhotos(!showPhotos))}>
+            {showPhotos ? 'Turn off photographs' : 'Turn on photographs'}
+          </button>
+          {#if showPhotos}
+            {#if collection.controller}
+              <button class="outline" onclick={() => collection.controller?.abort()}>
+                Pause photo download
+              </button>
+            {:else if !collection.complete}
+              <button class="outline" disabled={!connected} onclick={() => collection.download()}>
+                {collection.requested ? 'Resume photo download' : 'Download all photos for offline use'}
+              </button>
+            {:else}
+              <span role="status">All photos saved offline</span>
+            {/if}
+          {/if}
+        </div>
+        {#if showPhotos}
+          {#if collection.saved.size || collection.controller || collection.requested}
+            <p>{collection.progress} · {collection.size}</p>
+          {/if}
+          {#if collection.message}<p role="status">{collection.message}</p>
+          {:else if !connected && !collection.complete}<p>Connect to download photos.</p>{/if}
+        {/if}
         {#if failed}<p role="status">Couldn’t save the setting. Check device storage.</p>{/if}
         <details
           ontoggle={(e) => {
@@ -153,6 +216,11 @@
     margin: 2px 6px 6px 0;
     min-height: 44px;
   }
+  button.dismiss {
+    float: right;
+    margin: -8px -8px 0 8px;
+    width: 44px;
+  }
   .primary {
     padding-inline: 19px;
   }
@@ -176,6 +244,23 @@
     margin-top: 10px;
     padding-top: 16px;
     font-size: 14px;
+  }
+  .photo-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    gap: 8px;
+  }
+  .photo-actions button {
+    margin: 0;
+    padding: 8px;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  .photo-actions span {
+    align-self: center;
+    color: var(--success);
+    font-weight: 700;
+    text-align: center;
   }
   .source {
     font-size: 14px;

@@ -246,8 +246,7 @@
   const portrait = new MediaQuery('(orientation: portrait) and (max-width: 900px)')
   const mobile = $derived(landscape.current || portrait.current)
   const expanded = $derived(browsing.expanded)
-  const inlineTime = $derived(expanded && layout !== 'map' && !minimal)
-  const placeTimeline = $derived(expanded && pausedTime)
+  const inlineTime = $derived(expanded && !pausedTime && layout !== 'map' && !minimal)
   let picking = $state(false)
   let editing = $state(false)
   let searchButton = $state<HTMLButtonElement>()
@@ -365,14 +364,28 @@
           (!visit?.initial.defaultList || simulatedOffset !== undefined))),
   )
   const goodbye = $derived(phase === 'farewell' && !openingStop)
-  function leaveGreeting() {
-    if (phase && simulatedOffset === undefined && skipped !== phase) {
-      try {
-        localStorage.setItem(greetingKey, phase)
-      } catch {
-        /* Session only. */
-      }
+  function rememberGreeting(value: 'welcome' | 'farewell') {
+    try {
+      localStorage.setItem(greetingKey, value)
+    } catch {
+      /* Session only. */
     }
+  }
+  // The farewell is a one-time sign-off for this guide. Remember it on
+  // display for reloads, but leave the current card up until the user moves on.
+  let sawFarewell = false
+  $effect(() => {
+    if (!bookend && sawFarewell) {
+      skipped = 'farewell'
+      sawFarewell = false
+    } else if (bookend && goodbye && height && !sawFarewell) {
+      if (simulatedOffset === undefined) rememberGreeting('farewell')
+      sawFarewell = true
+    }
+  })
+  function leaveGreeting() {
+    if (phase && simulatedOffset === undefined && skipped !== phase && !sawFarewell)
+      rememberGreeting(phase)
     skipped = phase
     openingStop = false
   }
@@ -392,7 +405,7 @@
     if (welcomeDetail || (bookend && !goodbye)) {
       const pane = welcomeDetail ? document.querySelector<HTMLElement>('.welcome-detail') : scroller
       pane?.scrollTo({ top: 0 })
-      pane?.querySelector<HTMLElement>('.greeting .primary')?.focus({ preventScroll: true })
+      pane?.querySelector<HTMLElement>('#greeting-title')?.focus({ preventScroll: true })
     } else openWelcome()
   }
 
@@ -438,7 +451,9 @@
       resultTime = data.at
       searching = false
       const resume = data.request === 1 && !duringBurn ? resumeList : undefined
-      positionList(resume ?? restorePosition(sections, position, rowHeight) ?? target)
+      // Welcome Home shares this scroller. Changing Audience there should
+      // refresh the results without moving the reader away from the tip.
+      if (!bookend) positionList(resume ?? restorePosition(sections, position, rowHeight) ?? target)
       hovered = ''
     }
     worker.onerror = () => {
@@ -484,6 +499,7 @@
   // This offset lives only as long as this guide. A change to Now jumps the
   // timeline to it, but a normal tick must leave a future selection alone.
   function simulate(at?: number) {
+    sawFarewell = false
     skipped = at === undefined ? lastGreeting() : undefined
     openingStop = false
     simulatedOffset = at === undefined ? undefined : at - Date.now()
@@ -548,10 +564,10 @@
   })
   // New cards inherit the divider. Back and Forward restore each visit's
   // split before the details pane measures its scroll range.
-  // Reserve the grip, controls (including a row of pills), a time heading and
-  // one full result. Keep the floor stable as pills appear and disappear.
+  // Start with room for the controls, a heading and one result. Once the
+  // reader chooses a split, only the handle needs guaranteed space.
   const gripHeight = 44
-  const minimumSheet = $derived(
+  const initialSheet = $derived(
     gripHeight + 86 + 36 + 96 + (expanded && !id && !itinerary ? 48 + (inlineTime ? 78 : 0) : 0),
   )
   let guide: HTMLElement
@@ -627,10 +643,6 @@
     e.preventDefault()
     const total = guide.getBoundingClientRect().height
     const height = sidebar.getBoundingClientRect().height
-    if (e.key === 'ArrowDown' && height <= minimumSheet + 1) {
-      setLayout('map')
-      return
-    }
     const current = height / total
     resizeList(current + (e.key === 'ArrowUp' ? 0.1 : -0.1), total)
   }
@@ -822,6 +834,7 @@
     open(e, {
       parent: id ? visit?.key : undefined,
       sequence: cursor,
+      map: e.point ? undefined : cityMap.currentView(),
       layout: layout === 'map' ? 'split' : layout,
       split,
       slot: match && { start: match.start, end: match.end },
@@ -882,12 +895,7 @@
   // Keep the same intervals for the whole gesture.
   const draggingTime = $derived(previewTime !== undefined)
   $effect(() => {
-    if (
-      !worker ||
-      placeTimeline ||
-      !(expanded ? draggingTime : picking || (minimal && filters.at !== null))
-    )
-      return
+    if (!worker || !(expanded ? draggingTime : picking || (minimal && filters.at !== null))) return
     previewEnds = undefined
     worker.postMessage({
       preview: true,
@@ -903,7 +911,6 @@
     } satisfies PreviewQuery)
   })
   function previewCount(at: number) {
-    if (placeTimeline) return countLabel(resultCount, filters.kind)
     if (!previewEnds) return '…'
     let count = 0
     for (let i = 0; i < previewEnds.length; i++)
@@ -914,12 +921,6 @@
     change({ ongoing: value, ...(value && pausedTime ? { kind: timelineKind, at: now } : {}) })
   }
   function setTime(at: number) {
-    // The persistent slider can set an event time without leaving a place
-    // list. Skip the search so that its results and reading position stay put.
-    if (placeTimeline) {
-      updateFilters({ at })
-      return
-    }
     change({ at, kind: timelineKind })
     if (at === opening && pastEnabled && !filters.text && !experience) {
       openingStop = true
@@ -936,18 +937,30 @@
     )
     target?.focus({ preventScroll: true })
   }
-  function showSearch() {
+  async function showSearch() {
     controlsHidden = false
     if (layout === 'map') layout = 'split'
     if (mobile) picking = false
     editing = mobile && !(expanded && portrait.current)
-    void tick().then(() => input?.focus())
+    await tick()
+    // The / shortcut can request search when the toolbar is folded away.
+    if (portrait.current && input && !input.clientHeight) {
+      setLayout('list')
+      await tick()
+    }
+    input?.focus()
   }
   function finishSearch() {
     if (editing) {
       editing = false
       void tick().then(() => searchButton?.focus({ preventScroll: true }))
     } else input?.blur()
+  }
+  function clearSearch(event: MouseEvent) {
+    change({ text: '' })
+    // A tap on the persistent field's X should leave the keyboard as it was.
+    // Return focus for the dedicated editor or keyboard activation of the disappearing button.
+    if (editing || event.detail === 0) input?.focus()
   }
   function key(e: KeyboardEvent) {
     if (choosingDistance) {
@@ -1116,10 +1129,7 @@
         type="button"
         aria-label="Clear search"
         onpointerdown={(e) => e.preventDefault()}
-        onclick={() => {
-          change({ text: '' })
-          input?.focus()
-        }}
+        onclick={clearSearch}
       >
         <X size={17} />
       </button>
@@ -1171,7 +1181,7 @@
     {ongoing}
     {setOngoing}
     change={setTime}
-    refresh={() => query(placeTimeline)}
+    refresh={query}
     onpreview={(at) => (previewTime = at)}
     show={expanded || picking}
     {setPicker}
@@ -1208,10 +1218,7 @@
           class="icon"
           aria-label="Clear search"
           onpointerdown={(e) => e.preventDefault()}
-          onclick={() => {
-            change({ text: '' })
-            input?.focus()
-          }}
+          onclick={clearSearch}
         >
           <X size={18} />
         </button>{:else}<kbd>/</kbd>{/if}
@@ -1394,7 +1401,10 @@
 {#snippet greeting(farewell = false)}
   <Welcome
     {farewell}
+    detail={welcomeDetail}
     year={catalog.year}
+    audience={filters.audience}
+    setAudience={(audience) => change({ audience }, false)}
     {connected}
     {showPhotos}
     {setPhotos}
@@ -1450,7 +1460,7 @@
     class="sidebar"
     bind:this={sidebar}
     style:min-height={portrait.current && layout === 'split' && preview === undefined
-      ? `min(100%, ${minimumSheet}px)`
+      ? `min(100%, ${split === undefined ? initialSheet : gripHeight}px)`
       : undefined}
     style:--grip-height={portrait.current ? gripHeight + 'px' : undefined}
     style:--split={fraction === undefined ? undefined : fraction * 100 + '%'}
@@ -1775,7 +1785,7 @@
       >
         <div class="detail-controls">
           <button onclick={back}>← Back</button>
-          <button class="icon" onclick={close} aria-label="Close details"><X size={20} /></button>
+          <button class="icon" onclick={close} aria-label="Close Welcome Home"><X size={20} /></button>
         </div>
         {@render greeting()}
       </section>
@@ -1840,7 +1850,7 @@
       open={openEntry}
       highlight={(v) => (hovered = v)}
     />
-    {#if !choosingDistance && !id && !itinerary && (expanded ? !inlineTime : !mobile || layout === 'map' || (compact && (minimal || picking)))}
+    {#if !choosingDistance && !id && !itinerary && (expanded ? !pausedTime && !inlineTime : !mobile || layout === 'map' || (compact && (minimal || picking)))}
       {@render timeline(false)}
     {/if}
   </section>

@@ -180,7 +180,7 @@ test('browser traversal during a fast pan keeps the last view with the right vis
     await page.clock.setFixedTime(new Date('2026-07-01T10:00:00Z'))
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     const historyLength = await length(page)
     const results = page.locator('.results[aria-busy=false]')
     const listTop = () => results.evaluate((el) => el.scrollTop)

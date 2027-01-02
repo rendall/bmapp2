@@ -3,6 +3,47 @@ import { serve } from './server.ts'
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+test('an unmapped coffee result explains the missing pin and keeps the map view offline', async ({
+  page,
+}, info) => {
+  const site = await serve()
+  try {
+    await page.clock.setFixedTime(new Date('2026-08-30T18:59:00-07:00'))
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    const search = page.getByRole('searchbox')
+    await search.fill('coffee')
+    await search.press('Enter')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const hint = page.locator('.map').getByRole('status').filter({ hasText: 'Location unknown' })
+    const result = page.locator('.result-info').filter({ hasText: "Pretty Cool Tarot & Paco's Coffee" })
+    await expect(result).toBeVisible()
+    await button('Zoom in').tap()
+    await page.locator('.frame').press('ArrowRight')
+    const streets = page.locator('.streets > g')
+    const view = await streets.getAttribute('transform')
+    await result.tap()
+    await expect(hint).toBeInViewport()
+    await expect(page.locator('.pin')).toHaveCount(0)
+    await expect(streets).toHaveAttribute('transform', view!)
+    await expect(page.locator('.details')).toContainText('Center Camp Canopy')
+    await page.screenshot({ path: info.outputPath('location-unknown.png') })
+
+    await button('Next').tap()
+    await expect(hint).toHaveCount(0)
+    await expect(page.locator('.pin')).toHaveCount(1)
+    await button('Previous').tap()
+    await expect(hint).toBeVisible()
+    await button('Close details').tap()
+    await expect(hint).toHaveCount(0)
+    await expect(streets).toHaveAttribute('transform', view!)
+    await expect(page.locator('.pin').first()).toBeVisible()
+  } finally {
+    await site.stop()
+  }
+})
+
 test('a single event keeps its illustration, including offline at night', async ({ page }) => {
   const site = await serve()
   try {

@@ -100,7 +100,7 @@ Some camps and artworks link to each other. For example, open **Resonance Tree**
 
 ## Offline photographs
 
-Tap **Offline ready** and choose **Download** beside **Photographs** under a saved year. This enables **Show photographs**. Pause and resume whenever you like. The row shows how many photos are saved and their combined file size, including after an offline restart. A check mark means all listed photos are saved. Refresh checks for new or changed links. Some older image hosts only allow online viewing.
+In **Welcome Home**, choose **Download all photos for offline use** to save that year’s collection. If photos are off, turn them on first. You can also tap **Offline ready** and choose **Download** beside **Photographs** under a saved year. This also turns photos on. Pause and resume whenever you like. The row shows how many photos are saved and their combined file size, including after an offline restart. A check mark means all listed photos are saved. Refresh checks for new or changed links. Some older image hosts only allow online viewing.
 
 With photographs enabled, opening a listing also saves its photo when possible. Turning the setting off hides photos and pauses downloads. Use the trash icon next to **Photographs** to delete that year’s images and stop automatic saving until you explicitly download again. Removing a guide removes its photos too. Both actions keep bookmarks.
 
@@ -124,7 +124,7 @@ When you open a camp or artwork online, BMApp asks its own server for that listi
 
 When you play an unsaved recording or download a tour, your browser requests the audio directly from `raw.githubusercontent.com`. GitHub receives your IP address and the requested year and artwork ID. BMApp omits credentials and the referring page. Browsing and installing a guide make no audio requests.
 
-**Photographs are off by default.** Tap the BMApp logo and choose **Show photographs** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
+**Photographs are on by default for new installs.** Change this in **Welcome Home** or tap the BMApp logo and choose **Show photographs** in **Settings**. You can change this setting offline. Your browser remembers it across visits and guide years.
 
 When an event has a linked camp or artwork with a photo, you’ll see a thumbnail beside the venue name. Expand the details panel to see the larger photo under the event title, labeled **Host camp** or **Artwork**.
 

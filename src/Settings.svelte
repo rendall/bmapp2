@@ -80,7 +80,7 @@
               onchange={() => selectInterface(expanded)}
             />
             {expanded ? 'Expanded' : 'Compact'}
-            <small>{expanded ? 'Timeline always visible' : 'Tap the clock for time'}</small>
+            <small>{expanded ? 'Timeline for All and Events' : 'Tap the clock for time'}</small>
           </label>
         {/each}
       </div>

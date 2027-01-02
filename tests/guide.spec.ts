@@ -137,7 +137,7 @@ test('reject a corrupt app file and retry without losing the guide or saved item
   try {
     site.state.failure = 'corrupt-icon'
     await page.goto(site.origin + '/#/explore/2017')
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
@@ -583,7 +583,7 @@ test('restart two tabs once on a verified app update and finish an in-flight dow
     await page.getByRole('button', { name: 'Close settings' }).click()
     await ready(page).click()
     await page.getByRole('button', { name: 'Download 2017' }).click()
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,546 results')).toBeVisible()
     await discover(page)
     await page.getByRole('button', { name: 'Save Picklebackers', exact: true }).click()
@@ -801,7 +801,7 @@ test('first launch uses the newest year and chronological results, with Discover
     await page.goto(site.origin)
     await expect(ready(page)).toBeVisible()
     await expect(page.getByRole('button', { name: /Black Rock City 2026/ })).toBeVisible()
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     await expect(page.getByLabel('Sort results')).toHaveValue('time')
     const guide = JSON.parse(readFileSync('dist/data/2026.json', 'utf8'))
@@ -835,6 +835,7 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     if (/\/data\/photos\/|widen\.net/.test(r.url())) photoRequests.push(r.url())
   })
   try {
+    await page.addInitScript(() => localStorage.setItem('bmapp.showPhotos', 'false'))
     // A direct link installs only the requested guide. Launch normally with 2025 on disk.
     await page.goto(site.origin + '/#/explore/2025/a1XVI000009sqKb2AI')
     await expect(ready(page)).toBeVisible()
@@ -844,7 +845,7 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await expect(button('Black Rock City 2026, manage years')).toBeVisible()
     // The header can already say 2026 while the previous offline year loads.
     const intro = page.locator('article.greeting').filter({ hasText: 'Black Rock City · 2026' })
-    await intro.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await intro.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     expect(site.state.count).toBe(2)
     await expect(page.locator('.streets rect')).toHaveCount(43)

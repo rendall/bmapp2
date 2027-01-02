@@ -1734,6 +1734,10 @@ dialog::backdrop {
   .details {
     top: var(--grip-height, 23px);
   }
+  /* Leave room for the first session below a venue thumbnail. */
+  .guide:not(.listOnly) .detail-intro:has(figure img:not([hidden])) + h3 {
+    margin-block: 12px 2px;
+  }
   .detail-controls {
     padding-block: 1px;
   }
@@ -1984,10 +1988,12 @@ dialog::backdrop {
 }
 /* Keep short portrait panes usable without moving the divider. */
 @media (orientation: portrait) and (max-width: 900px) {
-  /* Reserve the handle inside the pane so the sheet itself can still
-     follow a drag all the way down to the bottom of the screen. */
+  /* Like details and Saved, keep the explorer entirely below the handle. */
   .explorer {
-    padding-top: var(--grip-height);
+    position: absolute;
+    inset: var(--grip-height) 0 0;
+    height: auto;
+    overflow: clip;
   }
   .sidebar {
     padding-top: 0;
@@ -2022,6 +2028,35 @@ dialog::backdrop {
   @container sheet (height < 444px) {
     .results:not(.distances) {
       --row: 88px;
+    }
+  }
+  /* Fold whole rows as room runs out. Keep the controls mounted so that
+     restoring a taller split preserves the search, filters and time. */
+  @container sheet (height < 344px) {
+    .portrait-tools .timebar.permanent {
+      display: none;
+    }
+  }
+  @container sheet (height < 262px) {
+    .open-tools .portrait-main {
+      display: none;
+    }
+  }
+  @container sheet (height < 218px) {
+    .portrait-tools .active-tags {
+      display: none;
+    }
+  }
+  @container sheet (height < 176px) {
+    .portrait-tools {
+      display: none;
+    }
+  }
+  @container sheet (height < 88px) {
+    .explorer,
+    .details,
+    .itinerary {
+      visibility: hidden;
     }
   }
   @container sheet (236px <= height < 312px) {

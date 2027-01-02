@@ -30,7 +30,10 @@ test('Expanded keeps the search and timeline together and dates underway groups'
     await page.locator('.results').evaluate((el) => (el.scrollTop = 0))
     await expect(slider).toHaveAccessibleDescription(/sessions$/)
     await page.screenshot({ path: info.outputPath('coffee.png') })
-    await page.getByRole('button', { name: 'Clear search' }).click()
+    await expect(search).not.toBeFocused()
+    await page.getByRole('button', { name: 'Clear search' }).tap()
+    await expect(search).toHaveValue('')
+    await expect(search).not.toBeFocused()
     await slider.fill('104')
     await page.locator('.results[aria-busy=false]').evaluate((el) => (el.scrollTop = 0))
     await expect(
@@ -48,6 +51,29 @@ test('Expanded keeps the search and timeline together and dates underway groups'
       await expect(page.locator('.results')).toBeInViewport()
       await page.screenshot({ path: info.outputPath(width + '.png') })
     }
+  } finally {
+    await site.stop()
+  }
+})
+
+test('clearing while typing or using the keyboard keeps Expanded search ready for input', async ({
+  page,
+}) => {
+  const site = await serve()
+  try {
+    await open(page, site.origin)
+    const search = page.getByRole('searchbox')
+    const clear = page.getByRole('button', { name: 'Clear search' })
+    await search.fill('yoga')
+    await clear.tap()
+    await expect(search).toHaveValue('')
+    await expect(search).toBeFocused()
+    await search.fill('coffee')
+    await search.press('Tab')
+    await expect(clear).toBeFocused()
+    await clear.press('Enter')
+    await expect(search).toHaveValue('')
+    await expect(search).toBeFocused()
   } finally {
     await site.stop()
   }
@@ -91,7 +117,7 @@ test('Interface switches immediately, persists offline and preserves the query',
   }
 })
 
-test('Camps and Art keep the timeline and save its time for Events without changing the list', async ({
+test('Expanded hides the timeline for Camps and Art and restores the time for Events and All', async ({
   page,
 }, info) => {
   const site = await serve()
@@ -99,44 +125,33 @@ test('Camps and Art keep the timeline and save its time for Events without chang
     await open(page, site.origin)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const slider = page.getByRole('slider', { name: 'Timeline' })
-    const count = page.locator('.portrait-main h2')
     const results = page.locator('.results[aria-busy=false]')
     async function choose(kind: string) {
       await button('Filters').tap()
       await button(kind).tap()
       await button('Close filters').tap()
-      await expect(slider).toBeInViewport()
       await expect(results).toBeVisible()
     }
-    await slider.fill('4')
-    const top = (await slider.boundingBox())!.y
+    await slider.fill('104')
     for (const kind of ['Camps', 'Art']) {
       await choose(kind)
-      expect((await slider.boundingBox())!.y).toBe(top)
-      const before = await count.innerText()
-      await results.evaluate((el) => (el.scrollTop = 570))
-      const box = (await slider.boundingBox())!
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await page.mouse.down()
-      await expect(page.getByText('Slide up to fine-tune')).toBeVisible()
-      await expect(count).toHaveText(before)
-      await page.mouse.up()
-      await slider.fill('104')
       await expect(button('Remove ' + kind)).toBeVisible()
-      await expect(count).toHaveText(before)
-      await expect.poll(() => results.evaluate((el) => el.scrollTop)).toBe(570)
+      await expect(slider).toHaveCount(0)
       await page.screenshot({ path: info.outputPath(kind + '.png') })
       await button('Expand map').tap()
-      await expect(slider).toBeInViewport()
-      await expect(slider).toHaveValue('104')
+      await expect(slider).toHaveCount(0)
       await button('Minimize map').tap()
     }
     await choose('Events')
+    await expect(slider).toBeInViewport()
     await expect(slider).toHaveValue('104')
     await results.evaluate((el) => (el.scrollTop = 0))
     await expect(
       page.getByRole('heading', { name: 'Underway tomorrow at noon', exact: true }),
     ).toBeInViewport()
+    await choose('All')
+    await expect(slider).toBeInViewport()
+    await expect(slider).toHaveValue('104')
   } finally {
     await site.stop()
   }

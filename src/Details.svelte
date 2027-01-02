@@ -432,6 +432,14 @@
     color: var(--soft);
     opacity: 0.55;
   }
+  @container sheet (height < 176px) {
+    .card-navigation {
+      display: none;
+    }
+    .details.browsing {
+      bottom: 0;
+    }
+  }
   @media (max-width: 350px) {
     .card-navigation button {
       font-size: 12px;

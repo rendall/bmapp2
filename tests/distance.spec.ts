@@ -65,7 +65,7 @@ test('changing units and moving the dot update distances offline without changin
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
     await page.context().setOffline(true)
-    await button(page, 'Explore the city').tap()
+    await button(page, 'Close Welcome Home').tap()
     const row = page.locator('.result-info').first()
     await expect(row).toBeVisible()
     const ids = () => page.locator('.result-info').evaluateAll((rows) => rows.map((row) => row.id))
@@ -104,7 +104,14 @@ test('changing units and moving the dot update distances offline without changin
     await page.setViewportSize({ width: 820, height: 390 })
     await button(page, 'BMApp settings').tap()
     await expect(units(page, 'Sensible units')).toBeChecked()
-    await expect(button(page, 'About BMApp')).toBeInViewport()
+    // On a short landscape screen, About is at the bottom of the scrolling Settings panel.
+    await page
+      .getByRole('dialog', { name: 'Settings' })
+      .locator('.dialog-content')
+      .evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+      })
+    await expect(button(page, 'About BMApp')).toBeInViewport({ ratio: 1 })
     await units(page, 'Playa Time').tap()
     await button(page, 'Close settings').tap()
     await button(page, 'Your location').tap()

@@ -150,7 +150,7 @@ test('opening a historical link keeps the logo until the guide or download contr
   }
 })
 
-test('links open the correct map entry, including offline, with no photo requests by default', async ({
+test('links open the correct map entry, including offline, with no photo requests when photos are off', async ({
   page,
   context,
 }) => {
@@ -161,6 +161,7 @@ test('links open the correct map entry, including offline, with no photo request
     if (req.url().includes('/data/photos/') || req.url().startsWith('https:')) photos.push(req.url())
   })
   try {
+    await page.addInitScript(() => localStorage.setItem('bmapp.showPhotos', 'false'))
     await page.goto(site.origin + '/share/2025/' + temple)
     await expect(page).toHaveURL(site.origin + '/#/explore/2025/' + temple)
     await expect(page.getByRole('heading', { name: 'Temple of the Deep' })).toBeVisible()

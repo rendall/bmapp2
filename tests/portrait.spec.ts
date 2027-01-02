@@ -57,7 +57,7 @@ test('the portrait split follows the finger and survives reading several items o
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await context.setOffline(true)
     await drag(page, 0.75)
     await expect.poll(() => share(page)).toBeCloseTo(0.75, 2)
@@ -154,6 +154,61 @@ test('drag cancellation, mouse, keys, rotation and the map shortcut respect the 
   }
 })
 
+test('Expanded folds controls as the sheet shrinks and restores them at the chosen time', async ({
+  page,
+}, info) => {
+  const site = await serve()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const slider = page.getByRole('slider', { name: 'Timeline' })
+  const search = page.getByRole('searchbox')
+  const grip = button('Expand list')
+  async function resize(fraction: number) {
+    await drag(page, fraction)
+    await expect.poll(() => share(page)).toBeCloseTo(fraction, 2)
+    await expect(grip).toBeInViewport({ ratio: 1 })
+  }
+  try {
+    await page.clock.setFixedTime(new Date('2026-09-02T10:00:00-07:00'))
+    await page.setViewportSize({ width: 393, height: 772 })
+    await page.goto(site.origin + '/#/explore/2026')
+    await page.locator('.status.ready').waitFor()
+    await page.context().setOffline(true)
+    await button('BMApp settings').tap()
+    await page.getByRole('radio', { name: /Expanded/ }).check()
+    await button('Close settings').tap()
+    await search.fill('coffee')
+    await search.press('Enter')
+    await slider.fill('104')
+    await expect(button('Remove Events')).toBeVisible()
+
+    await resize(0.4)
+    await expect(slider).toBeHidden()
+    await expect(page.getByLabel('Sort results')).toBeVisible()
+    await resize(0.32)
+    await expect(page.getByLabel('Sort results')).toBeHidden()
+    await button('Remove Events').focus()
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await resize(0.27)
+    await expect(button('Remove Events')).toBeHidden()
+    await expect(search).toBeVisible()
+    await resize(0.2)
+    await expect(search).toBeHidden()
+    await expect(page.locator('.results')).toBeVisible()
+    await resize(0.11)
+    await expect(page.locator('.results')).toBeHidden()
+    await page.screenshot({ path: info.outputPath('handle.png') })
+    await drag(page, 0.04)
+    await button('Show results').tap()
+    await expect.poll(() => share(page)).toBeCloseTo(0.11, 2)
+    await resize(0.65)
+    await expect(slider).toHaveValue('104')
+    await expect(search).toHaveValue('coffee')
+    await expect(button('Remove Events')).toBeVisible()
+  } finally {
+    await site.stop()
+  }
+})
+
 test('a short split keeps the grip and a scrollable result after focusing the filter pills', async ({
   page,
 }) => {
@@ -174,10 +229,9 @@ test('a short split keeps the grip and a scrollable result after focusing the fi
     await button('Collapse time controls').tap()
     await expect(page.getByRole('heading', { name: '344 sessions' })).toBeVisible()
 
-    // At 11% the old sheet was only 79px high. Focusing a pill scrolled
-    // the entire sheet, clipping the handle and leaving a zero-height list.
-    await drag(page, 0.11)
+    await drag(page, 0.37)
     await button('Remove Events').focus()
+    await expect(button('Remove Events')).toBeFocused()
     await expect(grip).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.grip span')).toBeInViewport({ ratio: 1 })
     await expect.poll(() => results.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(36 + 88)
@@ -185,14 +239,22 @@ test('a short split keeps the grip and a scrollable result after focusing the fi
     await results.evaluate((el) => el.scrollBy(0, 160))
     await expect.poll(() => results.evaluate((el) => el.scrollTop)).toBeGreaterThan(before)
 
+    // At 11% the old 79px sheet scrolled the handle out of reach when
+    // a pill received focus. Try focusing that same DOM node after folding.
+    await drag(page, 0.11)
+    await page.locator('.active-tag[aria-label="Remove Events"]').evaluate((el) => el.focus())
+    await expect.poll(() => share(page)).toBeCloseTo(0.11, 2)
+    await expect(page.locator('.sidebar')).toHaveJSProperty('scrollTop', 0)
+    await expect(grip).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.grip span')).toBeInViewport({ ratio: 1 })
     await grip.press('ArrowDown')
     await button('Show results').tap()
     await expect(grip).toBeInViewport({ ratio: 1 })
     await page.setViewportSize({ width: 320, height: 568 })
     await expect(grip).toBeInViewport({ ratio: 1 })
-    await expect(results).toBeVisible()
     await drag(page, 0.7)
     await expect.poll(() => share(page)).toBeCloseTo(0.7, 2)
+    await expect(results).toBeVisible()
   } finally {
     await site.stop()
   }
@@ -209,7 +271,7 @@ test('the same tap or Results restores the split and reading position offline', 
   try {
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    await page.getByRole('button', { name: /^(Close Welcome Home|Explore the week)$/ }).click()
     await context.setOffline(true)
     const phone = await context.newCDPSession(page)
     await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } })
