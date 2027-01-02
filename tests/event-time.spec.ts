@@ -418,6 +418,7 @@ test('an offline guide enters and leaves Burn week on Playa time', async ({ page
     await expect(slider(page)).toBeEnabled()
     await expect(slider(page)).toHaveAttribute('max', '767')
     await button(page, 'Collapse time controls').tap()
+    await button(page, 'Explore the week').tap()
     await expect(page.getByText('7,830 results')).toBeVisible()
   } finally {
     await site.stop()
@@ -484,6 +485,7 @@ test('the 2026 Kid-friendly timeline counts sessions all the way to opening midn
     await expect(slider(page)).toHaveValue('346')
     await select(page, 0)
     await button(page, 'Collapse time controls').tap()
+    await button(page, 'Explore the city').tap()
     await expect(page.getByText('105 sessions')).toBeVisible()
     const firstSession = await first(page)
     await page.locator('.result .save').first().tap()
@@ -505,6 +507,7 @@ test('the 2026 Kid-friendly timeline counts sessions all the way to opening midn
     await button(page, 'Explore by time').tap()
     await select(page, 0)
     await button(page, 'Collapse time controls').tap()
+    await button(page, 'Explore the city').tap()
     await expect(page.getByText('105 sessions')).toBeVisible()
     await expect.poll(() => first(page)).toBe(firstSession)
     await expect(page.locator('.result .save').first()).toHaveAccessibleName('Unsave ' + firstSession)
@@ -593,14 +596,14 @@ test('mode choice survives relaunch and year changes, with a fixed opening Sunda
     await button(page, 'Switch to Playa Time').tap()
     await page.context().setOffline(false)
     await open(page, site.origin, 2015)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30 at midnight')
     await expect(button(page, 'Now')).toHaveCount(0)
     await expect(button(page, 'Refresh at Now')).toHaveCount(0)
     await select(page, 96 + 9 * 4)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Tomorrow at 9 AM')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Monday, Aug 31 at 9:00 AM')
     await page.clock.setFixedTime(new Date('2026-09-05T05:30:00-07:00'))
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Tomorrow at 9 AM')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Monday, Aug 31 at 9:00 AM')
     await button(page, 'Switch to Default Time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Monday, Aug 31, 9:00 AM')
     await slider(page).press('Home')
@@ -700,7 +703,7 @@ test('browsing is independent of simulated Now, including after sleep and across
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'In 12 minutes')
     await toggleDeveloper(page, false)
     await expect(page.locator('.simulation-status')).toHaveCount(0)
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30 at midnight')
     await button(page, 'Switch to Default Time').tap()
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Sunday, Aug 30, 12:00 AM')
   } finally {
@@ -708,7 +711,7 @@ test('browsing is independent of simulated Now, including after sleep and across
   }
 })
 
-test('the test clock belongs to one guide and resets at week end, year change and reload', async ({
+test('the test clock shows Exodus, resets on request and stays in one guide', async ({
   page,
 }) => {
   const site = await serve()
@@ -720,9 +723,11 @@ test('the test clock belongs to one guide and resets at week end, year change an
     await page.clock.setFixedTime(new Date('2026-09-02T14:31:00-07:00'))
     await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
     const status = page.locator('.simulation-status')
+    await expect(status).toContainText('Mon, Sep 7 · 12:00 AM')
+    await expect(page.getByText('Explore the week')).toBeVisible()
+    await button(page, 'Reset simulated time').tap()
     await expect(status).toHaveCount(0)
-    await button(page, 'Switch to Default Time').tap()
-    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Wednesday, Sep 2, 2:31 PM')
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Now')
     await simulate(page, '00:00', 'Sun, Aug 30')
     await expect(status).toContainText('Sun, Aug 30 · 12:00 AM')
     await page.context().setOffline(false)

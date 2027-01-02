@@ -54,6 +54,7 @@ test('the portrait split follows the finger and survives reading several items o
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await context.setOffline(true)
     await drag(page, 0.75)
     await expect.poll(() => share(page)).toBeCloseTo(0.75, 2)
@@ -201,6 +202,7 @@ test('the same tap or Results restores the split and reading position offline', 
   try {
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await context.setOffline(true)
     const phone = await context.newCDPSession(page)
     await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } })

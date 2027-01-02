@@ -82,19 +82,20 @@ function phrase(verb: string, label: string) {
   )
 }
 
-export function timeDisplay(now: number, playa: boolean, use24 = false) {
+export function timeDisplay(now: number, playa: boolean, use24 = false, inSeason = true) {
   const clock = use24 ? clock24 : clock12
   const span = (slot: Slot) => range(slot, clock)
-  const when = (t: number) => relativeTime(t, now, clock)
+  const when = (t: number) =>
+    inSeason ? relativeTime(t, now, clock) : fullDay(t) + ' at ' + namedClock(clock(t))
   const day = (t: number) => {
-    if (!playa) return fullDay(t)
+    if (!playa || !inSeason) return fullDay(t)
     const delta = calendarDay(t) - calendarDay(now)
     return delta === 0 ? 'Today' : delta === 1 ? 'Tomorrow' : delta === -1 ? 'Yesterday' : dayName(t)
   }
   const compact = (t: number) => (playa ? when(t) : weekday(t) + ' ' + clock(t))
   const stamp = (t: number) => (playa ? when(t) : weekday(t) + ', ' + shortDate(t) + ' · ' + clock(t))
   const full = (t: number) => {
-    if (!playa) return fullDay(t) + ' ' + clock(t)
+    if (!playa || !inSeason) return fullDay(t) + ' ' + clock(t)
     return phrase(t < now ? 'Started' : 'Starts', when(t))
   }
   const ended = (s: Slot) => s.end <= now

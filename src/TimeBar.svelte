@@ -142,7 +142,7 @@
           >
             <RefreshCw size={17} />
           </button>
-        {:else if time.playa ? !following : duringBurn}
+        {:else if duringBurn}
           <button class="now" aria-pressed={following} onclick={() => change(time.now)}>Now</button>
         {/if}
       {/if}

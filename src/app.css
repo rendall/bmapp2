@@ -2303,9 +2303,69 @@ dialog::backdrop {
   padding: 8px;
   border-radius: 10px;
 }
-.gap {
+.itinerary .gap {
   padding: 12px 0;
   color: var(--success);
   font-size: 14px;
   font-weight: 650;
+}
+button.man {
+  pointer-events: auto;
+  min-width: 40px;
+  min-height: 40px;
+  transform: translate(-50%, -50%);
+}
+button.man.greeting {
+  transform: translate(-50%, calc(-100% - 9px));
+  z-index: 2;
+  filter: drop-shadow(0 3px 6px #3317014d);
+}
+.man.greeting span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1;
+  background: #fffefa;
+  color: #31251e;
+  border-radius: 28px;
+  padding: 8px 17px 8px 10px;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+  text-shadow: none;
+  transform-origin: 50% calc(100% + 9px);
+  animation: breathe 5.6s ease-in-out infinite;
+}
+.man.greeting span::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 0 0 4px;
+  background: #fffefa;
+  transform: rotate(45deg);
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 2px #fffefa40;
+  }
+  50% {
+    transform: scale(1.038);
+    box-shadow: 0 0 14px 6px #fffefa66;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .man.greeting span {
+    animation: none;
+  }
+}
+
+/* The one-time download notice should leave the welcome actions visible. */
+#app:has(.man.greeting) .notice {
+  top: calc(var(--bar) + 10px);
+  bottom: auto;
 }

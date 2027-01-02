@@ -9,6 +9,7 @@ test('landscape phones keep both panes and the map controls usable', async ({ pa
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('9,705 results')).toBeVisible()
     await expect(page.locator('.result').nth(4)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.topbar')).toHaveCSS('height', '38px')
@@ -243,6 +244,7 @@ test('rotate, scroll and pan behind results offline without losing your place', 
   try {
     await page.goto(site.origin + '/#/explore/2025')
     await page.locator('.status.ready').waitFor()
+    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('9,705 results')).toBeVisible()
     await context.setOffline(true)
     await results.evaluate((el) => {
