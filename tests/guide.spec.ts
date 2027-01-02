@@ -840,7 +840,9 @@ test('a 2025 library upgrades to 2026 and keeps both itineraries offline', async
     await expect(button('Unsave Disorient')).toBeVisible()
     await page.goto(site.origin + '/?returning')
     await expect(button('Black Rock City 2026, manage years')).toBeVisible()
-    await page.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
+    // The header can already say 2026 while the previous offline year loads.
+    const intro = page.locator('article.greeting').filter({ hasText: 'Black Rock City · 2026' })
+    await intro.getByRole('button', { name: /^Explore the (city|week)$/ }).click()
     await expect(page.getByText('7,830 results')).toBeVisible()
     expect(site.state.count).toBe(2)
     await expect(page.locator('.streets rect')).toHaveCount(43)

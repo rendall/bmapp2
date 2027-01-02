@@ -65,6 +65,7 @@ test('changing units and moving the dot update distances offline without changin
     await page.goto(site.origin + '/#/explore/2026')
     await page.locator('.status.ready').waitFor()
     await page.context().setOffline(true)
+    await button(page, 'Explore the city').tap()
     const row = page.locator('.result-info').first()
     await expect(row).toBeVisible()
     const ids = () => page.locator('.result-info').evaluateAll((rows) => rows.map((row) => row.id))
