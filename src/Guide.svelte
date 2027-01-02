@@ -64,6 +64,7 @@
   import ExperienceFilters from './ExperienceFilters.svelte'
   import { readAudience, saveAudience, activityOf } from './lib/experience.ts'
   import { photoLookup } from './lib/photoLibrary.svelte.ts'
+  import AgendaExport from './AgendaExport.svelte'
   import PlanEditor from './PlanEditor.svelte'
   import { agendaRows, dayOf, gapLength } from './lib/agenda.ts'
   import Details from './Details.svelte'
@@ -276,6 +277,7 @@
   const days = $derived(
     Array.from({ length: 1 + (catalog.lastDay - opening) / day }, (_, i) => opening + i * day),
   )
+  let exporting = $state(false)
   let agenda = $state(false)
   let date = $state<number>()
   const daySelected = $derived(date ?? dayOf(now, opening))
@@ -1415,6 +1417,23 @@
           <button class="outline" aria-pressed={agenda} onclick={() => (agenda = true)}>Agenda</button>
           <button class="outline" onclick={() => editPlan()}>+ Add plan</button>
         </div>
+        {#if shownPlans.some((p) => p.slot)}<button class="outline" onclick={() => (exporting = true)}>
+            Export {agenda ? 'day' : 'week'}
+          </button>{/if}
+        {#if exporting}<AgendaExport
+            year={catalog.year}
+            plans={shownPlans.map((plan) => {
+              const e = plan.entry
+              const place = e.venue && entries.get(e.venue)
+              return place
+                ? {
+                    ...plan,
+                    entry: { ...e, address: [place.name, e.address].filter(Boolean).join(' · ') },
+                  }
+                : plan
+            })}
+            close={() => (exporting = false)}
+          />{/if}
         {#if agenda}
           <div class="agenda-tools">
             <select
